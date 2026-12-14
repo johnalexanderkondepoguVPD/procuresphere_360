@@ -70,7 +70,7 @@ def test_register_via_dashboard_modal_then_issue_credentials(client, procurement
 
     assert len(mail.outbox) == 1
     msg = mail.outbox[0]
-    assert msg.to == ["Contact@delta.test"]
+    assert msg.to == ["contact@delta.test"]
     for url in LOGIN_URLS:
         assert url in msg.body
     assert vendor.vendor_number in msg.body

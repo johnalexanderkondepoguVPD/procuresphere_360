@@ -66,13 +66,13 @@ class ContractCreateForm(forms.ModelForm):
         empty_label="-- Select Active Vendor --",
     )
     sourcing_event = forms.ModelChoiceField(
-        queryset=SourcingEvent.objects.select_related("organization").order_by("-created_at"),
+        queryset=SourcingEvent.objects.select_related("requisition").order_by("-created_at"),
         widget=forms.Select(attrs={"class": "form-select"}),
         required=False,
         empty_label="-- Select Sourcing Event (Optional) --",
     )
     po = forms.ModelChoiceField(
-        queryset=PurchaseOrder.objects.select_related("vendor", "organization").order_by(
+        queryset=PurchaseOrder.objects.select_related("vendor", "requisition").order_by(
             "-created_at"
         ),
         widget=forms.Select(attrs={"class": "form-select"}),
