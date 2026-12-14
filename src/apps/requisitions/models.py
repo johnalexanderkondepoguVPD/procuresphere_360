@@ -1,6 +1,8 @@
 from decimal import Decimal
 
 import django
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from apps.core.models import TimeStampedModel
@@ -91,9 +93,17 @@ class PRLine(TimeStampedModel):
         PurchaseRequisition, on_delete=models.CASCADE, related_name="lines"
     )
     item_description = models.CharField(max_length=255)
-    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"), message="Quantity must be greater than zero.")],
+    )
     unit_of_measure = models.CharField(max_length=30, default="EA")
-    estimated_unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    estimated_unit_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"), message="Estimated unit price must be greater than zero.")],
+    )
     estimated_total = models.DecimalField(max_digits=14, decimal_places=2)
     specifications = models.TextField(blank=True)
 
@@ -109,7 +119,19 @@ class PRLine(TimeStampedModel):
             ),
         ]
 
+    def clean(self):
+        super().clean()
+        if self.quantity is not None and self.quantity <= Decimal("0.00"):
+            raise ValidationError(
+                {"quantity": "Quantity must be greater than zero. Negative or zero values are not permitted."}
+            )
+        if self.estimated_unit_price is not None and self.estimated_unit_price <= Decimal("0.00"):
+            raise ValidationError(
+                {"estimated_unit_price": "Estimated unit price must be greater than zero."}
+            )
+
     def save(self, *args, **kwargs):
+        self.clean()
         self.estimated_total = self.quantity * self.estimated_unit_price
         super().save(*args, **kwargs)
 
