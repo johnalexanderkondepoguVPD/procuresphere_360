@@ -23,7 +23,11 @@ urlpatterns = [
     path("pipeline/", ManagerPipelineAPIView.as_view(), name="manager-pipeline-api"),
     path("pr-aging/", ManagerPRAgingAPIView.as_view(), name="manager-pr-aging-api"),
     path("approvals/", ManagerApprovalsAPIView.as_view(), name="manager-approvals-api"),
-    path("approvals/action/", ManagerApprovalActionAPIView.as_view(), name="manager-approval-action-api"),
+    path(
+        "approvals/action/",
+        ManagerApprovalActionAPIView.as_view(),
+        name="manager-approval-action-api",
+    ),
     path(
         "vendor-watchlist/",
         ManagerVendorWatchlistAPIView.as_view(),

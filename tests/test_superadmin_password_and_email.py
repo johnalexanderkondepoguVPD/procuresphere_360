@@ -29,10 +29,18 @@ def superadmin_client(db):
 @pytest.fixture
 def sample_roles_and_departments(db):
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_app, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
-    org, _ = Organization.objects.get_or_create(name="HPE Global", code="HPE-GLB", defaults={"is_active": True})
-    dept_hr, _ = Department.objects.get_or_create(name="Human Resources", code="HR-01", organization=org)
-    cc_hr, _ = CostCenter.objects.get_or_create(name="HR Operations", code="CC-HR-01", department=dept_hr)
+    role_app, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
+    org, _ = Organization.objects.get_or_create(
+        name="HPE Global", code="HPE-GLB", defaults={"is_active": True}
+    )
+    dept_hr, _ = Department.objects.get_or_create(
+        name="Human Resources", code="HR-01", organization=org
+    )
+    cc_hr, _ = CostCenter.objects.get_or_create(
+        name="HR Operations", code="CC-HR-01", department=dept_hr
+    )
     return role_req, role_app, dept_hr, cc_hr
 
 
@@ -68,7 +76,9 @@ def test_user_create_modal_contains_password_and_action_controls(superadmin_clie
 
 
 @pytest.mark.django_db
-def test_create_user_with_manual_password_and_welcome_email(superadmin_client, sample_roles_and_departments):
+def test_create_user_with_manual_password_and_welcome_email(
+    superadmin_client, sample_roles_and_departments
+):
     """Verifies creating a user with manual password hashes password, enforces first login flag, and sends email."""
     client, admin = superadmin_client
     _, role_app, dept_hr, _ = sample_roles_and_departments
@@ -115,7 +125,9 @@ def test_create_user_with_manual_password_and_welcome_email(superadmin_client, s
 
 
 @pytest.mark.django_db
-def test_create_user_with_generated_password_when_empty_in_payload(superadmin_client, sample_roles_and_departments):
+def test_create_user_with_generated_password_when_empty_in_payload(
+    superadmin_client, sample_roles_and_departments
+):
     """Verifies backward compatibility: if password is not supplied, a secure password is automatically generated."""
     client, _ = superadmin_client
     _, role_app, dept_hr, _ = sample_roles_and_departments
@@ -200,7 +212,10 @@ def test_email_delivery_failure_handled_gracefully(superadmin_client, sample_rol
     client, _ = superadmin_client
     _, role_app, dept_hr, _ = sample_roles_and_departments
 
-    with patch("apps.notifications.email_service.EmailMultiAlternatives.send", side_effect=Exception("SMTP Relay Timeout")):
+    with patch(
+        "apps.notifications.email_service.EmailMultiAlternatives.send",
+        side_effect=Exception("SMTP Relay Timeout"),
+    ):
         response = client.post(
             reverse("superadmin:user_create"),
             {
@@ -253,7 +268,9 @@ def test_first_login_password_change_workflow():
     4. User changes password using standard PasswordChangeForm.
     5. User is unblocked and can access normal dashboard pages.
     """
-    role, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    role, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     temp_pwd = "TempSecretPassword123!@"
     new_pwd = "MyNewSecurePassword456!#"
 
@@ -325,7 +342,9 @@ def test_existing_users_login_without_password_change_prompt():
 
 
 @pytest.mark.django_db
-def test_user_edit_with_custom_password_sends_email(superadmin_client, sample_roles_and_departments):
+def test_user_edit_with_custom_password_sends_email(
+    superadmin_client, sample_roles_and_departments
+):
     """Verifies that updating a user's password in user_edit_view sends that exact typed password via email."""
     client, _ = superadmin_client
     _, role_app, dept_hr, _ = sample_roles_and_departments
@@ -435,7 +454,9 @@ def test_user_form_contains_send_welcome_email_checkbox_toggle(superadmin_client
 
     # Also check edit modal
     role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    user = User.objects.create_user(email="test_toggle@procuresphere.local", password="OldPassword123!", role=role)
+    user = User.objects.create_user(
+        email="test_toggle@procuresphere.local", password="OldPassword123!", role=role
+    )
     res_edit = client.get(reverse("superadmin:user_edit", kwargs={"user_id": user.id}))
     assert res_edit.status_code == 200
     html_edit = res_edit.content.decode("utf-8")
@@ -533,5 +554,3 @@ def test_user_edit_with_send_email_false_does_not_send_email_and_keeps_password(
     assert user.password == initial_hash
     # No email should have been sent
     assert len(mail.outbox) == 0
-
-

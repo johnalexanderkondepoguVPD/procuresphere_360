@@ -644,4 +644,3 @@ def test_perf_n02_manager_spend_summary_and_budget_exceptions_no_n_plus_1(perf_o
     assert (
         len(ctx_exc.captured_queries) <= 12
     ), f"/api/v1/manager/budget-exceptions/ ran {len(ctx_exc.captured_queries)} queries for 6 overrun PRs (N+1)"
-

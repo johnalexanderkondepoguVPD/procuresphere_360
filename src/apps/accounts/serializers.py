@@ -40,7 +40,9 @@ class UserCreateSerializer(serializers.ModelSerializer):
         queryset=Role.objects.all(),
         required=True,
         allow_null=False,
-        error_messages={"required": "Role is required. Every user must hold an assigned RBAC role."},
+        error_messages={
+            "required": "Role is required. Every user must hold an assigned RBAC role."
+        },
     )
 
     class Meta:
@@ -60,7 +62,9 @@ class UserCreateSerializer(serializers.ModelSerializer):
     def validate_email(self, value):
         val = value.strip().lower()
         if User.objects.filter(email__iexact=val).exists():
-            raise serializers.ValidationError("A user with this email address already exists (case-insensitive).")
+            raise serializers.ValidationError(
+                "A user with this email address already exists (case-insensitive)."
+            )
         return val
 
     def validate_phone_number(self, value):
@@ -68,18 +72,24 @@ class UserCreateSerializer(serializers.ModelSerializer):
             return ""
         val = value.strip()
         import re
+
         if not re.match(r"^\+?[0-9\s\-()]{7,20}$", val) or re.search(r"[a-zA-Z]", val):
-            raise serializers.ValidationError("Phone number must contain only valid digits and standard phone symbols.")
+            raise serializers.ValidationError(
+                "Phone number must contain only valid digits and standard phone symbols."
+            )
         return val
 
     def validate(self, attrs):
         if not attrs.get("role"):
-            raise serializers.ValidationError({"role": ["Role is required. Every user must hold an assigned RBAC role."]})
+            raise serializers.ValidationError(
+                {"role": ["Role is required. Every user must hold an assigned RBAC role."]}
+            )
         email = attrs.get("email", "")
         password = attrs.get("password", "")
         if password:
             import django.core.exceptions
             from django.contrib.auth.password_validation import validate_password
+
             temp_user = User(email=email) if email else None
             try:
                 validate_password(password, user=temp_user)
@@ -112,5 +122,6 @@ class LoginRequestSerializer(serializers.Serializer):
 class LoginResponseSerializer(serializers.Serializer):
     message = serializers.CharField(default="Login successful.")
     user = UserSerializer()
-    csrf_token = serializers.CharField(help_text="CSRF token for subsequent state-changing requests")
-
+    csrf_token = serializers.CharField(
+        help_text="CSRF token for subsequent state-changing requests"
+    )

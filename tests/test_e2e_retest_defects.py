@@ -20,7 +20,9 @@ from apps.vendors.models import Vendor, VendorCategory
 @pytest.fixture
 def e2e_setup(db):
     org = Organization.objects.create(name="HPE Tech India", code="HPE_IND")
-    dept = Department.objects.create(organization=org, name="Engineering Procurement", code="ENG_PROC")
+    dept = Department.objects.create(
+        organization=org, name="Engineering Procurement", code="ENG_PROC"
+    )
     cc = CostCenter.objects.create(department=dept, name="Cloud Computing", code="CC_CLOUD")
     fp = FiscalPeriod.objects.create(
         organization=org,
@@ -34,15 +36,28 @@ def e2e_setup(db):
 
     r_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     r_requester, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    r_proc_exec, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    r_proc_mgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    r_proc_exec, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    r_proc_mgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     r_legal, _ = Role.objects.get_or_create(code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"})
 
     u_admin = User.objects.create_user(
-        email="e2e.admin@hpe.local", password="Password123!", role=r_admin, is_superuser=True, is_staff=True
+        email="e2e.admin@hpe.local",
+        password="Password123!",
+        role=r_admin,
+        is_superuser=True,
+        is_staff=True,
     )
     u_req = User.objects.create_user(
-        email="e2e.req@hpe.local", password="Password123!", role=r_requester, department=dept, cost_center=cc, organization=org
+        email="e2e.req@hpe.local",
+        password="Password123!",
+        role=r_requester,
+        department=dept,
+        cost_center=cc,
+        organization=org,
     )
     u_exec = User.objects.create_user(
         email="e2e.exec@hpe.local", password="Password123!", role=r_proc_exec, organization=org
@@ -95,7 +110,9 @@ def test_tc_pr_041_resolved_approval_route_and_endpoint(e2e_setup):
         "justification": "Data center capacity expansion",
         "department": str(data["dept"].id),
         "cost_center": str(data["cc"].id),
-        "requested_delivery_date": (datetime.date.today() + datetime.timedelta(days=14)).isoformat(),
+        "requested_delivery_date": (
+            datetime.date.today() + datetime.timedelta(days=14)
+        ).isoformat(),
         "lines": [
             {
                 "item_description": "Blade Server Enclosure",
@@ -183,7 +200,9 @@ def test_tc_src_011_015_publish_validation_and_audit(e2e_setup):
     assert res2.data["published_at"] is not None
 
     # Verify AuditLog recorded ACTION_PUBLISH
-    log = AuditLog.objects.filter(target_model="SourcingEvent", target_object_id=str(event.id), action="PUBLISH")
+    log = AuditLog.objects.filter(
+        target_model="SourcingEvent", target_object_id=str(event.id), action="PUBLISH"
+    )
     assert log.exists()
 
 
@@ -377,7 +396,9 @@ def test_tc_ntf_014_028_notification_patch_and_unknown_fields(e2e_setup):
     )
 
     # Unknown field returns 400 with field error and request_id
-    res_err = client.patch(f"/api/v1/notifications/{notif.id}/", {"status": "invalid"}, format="json")
+    res_err = client.patch(
+        f"/api/v1/notifications/{notif.id}/", {"status": "invalid"}, format="json"
+    )
     assert res_err.status_code == status.HTTP_400_BAD_REQUEST
     assert "error" in res_err.data
     assert "status" in res_err.data["error"].get("fields", res_err.data["error"].get("details", {}))

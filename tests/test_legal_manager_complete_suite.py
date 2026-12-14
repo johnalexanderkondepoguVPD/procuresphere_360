@@ -372,4 +372,7 @@ def test_integration_all_legal_sidebar_navigation_items_accessible(client, legal
 
     for url in sidebar_urls:
         response = client.get(url)
-        assert response.status_code in [200, 403], f"URL {url} failed with status {response.status_code}"
+        assert response.status_code in [
+            200,
+            403,
+        ], f"URL {url} failed with status {response.status_code}"

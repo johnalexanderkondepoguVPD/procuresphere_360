@@ -27,11 +27,16 @@ def _get_manager_context(request):
     """
     user = request.user
     org = getattr(user, "effective_organization", None) or getattr(user, "organization", None)
-    if not org and getattr(user, "department_id", None) and getattr(user.department, "organization_id", None):
+    if (
+        not org
+        and getattr(user, "department_id", None)
+        and getattr(user.department, "organization_id", None)
+    ):
         org = user.department.organization
     user_org_name = org.name if org else ("Global Enterprise" if user.is_superuser else "")
 
     from apps.requisitions.models import PurchaseRequisition
+
     exc_pr_qs = PurchaseRequisition.objects.filter(status=PurchaseRequisition.STATUS_BUDGET_REVIEW)
     if org:
         exc_pr_qs = exc_pr_qs.filter(department__organization=org)

@@ -3,6 +3,7 @@ PostgreSQL Test Settings for ProcureSphere 360.
 Used in CI to run the full test suite against a real PostgreSQL 15 instance,
 exercising select_for_update, constraints, and rollback behaviour.
 """
+
 import os
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.test_pg")

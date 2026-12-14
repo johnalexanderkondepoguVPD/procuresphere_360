@@ -23,9 +23,7 @@ from apps.vendors.services import register_vendor_service
 def base_test_data(db_roles):
     org = Organization.objects.create(name="HPE Tech Corp", code="HPE-NOTIF-TEST")
     dept = Department.objects.create(organization=org, name="Engineering", code="ENG")
-    cc = CostCenter.objects.create(
-        department=dept, name="Cloud Infrastructure", code="CC-ENG-01"
-    )
+    cc = CostCenter.objects.create(department=dept, name="Cloud Infrastructure", code="CC-ENG-01")
     now = timezone.now()
     period = FiscalPeriod.objects.create(
         organization=org,
@@ -387,4 +385,3 @@ def test_requester_isolated_from_stores_on_receipt_and_orders(base_test_data):
     assert "Procurement Execution" in pr_html
     assert po.po_number in pr_html
     assert f"/purchase-orders/{po.id}/" in pr_html
-

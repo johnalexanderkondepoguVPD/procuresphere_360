@@ -45,7 +45,9 @@ def proc_manager_user(db):
         "/manager/approvals/",
     ],
 )
-def test_bug002_007_manager_drilldown_pages_include_back_to_dashboard(client, proc_manager_user, path):
+def test_bug002_007_manager_drilldown_pages_include_back_to_dashboard(
+    client, proc_manager_user, path
+):
     """BUG-002 / BUG-007: Every manager drill-down page provides an explicit Back to Dashboard link."""
     user, _, _, _ = proc_manager_user
     client.force_login(user)
@@ -70,7 +72,9 @@ def test_bug003_pending_awards_page_and_sidebar_label_match_card(client, proc_ma
 
 
 @pytest.mark.django_db
-def test_bug004_watchlist_table_allows_horizontal_scroll_without_clipping(client, proc_manager_user):
+def test_bug004_watchlist_table_allows_horizontal_scroll_without_clipping(
+    client, proc_manager_user
+):
     """BUG-004: Supplier Governance & Sanctions Watchlist table uses overflow-x: auto, not overflow-hidden."""
     user, _, _, _ = proc_manager_user
     client.force_login(user)
@@ -96,8 +100,12 @@ def test_bug006_and_008_approvals_desk_header_hierarchy_and_pagination(client, p
     client.force_login(user)
     html = client.get("/manager/approvals/").content.decode("utf-8")
 
-    h1_pos = html.index('<h1 class="h3 fw-bold text-dark mb-1 font-heading">Pending Approvals Oversight Desk</h1>')
-    subtext_pos = html.index("Enterprise pipeline oversight, tier progression, and bottleneck tracking")
+    h1_pos = html.index(
+        '<h1 class="h3 fw-bold text-dark mb-1 font-heading">Pending Approvals Oversight Desk</h1>'
+    )
+    subtext_pos = html.index(
+        "Enterprise pipeline oversight, tier progression, and bottleneck tracking"
+    )
     assert subtext_pos > h1_pos
 
     assert "approvalsPaginationBar" in html

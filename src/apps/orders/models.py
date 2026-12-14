@@ -65,15 +65,9 @@ class PurchaseOrder(TimeStampedModel):
     status = models.CharField(
         max_length=50, choices=STATUS_CHOICES, default=STATUS_DRAFT, db_index=True
     )
-    subtotal = models.DecimalField(
-        max_digits=14, decimal_places=2, default=Decimal("0.00")
-    )
-    tax_amount = models.DecimalField(
-        max_digits=14, decimal_places=2, default=Decimal("0.00")
-    )
-    total_amount = models.DecimalField(
-        max_digits=14, decimal_places=2, default=Decimal("0.00")
-    )
+    subtotal = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
 
     terms_and_conditions = models.TextField(blank=True)
 
@@ -129,9 +123,7 @@ class PurchaseOrder(TimeStampedModel):
 
 
 class POLine(TimeStampedModel):
-    po = models.ForeignKey(
-        PurchaseOrder, on_delete=models.CASCADE, related_name="lines"
-    )
+    po = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="lines")
     item_description = models.CharField(max_length=255)
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     quantity_received = models.DecimalField(
@@ -147,9 +139,7 @@ class POLine(TimeStampedModel):
 
     @property
     def remaining_quantity(self):
-        return max(
-            Decimal("0.00"), self.quantity - (self.quantity_received or Decimal("0.00"))
-        )
+        return max(Decimal("0.00"), self.quantity - (self.quantity_received or Decimal("0.00")))
 
     def __str__(self):
         return f"{self.item_description} (Qty: {self.quantity}, Recv: {self.quantity_received})"
@@ -166,9 +156,7 @@ class POAmendment(TimeStampedModel):
         (STATUS_REJECTED, "Rejected"),
     ]
 
-    po = models.ForeignKey(
-        PurchaseOrder, on_delete=models.CASCADE, related_name="amendments"
-    )
+    po = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="amendments")
     amendment_number = models.PositiveIntegerField()
     reason = models.TextField()
     previous_version_snapshot = models.JSONField(
@@ -189,9 +177,7 @@ class POAmendment(TimeStampedModel):
     status = models.CharField(
         max_length=30, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True
     )
-    delta_amount = models.DecimalField(
-        max_digits=14, decimal_places=2, default=Decimal("0.00")
-    )
+    delta_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     pending_line_items = models.JSONField(
         default=list,
         blank=True,
@@ -223,9 +209,7 @@ class DeliverySchedule(TimeStampedModel):
     po = models.ForeignKey(
         PurchaseOrder, on_delete=models.CASCADE, related_name="delivery_schedules"
     )
-    po_line = models.ForeignKey(
-        POLine, on_delete=models.CASCADE, related_name="schedules"
-    )
+    po_line = models.ForeignKey(POLine, on_delete=models.CASCADE, related_name="schedules")
     expected_delivery_date = models.DateField()
     quantity_expected = models.DecimalField(max_digits=12, decimal_places=2)
     destination_address = models.TextField(blank=True)

@@ -22,12 +22,18 @@ def policy_exception_setup(db):
     other_org = Organization.objects.create(name="Nova Global", code="NOVA")
 
     dept = Department.objects.create(name="Enterprise Cloud", code="CLOUD", organization=org)
-    other_dept = Department.objects.create(name="Nova Cloud", code="N-CLOUD", organization=other_org)
+    other_dept = Department.objects.create(
+        name="Nova Cloud", code="N-CLOUD", organization=other_org
+    )
 
     cost_center = CostCenter.objects.create(code="CC-CLOUD-01", name="Cloud Infra", department=dept)
-    other_cc = CostCenter.objects.create(code="CC-NOVA-01", name="Nova Infra", department=other_dept)
+    other_cc = CostCenter.objects.create(
+        code="CC-NOVA-01", name="Nova Infra", department=other_dept
+    )
 
-    mgr_role, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    mgr_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
 
     manager_user = User.objects.create_user(
@@ -167,7 +173,10 @@ def test_manager_policy_exceptions_view_access(client, policy_exception_setup):
     url = reverse("manager_policy_exceptions")
     res = client.get(url)
     assert res.status_code == 200
-    assert "Policy &amp; Budget Exceptions" in res.content.decode() or "Policy Exceptions" in res.content.decode()
+    assert (
+        "Policy &amp; Budget Exceptions" in res.content.decode()
+        or "Policy Exceptions" in res.content.decode()
+    )
 
 
 @pytest.mark.django_db
@@ -223,12 +232,18 @@ def test_policy_exception_approve_decision(client, policy_exception_setup):
     pr.refresh_from_db()
     assert pr.status == PurchaseRequisition.STATUS_SUBMITTED
 
-    reservation = BudgetReservation.objects.filter(requisition=pr, status=BudgetReservation.STATUS_RESERVED).first()
+    reservation = BudgetReservation.objects.filter(
+        requisition=pr, status=BudgetReservation.STATUS_RESERVED
+    ).first()
     assert reservation is not None
     assert reservation.amount == Decimal("25000.00")
 
     # AuditLog must be written with OVERRIDE action
-    audit = AuditLog.objects.filter(target_model="PurchaseRequisition", target_object_id=str(pr.id), action=AuditLog.ACTION_OVERRIDE).first()
+    audit = AuditLog.objects.filter(
+        target_model="PurchaseRequisition",
+        target_object_id=str(pr.id),
+        action=AuditLog.ACTION_OVERRIDE,
+    ).first()
     assert audit is not None
     assert audit.actor == mgr
     assert "critical cloud infrastructure" in audit.new_state.get("comments", "")
@@ -257,7 +272,11 @@ def test_policy_exception_reject_decision(client, policy_exception_setup):
     assert pr.status == PurchaseRequisition.STATUS_REJECTED
 
     # AuditLog must be written with REJECT action
-    audit = AuditLog.objects.filter(target_model="PurchaseRequisition", target_object_id=str(pr.id), action=AuditLog.ACTION_REJECT).first()
+    audit = AuditLog.objects.filter(
+        target_model="PurchaseRequisition",
+        target_object_id=str(pr.id),
+        action=AuditLog.ACTION_REJECT,
+    ).first()
     assert audit is not None
     assert audit.actor == mgr
 

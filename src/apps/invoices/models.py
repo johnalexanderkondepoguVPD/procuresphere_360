@@ -45,9 +45,7 @@ class SupplierInvoice(TimeStampedModel):
     total_amount = models.DecimalField(max_digits=14, decimal_places=2)
 
     notes = models.TextField(blank=True)
-    invoice_document = models.FileField(
-        upload_to="invoice_docs/%Y/%m/", null=True, blank=True
-    )
+    invoice_document = models.FileField(upload_to="invoice_docs/%Y/%m/", null=True, blank=True)
     rejection_reason = models.TextField(blank=True, default="", null=False)
     correction_request_notes = models.TextField(blank=True, default="", null=False)
     approved_by = models.ForeignKey(
@@ -82,17 +80,13 @@ class InvoiceLine(TimeStampedModel):
         max_digits=12,
         decimal_places=2,
         validators=[
-            MinValueValidator(
-                Decimal("0.01"), message="Quantity must be greater than zero."
-            )
+            MinValueValidator(Decimal("0.01"), message="Quantity must be greater than zero.")
         ],
     )
     unit_price = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        validators=[
-            MinValueValidator(Decimal("0.00"), message="Unit price cannot be negative.")
-        ],
+        validators=[MinValueValidator(Decimal("0.00"), message="Unit price cannot be negative.")],
     )
     line_total = models.DecimalField(max_digits=14, decimal_places=2)
 
@@ -100,12 +94,12 @@ class InvoiceLine(TimeStampedModel):
         super().clean()
         if self.quantity is not None and self.quantity <= Decimal("0.00"):
             raise ValidationError(
-                {"quantity": "Quantity must be greater than zero. Negative or zero counts are not permitted."}
+                {
+                    "quantity": "Quantity must be greater than zero. Negative or zero counts are not permitted."
+                }
             )
         if self.unit_price is not None and self.unit_price < Decimal("0.00"):
-            raise ValidationError(
-                {"unit_price": "Unit price cannot be negative."}
-            )
+            raise ValidationError({"unit_price": "Unit price cannot be negative."})
 
     def save(self, *args, **kwargs):
         self.clean()

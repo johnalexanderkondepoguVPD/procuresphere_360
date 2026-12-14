@@ -12,6 +12,7 @@ Execution on PostgreSQL:
 When run in environments where PostgreSQL is not available (e.g. SQLite test settings),
 the test cleanly skips with an informative explanation of the database limitation.
 """
+
 import concurrent.futures
 from decimal import Decimal
 
@@ -28,10 +29,13 @@ from apps.vendors.models import Vendor, VendorCategory
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("prefix,model_class,field_name", [
-    ("PR", PurchaseRequisition, "pr_number"),
-    ("PO", PurchaseOrder, "po_number"),
-])
+@pytest.mark.parametrize(
+    "prefix,model_class,field_name",
+    [
+        ("PR", PurchaseRequisition, "pr_number"),
+        ("PO", PurchaseOrder, "po_number"),
+    ],
+)
 def test_postgresql_concurrent_document_generation_safety(prefix, model_class, field_name):
     """
     Simultaneously invokes generate_document_number() and persists document
@@ -52,13 +56,23 @@ def test_postgresql_concurrent_document_generation_safety(prefix, model_class, f
         )
 
     # Setup base organization, department, and cost center
-    org, _ = Organization.objects.get_or_create(code="PG-CONC-ORG", defaults={"name": "Postgres Concurrency Org"})
-    dept, _ = Department.objects.get_or_create(code="PG-CONC-DPT", defaults={"organization": org, "name": "Concurrency Dept"})
-    cc, _ = CostCenter.objects.get_or_create(code="PG-CONC-CC", defaults={"department": dept, "name": "Concurrency Cost Center"})
+    org, _ = Organization.objects.get_or_create(
+        code="PG-CONC-ORG", defaults={"name": "Postgres Concurrency Org"}
+    )
+    dept, _ = Department.objects.get_or_create(
+        code="PG-CONC-DPT", defaults={"organization": org, "name": "Concurrency Dept"}
+    )
+    cc, _ = CostCenter.objects.get_or_create(
+        code="PG-CONC-CC", defaults={"department": dept, "name": "Concurrency Cost Center"}
+    )
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    user, _ = User.objects.get_or_create(email="pg_concurrent_user@test.com", defaults={"role": role_req, "organization": org})
+    user, _ = User.objects.get_or_create(
+        email="pg_concurrent_user@test.com", defaults={"role": role_req, "organization": org}
+    )
 
-    category, _ = VendorCategory.objects.get_or_create(code="PG-CAT", defaults={"name": "Postgres Vendor Category"})
+    category, _ = VendorCategory.objects.get_or_create(
+        code="PG-CAT", defaults={"name": "Postgres Vendor Category"}
+    )
     vendor, _ = Vendor.objects.get_or_create(
         vendor_number="VND-PG-001",
         defaults={
@@ -75,6 +89,7 @@ def test_postgresql_concurrent_document_generation_safety(prefix, model_class, f
 
     def concurrent_worker(worker_idx):
         from django.db import connection
+
         try:
             # Independent database transaction
             with transaction.atomic():
@@ -115,4 +130,6 @@ def test_postgresql_concurrent_document_generation_safety(prefix, model_class, f
 
     assert len(errors) == 0, f"Concurrent generation encountered errors: {errors}"
     assert len(results) == num_workers
-    assert len(set(results)) == num_workers, f"Duplicate document numbers detected for prefix {prefix}: {results}"
+    assert (
+        len(set(results)) == num_workers
+    ), f"Duplicate document numbers detected for prefix {prefix}: {results}"

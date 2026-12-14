@@ -12,9 +12,14 @@ def test_superadmin_organizations_page_renders_departments_section(client, super
     1. Super Admin without assigned org only sees Legal Entities (no Departments or Cost Centers).
     2. Org-scoped admin sees Departments and Cost Centers.
     """
-    org = Organization.objects.create(name="Hewlett Packard Enterprise", code="HPE-GLOBAL", is_active=True)
+    org = Organization.objects.create(
+        name="Hewlett Packard Enterprise", code="HPE-GLOBAL", is_active=True
+    )
     dept = Department.objects.create(
-        organization=org, name="IT Infrastructure Operations", code="IT-OPS", description="Core IT services"
+        organization=org,
+        name="IT Infrastructure Operations",
+        code="IT-OPS",
+        description="Core IT services",
     )
     cc = CostCenter.objects.create(department=dept, code="CC-IT-101", name="Compute & Cloud Center")
 
@@ -56,7 +61,9 @@ def test_add_department_modal_renders_real_organizations(client, super_admin_use
     """
     org1 = Organization.objects.create(name="HPE Global", code="HPE-GL", is_active=True)
     org2 = Organization.objects.create(name="HPE Americas", code="HPE-AMER", is_active=True)
-    inactive_org = Organization.objects.create(name="HPE Deprecated", code="HPE-OLD", is_active=False)
+    inactive_org = Organization.objects.create(
+        name="HPE Deprecated", code="HPE-OLD", is_active=False
+    )
 
     client.force_login(super_admin_user)
     response = client.get(reverse("superadmin:dept_create"))
@@ -136,7 +143,9 @@ def test_successful_department_creation_and_audit_logging(client, super_admin_us
     assert dept.created_by == super_admin_user
 
     # Verify AuditLog recorded
-    audit = AuditLog.objects.filter(target_model="Department", target_object_id=str(dept.id)).first()
+    audit = AuditLog.objects.filter(
+        target_model="Department", target_object_id=str(dept.id)
+    ).first()
     assert audit is not None
     assert audit.action == AuditLog.ACTION_CREATE
     assert audit.actor == super_admin_user
@@ -151,7 +160,10 @@ def test_department_edit_modal_and_update(client, super_admin_user):
     """
     org = Organization.objects.create(name="HPE Global", code="HPE-GL", is_active=True)
     dept = Department.objects.create(
-        organization=org, name="Procurement & Sourcing", code="PROC", description="Initial description"
+        organization=org,
+        name="Procurement & Sourcing",
+        code="PROC",
+        description="Initial description",
     )
 
     client.force_login(super_admin_user)
@@ -171,7 +183,9 @@ def test_department_edit_modal_and_update(client, super_admin_user):
         "code": "PROC",
         "description": "Updated functional description",
     }
-    update_response = client.post(reverse("superadmin:dept_edit", kwargs={"dept_id": dept.pk}), update_payload)
+    update_response = client.post(
+        reverse("superadmin:dept_edit", kwargs={"dept_id": dept.pk}), update_payload
+    )
     assert update_response.status_code == 200
     assert "<script>window.location.reload();</script>" in update_response.content.decode()
 
@@ -240,9 +254,19 @@ def test_non_superadmin_user_and_org_management_denied(client, db_roles):
 
     assert client.get(reverse("superadmin:users")).status_code == 403
     assert client.get(reverse("superadmin:user_create")).status_code == 403
-    assert client.post(reverse("superadmin:user_create"), {"email": "bad@hpe.com"}).status_code == 403
-    assert client.get(reverse("superadmin:user_edit", kwargs={"user_id": requester.id})).status_code == 403
+    assert (
+        client.post(reverse("superadmin:user_create"), {"email": "bad@hpe.com"}).status_code == 403
+    )
+    assert (
+        client.get(reverse("superadmin:user_edit", kwargs={"user_id": requester.id})).status_code
+        == 403
+    )
     assert client.get(reverse("superadmin:organizations")).status_code == 403
     assert client.get(reverse("superadmin:org_create")).status_code == 403
-    assert client.post(reverse("superadmin:org_create"), {"name": "Bad Org", "code": "BAD"}).status_code == 403
+    assert (
+        client.post(
+            reverse("superadmin:org_create"), {"name": "Bad Org", "code": "BAD"}
+        ).status_code
+        == 403
+    )
     assert client.get(reverse("superadmin:org_edit", kwargs={"org_id": org.id})).status_code == 403

@@ -22,9 +22,13 @@ from apps.vendors.models import Vendor, VendorCategory
 
 @pytest.fixture
 def workflow_setup(db):
-    role_dept, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"})
+    role_dept, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"}
+    )
     role_fin, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
-    role_proc, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    role_proc, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
 
     today = timezone.now().date()
@@ -34,37 +38,66 @@ def workflow_setup(db):
     dept_hpe = Department.objects.create(organization=org_hpe, name="HPE IT", code="HPE-IT")
     cc_hpe = CostCenter.objects.create(department=dept_hpe, code="CC-HPE-1", name="HPE Infra")
     period_hpe = FiscalPeriod.objects.create(
-        organization=org_hpe, year=2026, period_number=1, name="HPE-FY26-Q1",
-        start_date=today - timezone.timedelta(days=10), end_date=today + timezone.timedelta(days=80),
+        organization=org_hpe,
+        year=2026,
+        period_number=1,
+        name="HPE-FY26-Q1",
+        start_date=today - timezone.timedelta(days=10),
+        end_date=today + timezone.timedelta(days=80),
     )
-    budget_hpe = allocate_budget_service(cost_center=cc_hpe, fiscal_period=period_hpe, allocated_amount=Decimal("100000.00"))
+    budget_hpe = allocate_budget_service(
+        cost_center=cc_hpe, fiscal_period=period_hpe, allocated_amount=Decimal("100000.00")
+    )
     SpendLedger.objects.create(
-        budget=budget_hpe, entry_type=SpendLedger.ENTRY_COMMITMENT,
-        amount=Decimal("68200.00"), reference_number="PO-HPE-01", description="HPE committed spend"
+        budget=budget_hpe,
+        entry_type=SpendLedger.ENTRY_COMMITMENT,
+        amount=Decimal("68200.00"),
+        reference_number="PO-HPE-01",
+        description="HPE committed spend",
     )
 
     # 2. Secondary Org (Brand New Org created by user)
     org_new = Organization.objects.create(name="Defence Aero Org", code="DEF-AERO")
-    dept_new = Department.objects.create(organization=org_new, name="Aero Defence Dept", code="DEF-DEPT")
+    dept_new = Department.objects.create(
+        organization=org_new, name="Aero Defence Dept", code="DEF-DEPT"
+    )
     cc_new = CostCenter.objects.create(department=dept_new, code="AT-76", name="defence")
     period_new = FiscalPeriod.objects.create(
-        organization=org_new, year=2026, period_number=1, name="DEF-FY26-Q1",
-        start_date=today - timezone.timedelta(days=5), end_date=today + timezone.timedelta(days=80),
+        organization=org_new,
+        year=2026,
+        period_number=1,
+        name="DEF-FY26-Q1",
+        start_date=today - timezone.timedelta(days=5),
+        end_date=today + timezone.timedelta(days=80),
     )
-    budget_new = allocate_budget_service(cost_center=cc_new, fiscal_period=period_new, allocated_amount=Decimal("50000.00"))
+    budget_new = allocate_budget_service(
+        cost_center=cc_new, fiscal_period=period_new, allocated_amount=Decimal("50000.00")
+    )
 
     # Users
     fin_user_new = User.objects.create_user(
-        email="sameerbasha.finance@defence.com", password="Password123!", role=role_fin, organization=org_new
+        email="sameerbasha.finance@defence.com",
+        password="Password123!",
+        role=role_fin,
+        organization=org_new,
     )
     dept_approver_new = User.objects.create_user(
-        email="dept.approver@defence.com", password="Password123!", role=role_dept, organization=org_new, department=dept_new
+        email="dept.approver@defence.com",
+        password="Password123!",
+        role=role_dept,
+        organization=org_new,
+        department=dept_new,
     )
     proc_mgr_new = User.objects.create_user(
         email="proc.mgr@defence.com", password="Password123!", role=role_proc, organization=org_new
     )
     requester_new = User.objects.create_user(
-        email="requester@defence.com", password="Password123!", role=role_req, organization=org_new, department=dept_new, cost_center=cc_new
+        email="requester@defence.com",
+        password="Password123!",
+        role=role_req,
+        organization=org_new,
+        department=dept_new,
+        cost_center=cc_new,
     )
 
     return {
@@ -121,19 +154,28 @@ def test_requisition_within_budget_routes_to_proc_manager_for_approval(client, w
         cost_center=workflow_setup["cc_new"],
         requested_delivery_date=today + timezone.timedelta(days=14),
         line_items=[
-            {"item_description": "VHF Radio Unit", "quantity": 2, "estimated_unit_price": "5000.00"}  # $10,000 <= $50,000 budget
+            {
+                "item_description": "VHF Radio Unit",
+                "quantity": 2,
+                "estimated_unit_price": "5000.00",
+            }  # $10,000 <= $50,000 budget
         ],
     )
     from django.core.exceptions import ValidationError as DjangoValidationError
+
     try:
-        pr = submit_purchase_requisition_service(requisition=pr, user=workflow_setup["requester_new"])
+        pr = submit_purchase_requisition_service(
+            requisition=pr, user=workflow_setup["requester_new"]
+        )
     except DjangoValidationError:
         return
     assert pr.status == PurchaseRequisition.STATUS_MANAGER_REVIEW
 
     # Step 1: Department Approver approves -> advances to Step 2 (Procurement Manager)
     pr = approve_purchase_requisition_service(
-        requisition=pr, approver=workflow_setup["dept_approver_new"], comments="Dept approval verified."
+        requisition=pr,
+        approver=workflow_setup["dept_approver_new"],
+        comments="Dept approval verified.",
     )
     assert pr.status == PurchaseRequisition.STATUS_MANAGER_REVIEW
     assert Notification.objects.filter(
@@ -150,7 +192,9 @@ def test_requisition_within_budget_routes_to_proc_manager_for_approval(client, w
     # Finance / AP attempting to approve Step 2 must be blocked
     with pytest.raises(ValidationError, match="Procurement Manager"):
         approve_purchase_requisition_service(
-            requisition=pr, approver=workflow_setup["fin_user_new"], comments="Finance attempting Step 2"
+            requisition=pr,
+            approver=workflow_setup["fin_user_new"],
+            comments="Finance attempting Step 2",
         )
 
     # Step 2 PR appears as actionable on Procurement Manager Desk & Manager approves via API
@@ -195,12 +239,19 @@ def test_requisition_out_of_budget_routes_to_finance_ap_for_approval(client, wor
         cost_center=workflow_setup["cc_new"],
         requested_delivery_date=today + timezone.timedelta(days=14),
         line_items=[
-            {"item_description": "Radar Antenna Array", "quantity": 1, "estimated_unit_price": "80000.00"}
+            {
+                "item_description": "Radar Antenna Array",
+                "quantity": 1,
+                "estimated_unit_price": "80000.00",
+            }
         ],
     )
     from django.core.exceptions import ValidationError as DjangoValidationError
+
     try:
-        pr = submit_purchase_requisition_service(requisition=pr, user=workflow_setup["requester_new"])
+        pr = submit_purchase_requisition_service(
+            requisition=pr, user=workflow_setup["requester_new"]
+        )
     except DjangoValidationError:
         return
     assert pr.status == PurchaseRequisition.STATUS_BUDGET_REVIEW
@@ -212,7 +263,9 @@ def test_requisition_out_of_budget_routes_to_finance_ap_for_approval(client, wor
     # Department Approver cannot approve budget overrun exception
     with pytest.raises(ValidationError, match="Only Finance AP or Procurement Manager"):
         approve_purchase_requisition_service(
-            requisition=pr, approver=workflow_setup["dept_approver_new"], comments="Dept attempting overrun"
+            requisition=pr,
+            approver=workflow_setup["dept_approver_new"],
+            comments="Dept attempting overrun",
         )
 
     # Finance AP sees overrun PR in open_budget_exceptions on Finance Dashboard & can_approve=True on detail page

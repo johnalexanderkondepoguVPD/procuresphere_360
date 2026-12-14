@@ -43,6 +43,7 @@ class Organization(TimeStampedModel):
         if self.procurement_manager:
             return self.procurement_manager
         from apps.accounts.models import Role
+
         return self.org_users.filter(role__code=Role.PROC_MGR).first()
 
     @property
@@ -50,6 +51,7 @@ class Organization(TimeStampedModel):
         if self.compliance_auditor:
             return self.compliance_auditor
         from apps.accounts.models import Role
+
         return self.org_users.filter(role__code=Role.AUDITOR).first()
 
     def __str__(self):

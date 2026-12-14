@@ -26,7 +26,9 @@ urlpatterns = [
     path("awards/", manager_awards_view, name="manager_awards"),
     path("purchase-orders/", manager_purchase_orders_view, name="manager_purchase_orders"),
     path("vendor-risk/", manager_vendor_risk_view, name="manager_vendor_risk"),
-    path("vendor-risk/suspension/", manager_vendor_suspension_view, name="manager_vendor_suspension"),
+    path(
+        "vendor-risk/suspension/", manager_vendor_suspension_view, name="manager_vendor_suspension"
+    ),
     path("spend/", manager_spend_view, name="manager_spend"),
     path("performance/", manager_performance_view, name="manager_performance"),
     path("notifications/", manager_notifications_view, name="manager_notifications"),

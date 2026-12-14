@@ -50,13 +50,19 @@ def phase3_env(db):
 
     # Roles
     r_super, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
-    r_proc, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    r_proc, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     r_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    r_dept, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    r_dept, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     r_aud, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
 
     # Organizations
-    org_a = Organization.objects.create(name="Alpha Corp", code="ALPHA", tax_identifier="TAX-ALPHA-01")
+    org_a = Organization.objects.create(
+        name="Alpha Corp", code="ALPHA", tax_identifier="TAX-ALPHA-01"
+    )
     org_b = Organization.objects.create(name="Beta Corp", code="BETA", tax_identifier="TAX-BETA-02")
 
     dept_a = Department.objects.create(name="Procurement A", code="DP-A", organization=org_a)
@@ -70,12 +76,21 @@ def phase3_env(db):
         organization=org_a,
         year=year,
         period_number=1,
-        defaults={"name": f"FY{year}-P1", "start_date": f"{year}-01-01", "end_date": f"{year}-12-31", "is_closed": False},
+        defaults={
+            "name": f"FY{year}-P1",
+            "start_date": f"{year}-01-01",
+            "end_date": f"{year}-12-31",
+            "is_closed": False,
+        },
     )
     Budget.objects.get_or_create(
         cost_center=cc_a,
         fiscal_period=fp_a,
-        defaults={"allocated_amount": Decimal("1000000.00"), "committed_amount": Decimal("0.00"), "allow_overspend": True},
+        defaults={
+            "allocated_amount": Decimal("1000000.00"),
+            "committed_amount": Decimal("0.00"),
+            "allow_overspend": True,
+        },
     )
 
     # Users
@@ -141,7 +156,11 @@ def phase3_env(db):
         module=ApprovalPolicy.MODULE_PR,
         organization=org_a,
         department=dept_a,
-        defaults={"min_amount": Decimal("0.00"), "max_amount": Decimal("500000.00"), "status": ApprovalPolicy.STATUS_ACTIVE},
+        defaults={
+            "min_amount": Decimal("0.00"),
+            "max_amount": Decimal("500000.00"),
+            "status": ApprovalPolicy.STATUS_ACTIVE,
+        },
     )
     ApprovalStep.objects.get_or_create(
         policy=policy_pr,
@@ -205,7 +224,9 @@ class TestDef003OrganizationCreationAudit:
         )
         assert res.status_code == status.HTTP_201_CREATED
         created_id = res.json()["id"]
-        log = AuditLog.objects.filter(target_model="Organization", target_object_id=str(created_id)).first()
+        log = AuditLog.objects.filter(
+            target_model="Organization", target_object_id=str(created_id)
+        ).first()
         assert log is not None
         assert log.action == AuditLog.ACTION_CREATE
         assert log.request_id == "test-req-org-create-001"
@@ -322,13 +343,17 @@ class TestDef005VendorKycApprovalAudit:
             is_verified=True,
         )
 
-        initial_audits = AuditLog.objects.filter(target_model="Vendor", target_object_id=str(vendor.id), action=AuditLog.ACTION_APPROVE).count()
+        initial_audits = AuditLog.objects.filter(
+            target_model="Vendor", target_object_id=str(vendor.id), action=AuditLog.ACTION_APPROVE
+        ).count()
         approve_vendor_service(vendor=vendor, manager=manager, notes="All KYC verified.")
 
         vendor.refresh_from_db()
         assert vendor.status == Vendor.STATUS_ACTIVE
 
-        audits = AuditLog.objects.filter(target_model="Vendor", target_object_id=str(vendor.id), action=AuditLog.ACTION_APPROVE)
+        audits = AuditLog.objects.filter(
+            target_model="Vendor", target_object_id=str(vendor.id), action=AuditLog.ACTION_APPROVE
+        )
         assert audits.count() == initial_audits + 1
         log = audits.last()
         assert log.actor == manager
@@ -371,20 +396,33 @@ class TestDef008PurchaseRequisitionSubmissionAudit:
             department=phase3_env["dept_a"],
             cost_center=phase3_env["cc_a"],
             requested_delivery_date=timezone.now().date() + timedelta(days=14),
-            line_items=[{"item_description": "Dev Laptop", "quantity": 2, "estimated_unit_price": Decimal("2000.00")}],
+            line_items=[
+                {
+                    "item_description": "Dev Laptop",
+                    "quantity": 2,
+                    "estimated_unit_price": Decimal("2000.00"),
+                }
+            ],
         )
         assert pr.status == PurchaseRequisition.STATUS_DRAFT
 
         initial_submits = AuditLog.objects.filter(
-            target_model="PurchaseRequisition", target_object_id=str(pr.id), action=AuditLog.ACTION_SUBMIT
+            target_model="PurchaseRequisition",
+            target_object_id=str(pr.id),
+            action=AuditLog.ACTION_SUBMIT,
         ).count()
 
         submit_purchase_requisition_service(requisition=pr, user=requester)
         pr.refresh_from_db()
-        assert pr.status in [PurchaseRequisition.STATUS_MANAGER_REVIEW, PurchaseRequisition.STATUS_SUBMITTED]
+        assert pr.status in [
+            PurchaseRequisition.STATUS_MANAGER_REVIEW,
+            PurchaseRequisition.STATUS_SUBMITTED,
+        ]
 
         logs = AuditLog.objects.filter(
-            target_model="PurchaseRequisition", target_object_id=str(pr.id), action=AuditLog.ACTION_SUBMIT
+            target_model="PurchaseRequisition",
+            target_object_id=str(pr.id),
+            action=AuditLog.ACTION_SUBMIT,
         )
         assert logs.count() == initial_submits + 1
         log = logs.last()
@@ -400,10 +438,18 @@ class TestDef008PurchaseRequisitionSubmissionAudit:
             department=phase3_env["dept_a"],
             cost_center=phase3_env["cc_a"],
             requested_delivery_date=timezone.now().date() + timedelta(days=14),
-            line_items=[{"item_description": "Monitor", "quantity": 1, "estimated_unit_price": Decimal("300.00")}],
+            line_items=[
+                {
+                    "item_description": "Monitor",
+                    "quantity": 1,
+                    "estimated_unit_price": Decimal("300.00"),
+                }
+            ],
         )
         assert not AuditLog.objects.filter(
-            target_model="PurchaseRequisition", target_object_id=str(pr.id), action=AuditLog.ACTION_SUBMIT
+            target_model="PurchaseRequisition",
+            target_object_id=str(pr.id),
+            action=AuditLog.ACTION_SUBMIT,
         ).exists()
 
     def test_failed_pr_submission_does_not_create_submit_audit(self, phase3_env):
@@ -415,7 +461,13 @@ class TestDef008PurchaseRequisitionSubmissionAudit:
             department=phase3_env["dept_a"],
             cost_center=phase3_env["cc_a"],
             requested_delivery_date=timezone.now().date() + timedelta(days=14),
-            line_items=[{"item_description": "Initial", "quantity": 1, "estimated_unit_price": Decimal("100.00")}],
+            line_items=[
+                {
+                    "item_description": "Initial",
+                    "quantity": 1,
+                    "estimated_unit_price": Decimal("100.00"),
+                }
+            ],
         )
         # Remove lines so submission fails
         pr.lines.all().delete()
@@ -423,7 +475,9 @@ class TestDef008PurchaseRequisitionSubmissionAudit:
             submit_purchase_requisition_service(requisition=pr, user=requester)
 
         assert not AuditLog.objects.filter(
-            target_model="PurchaseRequisition", target_object_id=str(pr.id), action=AuditLog.ACTION_SUBMIT
+            target_model="PurchaseRequisition",
+            target_object_id=str(pr.id),
+            action=AuditLog.ACTION_SUBMIT,
         ).exists()
 
 
@@ -442,7 +496,9 @@ class TestDef009PurchaseOrderApprovalHistory:
         po = generate_purchase_order_service(
             vendor=vendor,
             cost_center=phase3_env["cc_a"],
-            line_items=[{"item_description": "Test Goods", "quantity": 5, "unit_price": Decimal("100.00")}],
+            line_items=[
+                {"item_description": "Test Goods", "quantity": 5, "unit_price": Decimal("100.00")}
+            ],
             created_by_user=requester,
         )
         submit_purchase_order_for_approval_service(po=po, actor=requester)
@@ -456,7 +512,9 @@ class TestDef009PurchaseOrderApprovalHistory:
 
         # Verify ApprovalAction
         actions = ApprovalAction.objects.filter(
-            target_model_name="PurchaseOrder", target_object_id=po.id, action=ApprovalAction.ACTION_APPROVE
+            target_model_name="PurchaseOrder",
+            target_object_id=po.id,
+            action=ApprovalAction.ACTION_APPROVE,
         )
         assert actions.count() == 1
         action_row = actions.first()
@@ -465,7 +523,9 @@ class TestDef009PurchaseOrderApprovalHistory:
 
         # Verify AuditLog
         audits = AuditLog.objects.filter(
-            target_model="PurchaseOrder", target_object_id=str(po.id), action=AuditLog.ACTION_APPROVE
+            target_model="PurchaseOrder",
+            target_object_id=str(po.id),
+            action=AuditLog.ACTION_APPROVE,
         )
         assert audits.count() == 1
         audit_row = audits.first()
@@ -480,7 +540,9 @@ class TestDef009PurchaseOrderApprovalHistory:
         po = generate_purchase_order_service(
             vendor=vendor,
             cost_center=phase3_env["cc_a"],
-            line_items=[{"item_description": "Hardware", "quantity": 1, "unit_price": Decimal("500.00")}],
+            line_items=[
+                {"item_description": "Hardware", "quantity": 1, "unit_price": Decimal("500.00")}
+            ],
             created_by_user=requester,
         )
         submit_purchase_order_for_approval_service(po=po, actor=requester)
@@ -488,10 +550,14 @@ class TestDef009PurchaseOrderApprovalHistory:
         # Requester cannot approve PO
         with pytest.raises(ValidationError) as exc_info:
             approve_purchase_order_service(po=po, approver=requester, comments="Self approval")
-        assert "Permission Denied" in str(exc_info.value) or "Separation of duties" in str(exc_info.value)
+        assert "Permission Denied" in str(exc_info.value) or "Separation of duties" in str(
+            exc_info.value
+        )
 
         assert not ApprovalAction.objects.filter(
-            target_model_name="PurchaseOrder", target_object_id=po.id, action=ApprovalAction.ACTION_APPROVE
+            target_model_name="PurchaseOrder",
+            target_object_id=po.id,
+            action=ApprovalAction.ACTION_APPROVE,
         ).exists()
 
 
@@ -501,7 +567,9 @@ class TestDef009PurchaseOrderApprovalHistory:
 class TestDef014AuditRequestContext:
     def test_http_request_audit_contains_ip_and_request_id(self, phase3_env):
         rf = RequestFactory()
-        req = rf.post("/dummy-url/", HTTP_X_REQUEST_ID="correlation-id-9988", REMOTE_ADDR="198.51.100.42")
+        req = rf.post(
+            "/dummy-url/", HTTP_X_REQUEST_ID="correlation-id-9988", REMOTE_ADDR="198.51.100.42"
+        )
         req.user = phase3_env["admin_user"]
 
         log = create_audit_log_service(
@@ -598,7 +666,11 @@ class TestDef015FailedLoginSecurityEvents:
             action=AuditLog.ACTION_LOGIN_FAILED,
             target_model="User",
             target_object_id=str(user_a.id),
-            new_state={"event": "LOGIN_FAILED", "email": user_a.email, "reason": "Invalid credentials"},
+            new_state={
+                "event": "LOGIN_FAILED",
+                "email": user_a.email,
+                "reason": "Invalid credentials",
+            },
         )
 
         events = get_security_events_audit(organization=phase3_env["org_a"])
@@ -614,7 +686,11 @@ class TestDef015FailedLoginSecurityEvents:
             action=AuditLog.ACTION_LOGIN_FAILED,
             target_model="User",
             target_object_id=str(user_b.id),
-            new_state={"event": "LOGIN_FAILED", "email": user_b.email, "reason": "Invalid credentials"},
+            new_state={
+                "event": "LOGIN_FAILED",
+                "email": user_b.email,
+                "reason": "Invalid credentials",
+            },
         )
 
         # Org A auditor/admin query must NOT see Org B's failed login
@@ -636,4 +712,3 @@ class TestDef015FailedLoginSecurityEvents:
             format="json",
         )
         assert res.status_code == status.HTTP_200_OK
-

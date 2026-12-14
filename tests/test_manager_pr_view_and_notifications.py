@@ -19,7 +19,9 @@ from apps.vendors.models import Vendor, VendorCategory
 @pytest.fixture
 def manager_test_env(db):
     org = Organization.objects.create(name="HPE Global", code="HPE_GLB")
-    dept = Department.objects.create(organization=org, name="Procurement & Sourcing", code="PROC_SRC")
+    dept = Department.objects.create(
+        organization=org, name="Procurement & Sourcing", code="PROC_SRC"
+    )
     cc = CostCenter.objects.create(department=dept, code="CC_PROC_01", name="Procurement Admin")
 
     fp = FiscalPeriod.objects.create(
@@ -30,12 +32,18 @@ def manager_test_env(db):
         end_date=datetime.date(2026, 12, 31),
         is_closed=False,
     )
-    cat = VendorCategory.objects.create(name="Hardware", code="HW_CAT", description="Hardware Vendor")
+    cat = VendorCategory.objects.create(
+        name="Hardware", code="HW_CAT", description="Hardware Vendor"
+    )
 
     r_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     r_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    r_dept, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
-    r_mgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    r_dept, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
+    r_mgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     r_legal, _ = Role.objects.get_or_create(code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"})
 
     req_user = User.objects.create_user(
@@ -152,13 +160,17 @@ def test_procurement_manager_pr_approve_and_reject_views_are_blocked(manager_tes
     pr = manager_test_env["pr"]
 
     # Attempt to approve via web endpoint
-    res_approve = client.post(f"/requisitions/{pr.id}/approve/", {"comments": "Mgr attempting approval"})
+    res_approve = client.post(
+        f"/requisitions/{pr.id}/approve/", {"comments": "Mgr attempting approval"}
+    )
     assert res_approve.status_code == 302
     pr.refresh_from_db()
     assert pr.status == PurchaseRequisition.STATUS_MANAGER_REVIEW
 
     # Attempt to reject via web endpoint
-    res_reject = client.post(f"/requisitions/{pr.id}/reject/", {"reason": "Mgr attempting rejection"})
+    res_reject = client.post(
+        f"/requisitions/{pr.id}/reject/", {"reason": "Mgr attempting rejection"}
+    )
     assert res_reject.status_code == 302
     pr.refresh_from_db()
     assert pr.status == PurchaseRequisition.STATUS_MANAGER_REVIEW
@@ -173,7 +185,9 @@ def test_procurement_manager_api_pr_approve_is_forbidden(manager_test_env):
     api.force_authenticate(user=manager_test_env["mgr_user"])
     pr = manager_test_env["pr"]
 
-    res = api.post(f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approve via API"}, format="json")
+    res = api.post(
+        f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approve via API"}, format="json"
+    )
     assert res.status_code in [400, 403]
 
 
@@ -198,7 +212,9 @@ def test_procurement_manager_manager_action_api_is_forbidden(manager_test_env):
         content_type="application/json",
     )
     assert res.status_code == status.HTTP_403_FORBIDDEN
-    assert "not authorized" in res.json()["error"] or "approval oversight only" in res.json()["error"]
+    assert (
+        "not authorized" in res.json()["error"] or "approval oversight only" in res.json()["error"]
+    )
 
 
 @pytest.mark.django_db
@@ -217,7 +233,9 @@ def test_contract_detail_view_preserves_manager_layout_for_procurement_manager(m
     assert response.context["base_layout"] == "manager/base_manager.html"
     content = response.content.decode("utf-8")
     assert "LEGAL NAVIGATION" not in content
-    assert "Procurement Manager Workspace" in content or "manager/base_manager.html" in [t.name for t in response.templates]
+    assert "Procurement Manager Workspace" in content or "manager/base_manager.html" in [
+        t.name for t in response.templates
+    ]
     assert "Apex Hardware Corp (VND-APEX-001)" in content
     assert "Apex Hardware Corp ()" not in content
 
@@ -262,4 +280,3 @@ def test_notification_view_action_points_to_contract_without_sidebar_hijacking(m
     assert response.context["base_layout"] == "manager/base_manager.html"
     content = response.content.decode("utf-8")
     assert "LEGAL NAVIGATION" not in content
-

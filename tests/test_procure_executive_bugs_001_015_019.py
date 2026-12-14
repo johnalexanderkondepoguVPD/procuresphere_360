@@ -8,6 +8,7 @@ Tests for Procurement Executive remaining bugs:
 - BUG-018: Success alert banner auto-dismisses & avoids duplicate banner in vendor header
 - BUG-019: Deleted vendor removed from DB, UI search results, API delete endpoint, and sets no-cache
 """
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -40,15 +41,15 @@ class TestBug015And017EditVendorValidation:
             "abc1234567890",
             "1234567890-0987654321",
             "12345",
-            "9876543",          # 7 digits - rejected
-            "987654321",        # 9 digits - rejected
-            "+91799358617",     # +91 + 9 digits - rejected
-            "98765432101",      # 11 digits - rejected
-            "9876543210123",    # 13 digits - rejected
-            "+9198765432101",   # +91 + 11 digits - rejected
+            "9876543",  # 7 digits - rejected
+            "987654321",  # 9 digits - rejected
+            "+91799358617",  # +91 + 9 digits - rejected
+            "98765432101",  # 11 digits - rejected
+            "9876543210123",  # 13 digits - rejected
+            "+9198765432101",  # +91 + 11 digits - rejected
             "+1 (555) 234-5678",
             "0000000000",
-            "1234567890",       # invalid Indian prefix (starts with 1)
+            "1234567890",  # invalid Indian prefix (starts with 1)
             "+91 1234567890",
             "987654--3210",
         ],

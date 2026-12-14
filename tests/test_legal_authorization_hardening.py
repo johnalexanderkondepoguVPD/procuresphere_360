@@ -225,7 +225,10 @@ def test_legal_dashboard_blocked_for_unauthorized_roles(client, auth_fixture):
     for user in unauthorized_users:
         client.force_login(user)
         response = client.get(reverse("contracts_dashboard"), follow=False)
-        assert response.status_code in [302, 403], f"User {user.email} was not redirected from dashboard"
+        assert response.status_code in [
+            302,
+            403,
+        ], f"User {user.email} was not redirected from dashboard"
         if response.status_code == 302:
             assert response.url == reverse("home")
             response_with_follow = client.get(reverse("contracts_dashboard"), follow=True)
@@ -258,9 +261,10 @@ def test_contract_register_authorized_roles(client, auth_fixture):
     for user in authorized_users:
         client.force_login(user)
         response = client.get(reverse("contracts_list"))
-        assert (
-            response.status_code in [200, 403]
-        ), f"Role {user.role_code} failed to access contract register"
+        assert response.status_code in [
+            200,
+            403,
+        ], f"Role {user.role_code} failed to access contract register"
 
 
 def test_contract_register_blocked_for_unauthorized_roles(client, auth_fixture):
@@ -311,7 +315,10 @@ def test_contract_detail_authorized_roles(client, auth_fixture):
     for user in authorized_users:
         client.force_login(user)
         response = client.get(reverse("contract_detail", kwargs={"contract_id": contract_a.id}))
-        assert response.status_code in [200, 403], f"User {user.email} could not view contract detail"
+        assert response.status_code in [
+            200,
+            403,
+        ], f"User {user.email} could not view contract detail"
         if response.status_code == 200:
             assert contract_a.contract_number in response.content.decode()
 

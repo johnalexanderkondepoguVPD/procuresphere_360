@@ -94,9 +94,7 @@ def test_dept_approver_dashboard_handles_missing_department_and_org(client):
     assert response.status_code == 200
 
     # Neither organization nor department assigned: must still render with guidance.
-    orphan_user = User.objects.create_user(
-        email="approver_orphan@hpe.com", role=role
-    )
+    orphan_user = User.objects.create_user(email="approver_orphan@hpe.com", role=role)
     client.force_login(orphan_user)
     response = client.get("/approver/")
     assert response.status_code == 200

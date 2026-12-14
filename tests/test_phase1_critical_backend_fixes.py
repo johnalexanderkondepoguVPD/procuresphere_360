@@ -62,14 +62,30 @@ def _get_or_create_user(email, password, role_code, role_name):
 
 @pytest.fixture
 def rbac_users(db):
-    super_admin = _get_or_create_user("superadmin_test@hpe.com", "Password123!", Role.SUPER_ADMIN, "Super Admin")
-    legal_mgr = _get_or_create_user("legal_test@hpe.com", "Password123!", Role.LEGAL_MGR, "Legal Manager")
-    proc_mgr = _get_or_create_user("procmgr_test@hpe.com", "Password123!", Role.PROC_MGR, "Procurement Manager")
-    proc_exec = _get_or_create_user("procexec_test@hpe.com", "Password123!", Role.PROC_EXEC, "Procurement Executive")
-    finance_ap = _get_or_create_user("finance_test@hpe.com", "Password123!", Role.FINANCE_AP, "Finance AP")
-    requester = _get_or_create_user("requester_test@hpe.com", "Password123!", Role.REQUESTER, "Requester")
-    stores = _get_or_create_user("stores_test@hpe.com", "Password123!", Role.STORES_RECEIVER, "Stores Receiver")
-    auditor = _get_or_create_user("auditor_test@hpe.com", "Password123!", Role.AUDITOR, "Compliance Auditor")
+    super_admin = _get_or_create_user(
+        "superadmin_test@hpe.com", "Password123!", Role.SUPER_ADMIN, "Super Admin"
+    )
+    legal_mgr = _get_or_create_user(
+        "legal_test@hpe.com", "Password123!", Role.LEGAL_MGR, "Legal Manager"
+    )
+    proc_mgr = _get_or_create_user(
+        "procmgr_test@hpe.com", "Password123!", Role.PROC_MGR, "Procurement Manager"
+    )
+    proc_exec = _get_or_create_user(
+        "procexec_test@hpe.com", "Password123!", Role.PROC_EXEC, "Procurement Executive"
+    )
+    finance_ap = _get_or_create_user(
+        "finance_test@hpe.com", "Password123!", Role.FINANCE_AP, "Finance AP"
+    )
+    requester = _get_or_create_user(
+        "requester_test@hpe.com", "Password123!", Role.REQUESTER, "Requester"
+    )
+    stores = _get_or_create_user(
+        "stores_test@hpe.com", "Password123!", Role.STORES_RECEIVER, "Stores Receiver"
+    )
+    auditor = _get_or_create_user(
+        "auditor_test@hpe.com", "Password123!", Role.AUDITOR, "Compliance Auditor"
+    )
 
     return {
         "super_admin": super_admin,
@@ -87,15 +103,13 @@ def rbac_users(db):
 def base_org_data(db):
     org, _ = Organization.objects.get_or_create(
         code="HPE-US-TEST",
-        defaults={"name": "Hewlett Packard Enterprise Test", "tax_identifier": "US-123456"}
+        defaults={"name": "Hewlett Packard Enterprise Test", "tax_identifier": "US-123456"},
     )
     dept, _ = Department.objects.get_or_create(
-        code="DEP-IT-TEST",
-        defaults={"organization": org, "name": "IT Infrastructure"}
+        code="DEP-IT-TEST", defaults={"organization": org, "name": "IT Infrastructure"}
     )
     cc, _ = CostCenter.objects.get_or_create(
-        code="CC-DC-TEST",
-        defaults={"department": dept, "name": "Data Center CC"}
+        code="CC-DC-TEST", defaults={"department": dept, "name": "Data Center CC"}
     )
     today = timezone.now().date()
     fp, _ = FiscalPeriod.objects.get_or_create(
@@ -106,7 +120,7 @@ def base_org_data(db):
             "name": "2026-Q1",
             "start_date": today,
             "end_date": today + timezone.timedelta(days=90),
-        }
+        },
     )
     budget, _ = Budget.objects.get_or_create(
         cost_center=cc,
@@ -148,6 +162,7 @@ def base_org_data(db):
 # 1. SUPER ADMIN AUTHORIZATION TESTS
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_superadmin_views_reject_unauthorized_roles(rbac_users):
     """Ensure non-superadmin roles are denied access server-side to user and org management."""
@@ -171,7 +186,9 @@ def test_superadmin_views_reject_unauthorized_roles(rbac_users):
         client.force_login(user)
         for url in endpoints:
             response = client.get(url, follow=False)
-            assert response.status_code == 403, f"User {user.email} was not denied access (403) to {url}, got {response.status_code}"
+            assert (
+                response.status_code == 403
+            ), f"User {user.email} was not denied access (403) to {url}, got {response.status_code}"
 
     # Super Admin must have access
     client.force_login(rbac_users["super_admin"])
@@ -182,6 +199,7 @@ def test_superadmin_views_reject_unauthorized_roles(rbac_users):
 # =========================================================================
 # 2. CONTRACT AUTHORIZATION & ACTIVATION GUARD TESTS
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_contract_activation_cannot_bypass_mandatory_workflow(rbac_users, base_org_data):
@@ -239,9 +257,13 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
     assert contract.status == Contract.STATUS_BUSINESS_APPROVAL
 
     # 2. Non-business-approver cannot perform business approval
-    with pytest.raises(ValidationError, match="Only Procurement Managers, Department Approvers, or Super Admins"):
+    with pytest.raises(
+        ValidationError, match="Only Procurement Managers, Department Approvers, or Super Admins"
+    ):
         approve_business_service(contract=contract, user=rbac_users["requester"])
-    with pytest.raises(ValidationError, match="Only Procurement Managers, Department Approvers, or Super Admins"):
+    with pytest.raises(
+        ValidationError, match="Only Procurement Managers, Department Approvers, or Super Admins"
+    ):
         approve_business_service(contract=contract, user=rbac_users["legal_mgr"])
 
     # Procurement Manager approves business -> moves to ACTIVE
@@ -249,7 +271,9 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
     assert contract.status == Contract.STATUS_ACTIVE
 
     # 3. Non-authorized role cannot amend
-    with pytest.raises(ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"):
+    with pytest.raises(
+        ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"
+    ):
         create_contract_version_service(
             contract=contract,
             user=rbac_users["requester"],
@@ -260,7 +284,9 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
         )
 
     # 4. Non-authorized role cannot renew
-    with pytest.raises(ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"):
+    with pytest.raises(
+        ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"
+    ):
         renew_contract_service(
             contract=contract,
             user=rbac_users["requester"],
@@ -268,7 +294,9 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
         )
 
     # 5. Non-authorized role cannot terminate
-    with pytest.raises(ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"):
+    with pytest.raises(
+        ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"
+    ):
         terminate_contract_service(
             contract=contract,
             user=rbac_users["requester"],
@@ -293,13 +321,19 @@ def test_contract_template_views_enforce_rbac(rbac_users, base_org_data):
 
     # Requester attempting legal approval
     client.force_login(rbac_users["requester"])
-    response = client.post(f"/contracts/{contract.id}/legal-approve/", {"notes": "hack"}, follow=True)
+    response = client.post(
+        f"/contracts/{contract.id}/legal-approve/", {"notes": "hack"}, follow=True
+    )
     assert response.status_code == 200
     contract.refresh_from_db()
-    assert contract.status == Contract.STATUS_LEGAL_REVIEW, "Legal review was bypassed by Requester!"
+    assert (
+        contract.status == Contract.STATUS_LEGAL_REVIEW
+    ), "Legal review was bypassed by Requester!"
 
     # Requester attempting business approval
-    response = client.post(f"/contracts/{contract.id}/business-approve/", {"notes": "hack"}, follow=True)
+    response = client.post(
+        f"/contracts/{contract.id}/business-approve/", {"notes": "hack"}, follow=True
+    )
     assert response.status_code == 200
     contract.refresh_from_db()
     assert contract.status == Contract.STATUS_LEGAL_REVIEW
@@ -308,6 +342,7 @@ def test_contract_template_views_enforce_rbac(rbac_users, base_org_data):
 # =========================================================================
 # 3. INVOICE PAYMENT AUTHORIZATION TESTS
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_invoice_payment_restricted_to_finance_ap(rbac_users, base_org_data):
@@ -359,7 +394,9 @@ def test_invoice_payment_restricted_to_finance_ap(rbac_users, base_org_data):
     ]
     for unauth_user in unauthorized_users:
         with pytest.raises(ValidationError, match="Only Finance / AP personnel"):
-            mark_invoice_paid_service(invoice=invoice, user=unauth_user, payment_reference="TEST-001")
+            mark_invoice_paid_service(
+                invoice=invoice, user=unauth_user, payment_reference="TEST-001"
+            )
 
     # 2. View-level check: non-Finance role attempting POST /invoices/ready/<id>/pay/
     client = Client()
@@ -447,7 +484,7 @@ def test_invoice_exception_resolution_restricted_to_finance(rbac_users, base_org
             action="RESOLVE",
         )
 
-# Non-finance user cannot resolve in view
+    # Non-finance user cannot resolve in view
     client = Client()
     client.force_login(rbac_users["requester"])
     response = client.post(
@@ -473,6 +510,7 @@ def test_invoice_exception_resolution_restricted_to_finance(rbac_users, base_org
 # 4. PURCHASE ORDER AMENDMENT DATA INTEGRITY TESTS
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_po_amendment_with_existing_receipts_preserves_lines(rbac_users, base_org_data):
     """Amending a PO when GoodsReceipt and ReceiptLine exist must NOT throw ProtectedError."""
@@ -492,10 +530,12 @@ def test_po_amendment_with_existing_receipts_preserves_lines(rbac_users, base_or
     )
     po.status = PurchaseOrder.STATUS_ISSUED
     po.save(update_fields=["status"])
-    vendor_role, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    vendor_role, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
     vendor_user, _ = User.objects.get_or_create(
         email="vendor_ack_phase1@systems.com",
-        defaults={"role": vendor_role, "vendor": base_org_data["vendor"]}
+        defaults={"role": vendor_role, "vendor": base_org_data["vendor"]},
     )
     if not vendor_user.vendor:
         vendor_user.vendor = base_org_data["vendor"]
@@ -636,6 +676,7 @@ def test_po_amendment_unauthorized_role_rejected(rbac_users, base_org_data):
 # 5. PHASE 1 TARGETED REGRESSION & DEFECT REMEDIATION TESTS
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_celery_beat_task_name_alias_and_resolution():
     """BUG-SYS-001 (TC-NOT-013): Verify both Celery Beat schedule names resolve cleanly."""
@@ -667,7 +708,9 @@ def test_failed_login_creates_audit_log_entry(rbac_users):
     new_failed_count = AuditLog.objects.filter(action=AuditLog.ACTION_LOGIN_FAILED).count()
     assert new_failed_count > initial_failed_count
 
-    latest_log = AuditLog.objects.filter(action=AuditLog.ACTION_LOGIN_FAILED).order_by("-id").first()
+    latest_log = (
+        AuditLog.objects.filter(action=AuditLog.ACTION_LOGIN_FAILED).order_by("-id").first()
+    )
     assert latest_log is not None
     assert latest_log.action == AuditLog.ACTION_LOGIN_FAILED
     assert latest_log.new_state.get("event") == "LOGIN_FAILED"

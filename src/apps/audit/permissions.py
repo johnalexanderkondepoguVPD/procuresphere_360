@@ -37,7 +37,9 @@ class AuditorReadOnlyPermission(BasePermission):
             return True
         if role_code == Role.AUDITOR:
             action = getattr(view, "action", None)
-            if action in ["export_data", "export"] or getattr(request, "path", "").endswith("/export/"):
+            if action in ["export_data", "export"] or getattr(request, "path", "").endswith(
+                "/export/"
+            ):
                 return True
             return request.method in SAFE_METHODS
         return True

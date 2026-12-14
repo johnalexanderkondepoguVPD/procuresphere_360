@@ -67,13 +67,17 @@ def test_cost_center_section_and_add_button_rendered(superadmin_client, sample_o
 
 
 @pytest.mark.django_db
-def test_cost_center_manager_column_shows_assigned_user_email(superadmin_client, sample_org_and_dept):
+def test_cost_center_manager_column_shows_assigned_user_email(
+    superadmin_client, sample_org_and_dept
+):
     client, _ = superadmin_client
     _, dept_it, dept_hr = sample_org_and_dept
     role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
 
     assigned_cc = CostCenter.objects.create(name="Infra Ops", code="CC-HPE-INF", department=dept_it)
-    empty_cc = CostCenter.objects.create(name="Finance Operations", code="CC-FIN-101", department=dept_hr)
+    empty_cc = CostCenter.objects.create(
+        name="Finance Operations", code="CC-FIN-101", department=dept_hr
+    )
     User.objects.create_user(
         email="eabcd5463@gmail.com",
         password="Password123!",
@@ -153,7 +157,9 @@ def test_cost_center_validation_and_uniqueness(superadmin_client, sample_org_and
     # 1. Missing required fields
     response = client.post(reverse("superadmin:cost_center_create"), {})
     assert response.status_code == 200
-    assert "This field is required." in response.content.decode("utf-8") or "required" in response.content.decode("utf-8")
+    assert "This field is required." in response.content.decode(
+        "utf-8"
+    ) or "required" in response.content.decode("utf-8")
 
     # 2. Duplicate code
     response = client.post(
@@ -197,7 +203,9 @@ def test_successful_cost_center_creation_and_audit_logging(superadmin_client, sa
     assert cc.manager == manager_user
 
     # Verify audit log
-    audit_log = AuditLog.objects.filter(target_model="CostCenter", target_object_id=str(cc.id)).first()
+    audit_log = AuditLog.objects.filter(
+        target_model="CostCenter", target_object_id=str(cc.id)
+    ).first()
     assert audit_log is not None
     assert audit_log.actor == admin_user
     assert audit_log.action == AuditLog.ACTION_CREATE
@@ -323,14 +331,18 @@ def test_non_superadmin_access_denied_for_cost_centers(requester_client, sample_
     res_create_get = client.get(reverse("superadmin:cost_center_create"))
     assert res_create_get.status_code == 403
 
-    res_create_post = client.post(reverse("superadmin:cost_center_create"), {"code": "FAIL", "name": "Fail"})
+    res_create_post = client.post(
+        reverse("superadmin:cost_center_create"), {"code": "FAIL", "name": "Fail"}
+    )
     assert res_create_post.status_code == 403
 
     # Edit GET & POST
     res_edit_get = client.get(reverse("superadmin:cost_center_edit", kwargs={"cc_id": cc.pk}))
     assert res_edit_get.status_code == 403
 
-    res_edit_post = client.post(reverse("superadmin:cost_center_edit", kwargs={"cc_id": cc.pk}), {"name": "Fail"})
+    res_edit_post = client.post(
+        reverse("superadmin:cost_center_edit", kwargs={"cc_id": cc.pk}), {"name": "Fail"}
+    )
     assert res_edit_post.status_code == 403
 
 
@@ -353,8 +365,12 @@ def test_cost_center_hr_ops_scenario_complete(superadmin_client, requester_clien
     org = Organization.objects.create(name="Hewlett Packard Enterprise", code="HPE", is_active=True)
     admin_user.organization = org
     admin_user.save()
-    dept_it = Department.objects.create(name="IT Infrastructure Operations", code="IT-OPS", organization=org)
-    dept_hr = Department.objects.create(name="Human Resources Operations", code="HR-OPS", organization=org)
+    dept_it = Department.objects.create(
+        name="IT Infrastructure Operations", code="IT-OPS", organization=org
+    )
+    dept_hr = Department.objects.create(
+        name="Human Resources Operations", code="HR-OPS", organization=org
+    )
 
     manager = User.objects.create_user(
         email="approver@hpe.com",
@@ -401,14 +417,18 @@ def test_cost_center_hr_ops_scenario_complete(superadmin_client, requester_clien
     assert "already exists" in res_dup.content.decode("utf-8")
 
     # 4. Department filter: HR-OPS shows CC-HR-101, hides CC-IT-101
-    res_filter_hr = admin_client.get(reverse("superadmin:organizations"), {"department": str(dept_hr.pk)})
+    res_filter_hr = admin_client.get(
+        reverse("superadmin:organizations"), {"department": str(dept_hr.pk)}
+    )
     assert res_filter_hr.status_code == 200
     content_hr = res_filter_hr.content.decode("utf-8")
     assert "CC-HR-101" in content_hr
     assert "CC-IT-101" not in content_hr
 
     # 5. Department filter: IT-OPS shows CC-IT-101, hides CC-HR-101
-    res_filter_it = admin_client.get(reverse("superadmin:organizations"), {"department": str(dept_it.pk)})
+    res_filter_it = admin_client.get(
+        reverse("superadmin:organizations"), {"department": str(dept_it.pk)}
+    )
     assert res_filter_it.status_code == 200
     content_it = res_filter_it.content.decode("utf-8")
     assert "CC-IT-101" in content_it

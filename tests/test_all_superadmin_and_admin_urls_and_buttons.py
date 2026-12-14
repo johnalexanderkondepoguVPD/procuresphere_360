@@ -16,8 +16,12 @@ def admin_dashboards_setup(db):
     # 1. Global Super Admin
     role_sa, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_app, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
-    role_proc, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
+    role_app, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
+    role_proc, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
 
     global_superadmin = User.objects.create_superuser(
         email="global.superadmin@procuresphere.test",
@@ -43,10 +47,16 @@ def admin_dashboards_setup(db):
 
     today = timezone.localdate()
     period = FiscalPeriod.objects.create(
-        organization=org, year=2026, period_number=1, name="FY26-Q1",
-        start_date=today, end_date=today + timezone.timedelta(days=90),
+        organization=org,
+        year=2026,
+        period_number=1,
+        name="FY26-Q1",
+        start_date=today,
+        end_date=today + timezone.timedelta(days=90),
     )
-    budget = Budget.objects.create(cost_center=cc, fiscal_period=period, allocated_amount=Decimal("50000.00"))
+    budget = Budget.objects.create(
+        cost_center=cc, fiscal_period=period, allocated_amount=Decimal("50000.00")
+    )
     policy = ApprovalPolicy.objects.create(name="Default PR Policy", module="PR", is_active=True)
 
     return {
@@ -104,7 +114,9 @@ def test_all_superadmin_dashboard_urls_and_buttons(admin_dashboards_setup):
 
     for url in urls_to_test:
         response = client.get(url, follow=True)
-        assert response.status_code == 200, f"Superadmin URL failed: {url} with status {response.status_code}"
+        assert (
+            response.status_code == 200
+        ), f"Superadmin URL failed: {url} with status {response.status_code}"
 
 
 @pytest.mark.django_db
@@ -140,7 +152,9 @@ def test_all_org_admin_dashboard_urls_and_buttons(admin_dashboards_setup):
 
     for url in urls_to_test:
         response = client.get(url, follow=True)
-        assert response.status_code == 200, f"Org Admin URL failed: {url} with status {response.status_code}"
+        assert (
+            response.status_code == 200
+        ), f"Org Admin URL failed: {url} with status {response.status_code}"
 
 
 @pytest.mark.django_db
@@ -240,7 +254,9 @@ def test_user_form_department_and_cost_center_only_for_requester(admin_dashboard
         },
     )
     assert res_req_invalid.status_code == 200
-    assert "Department is required for Requester accounts." in res_req_invalid.content.decode("utf-8")
+    assert "Department is required for Requester accounts." in res_req_invalid.content.decode(
+        "utf-8"
+    )
 
     # 4. Create Requester with department + cost center -> successfully created
     res_req_valid = client.post(

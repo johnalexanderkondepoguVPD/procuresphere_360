@@ -3,6 +3,7 @@ Checkpoint 75 Comprehensive Verification Suite (Day 0 to Day 75).
 Validates all core modules, RBAC isolation, state machines, and hardening
 against the current Checkpoint 75 codebase.
 """
+
 from decimal import Decimal
 
 import pytest
@@ -37,7 +38,9 @@ class TestCheckpoint75Day0ToDay75:
         org = Organization.objects.create(name="CK75 Corp", code="CK75")
         dept = Department.objects.create(name="Engineering", code="ENG75", organization=org)
         cc = CostCenter.objects.create(name="R&D", code="CC-75", department=dept)
-        req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
+        req_role, _ = Role.objects.get_or_create(
+            code=Role.REQUESTER, defaults={"name": "Requester"}
+        )
         user = User.objects.create_user(
             email="req75@ck75.local",
             password="Password123!",
@@ -64,17 +67,33 @@ class TestCheckpoint75Day0ToDay75:
             end_date=f"{today.year}-12-31",
             is_closed=False,
         )
-        Budget.objects.create(cost_center=cc_a, fiscal_period=fp, allocated_amount=Decimal("50000.00"))
+        Budget.objects.create(
+            cost_center=cc_a, fiscal_period=fp, allocated_amount=Decimal("50000.00")
+        )
 
-        req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
+        req_role, _ = Role.objects.get_or_create(
+            code=Role.REQUESTER, defaults={"name": "Requester"}
+        )
         u_a1 = User.objects.create_user(
-            email="ua1@ck75.local", password="Password123!", role=req_role, organization=org, department=dept_a
+            email="ua1@ck75.local",
+            password="Password123!",
+            role=req_role,
+            organization=org,
+            department=dept_a,
         )
         u_a2 = User.objects.create_user(
-            email="ua2@ck75.local", password="Password123!", role=req_role, organization=org, department=dept_a
+            email="ua2@ck75.local",
+            password="Password123!",
+            role=req_role,
+            organization=org,
+            department=dept_a,
         )
         u_b = User.objects.create_user(
-            email="ub@ck75.local", password="Password123!", role=req_role, organization=org, department=dept_b
+            email="ub@ck75.local",
+            password="Password123!",
+            role=req_role,
+            organization=org,
+            department=dept_b,
         )
 
         pr = PurchaseRequisition.objects.create(
@@ -125,7 +144,9 @@ class TestCheckpoint75Day0ToDay75:
         api = APIClient()
         # Auditor A cannot access Org B entity trail
         api.force_authenticate(user=auditor_a)
-        res = api.get(f"/api/v1/audit/logs/entity-trail/?target_model=Vendor&target_object_id={vendor_b.id}")
+        res = api.get(
+            f"/api/v1/audit/logs/entity-trail/?target_model=Vendor&target_object_id={vendor_b.id}"
+        )
         assert res.status_code == status.HTTP_403_FORBIDDEN
 
         # Vendor cannot access internal contracts API
@@ -133,6 +154,8 @@ class TestCheckpoint75Day0ToDay75:
         assert api.get("/api/v1/contracts/").status_code == status.HTTP_403_FORBIDDEN
 
         # Upload validator rejects disallowed extensions
-        bad_file = SimpleUploadedFile("malware.exe", b"MZ...", content_type="application/x-msdownload")
+        bad_file = SimpleUploadedFile(
+            "malware.exe", b"MZ...", content_type="application/x-msdownload"
+        )
         with pytest.raises(ValidationError):
             validate_file_upload(bad_file)

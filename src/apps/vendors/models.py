@@ -66,9 +66,7 @@ class Vendor(TimeStampedModel):
         related_name="vendors",
         help_text="Organization to which this vendor belongs",
     )
-    status = models.CharField(
-        max_length=50, choices=STATUS_CHOICES, default=STATUS_DRAFT
-    )
+    status = models.CharField(max_length=50, choices=STATUS_CHOICES, default=STATUS_DRAFT)
 
     # Banking details
     bank_name = models.CharField(max_length=150, blank=True)
@@ -366,9 +364,7 @@ class VendorRiskRecord(TimeStampedModel):
         (FLAG_CONCENTRATION, "Supply concentration"),
     ]
 
-    risk_level = models.CharField(
-        max_length=20, choices=RISK_CHOICES, default=RISK_LEVEL_LOW
-    )
+    risk_level = models.CharField(max_length=20, choices=RISK_CHOICES, default=RISK_LEVEL_LOW)
     risk_flags = models.JSONField(default=list, blank=True)
     assessment_notes = models.TextField()
     assessed_by = models.ForeignKey(

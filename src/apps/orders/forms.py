@@ -12,7 +12,13 @@ class POAmendForm(forms.Form):
     """
 
     reason = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control", "placeholder": "Enter reason for amending purchase order..."}),
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "class": "form-control",
+                "placeholder": "Enter reason for amending purchase order...",
+            }
+        ),
         help_text="Provide a clear business justification for this purchase order amendment (recorded in the audit log).",
     )
 
@@ -73,4 +79,3 @@ class PODraftEditForm(POAmendForm):
     def __init__(self, *args, po=None, **kwargs):
         super().__init__(*args, po=po, **kwargs)
         self.fields.pop("reason", None)
-

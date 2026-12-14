@@ -86,7 +86,13 @@ def scope_spend_ledger_queryset(qs, user):
             return org_qs
         return qs
 
-    if getattr(user, "is_staff", False) or role_code in [Role.FINANCE_AP, Role.SUPER_ADMIN, Role.AUDITOR, Role.PROC_MGR, Role.PROC_EXEC]:
+    if getattr(user, "is_staff", False) or role_code in [
+        Role.FINANCE_AP,
+        Role.SUPER_ADMIN,
+        Role.AUDITOR,
+        Role.PROC_MGR,
+        Role.PROC_EXEC,
+    ]:
         return qs
 
     return qs.none()

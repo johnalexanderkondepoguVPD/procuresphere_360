@@ -42,7 +42,11 @@ def test_bug021_approval_policy_wizard_navigation_controls(superadmin_client):
 
     # 3. Save Policy button exists but is hidden at step 1 (has d-none)
     assert 'id="savePolicySubmitBtn"' in html
-    assert 'id="savePolicySubmitBtn" class="btn btn-success text-white fw-bold rounded-pill px-4 shadow-sm d-none"' in html or 'd-none' in html
+    assert (
+        'id="savePolicySubmitBtn" class="btn btn-success text-white fw-bold rounded-pill px-4 shadow-sm d-none"'
+        in html
+        or "d-none" in html
+    )
 
     # 4. JavaScript navigation logic exists for progressive step traversal
     assert "updateWizardButtons" in html
@@ -68,4 +72,3 @@ def test_bug023_browser_navigation_guard_state_management():
     assert "ps_portal_initialized" in app_js
     assert "ps_nav_depth" in app_js
     assert "isInitialEntry" in app_js
-

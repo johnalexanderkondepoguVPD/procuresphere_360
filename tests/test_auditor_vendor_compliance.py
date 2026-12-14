@@ -96,7 +96,9 @@ class TestAuditorPortalBugs:
         assert active_row["performance_score"] is not None
 
         # 2. Test view execution with an Auditor user
-        auditor_role, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
+        auditor_role, _ = Role.objects.get_or_create(
+            code=Role.AUDITOR, defaults={"name": "Auditor"}
+        )
         auditor_user = User.objects.create_user(
             email="compliance_auditor@test.com",
             password="TestPassword123!",
@@ -187,7 +189,9 @@ class TestAuditorPortalBugs:
         assert summary_res["price_variance_count"] == 1
 
         # 3. Test view rendering
-        auditor_role, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
+        auditor_role, _ = Role.objects.get_or_create(
+            code=Role.AUDITOR, defaults={"name": "Auditor"}
+        )
         auditor_user = User.objects.create_user(
             email="inv_auditor@test.com",
             password="TestPassword123!",
@@ -262,7 +266,9 @@ class TestAuditorPortalBugs:
         assert data_sorted_asc["results"][0]["po_number"] == "PO-2026-001"
 
         # 5. View rendering test
-        auditor_role, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
+        auditor_role, _ = Role.objects.get_or_create(
+            code=Role.AUDITOR, defaults={"name": "Auditor"}
+        )
         auditor_user = User.objects.create_user(
             email="po_auditor@test.com",
             password="TestPassword123!",
@@ -278,7 +284,9 @@ class TestAuditorPortalBugs:
         assert "AMENDMENT AUDITED" in content
 
     def test_bug_005_auditor_sidebar_scroll_container_present(self):
-        auditor_role, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
+        auditor_role, _ = Role.objects.get_or_create(
+            code=Role.AUDITOR, defaults={"name": "Auditor"}
+        )
         auditor_user = User.objects.create_user(
             email="sidebar_auditor@test.com",
             password="TestPassword123!",

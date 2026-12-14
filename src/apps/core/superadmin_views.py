@@ -32,19 +32,14 @@ from apps.organization.models import CostCenter, Department, FiscalPeriod, Locat
 
 
 @login_required
-
 def superadmin_home_view(request):
-
     """Same Super Admin dashboard as the home page, served at /superadmin/."""
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
 
     from apps.core.views import superadmin_dashboard_view
@@ -52,52 +47,33 @@ def superadmin_home_view(request):
     return superadmin_dashboard_view(request)
 
 
-
-
-
 def _is_super_admin(user):
 
     return user.is_authenticated and (
-
         user.is_superuser
-
         or getattr(user, "role_code", None) in [Role.SUPER_ADMIN, "ADMIN"]
         or (hasattr(user, "role") and user.role and user.role.code in [Role.SUPER_ADMIN, "ADMIN"])
-
     )
-
-
-
 
 
 def super_admin_required(view_func):
 
     @wraps(view_func)
-
     def _wrapped(request, *args, **kwargs):
 
         if not _is_super_admin(request.user):
 
             return HttpResponse(
-
                 "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
                 status=403,
-
             )
 
         return view_func(request, *args, **kwargs)
 
-
-
     return _wrapped
 
 
-
-
-
 def get_user_scoped_org(user):
-
     """
 
     Returns the organization to which this user is scoped.
@@ -121,21 +97,14 @@ def get_user_scoped_org(user):
     return None
 
 
-
-
-
 @login_required
-
 def user_list_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
 
     q = request.GET.get("q", "").strip()
@@ -143,8 +112,6 @@ def user_list_view(request):
     role_filter = request.GET.get("role", "").strip()
 
     status_filter = request.GET.get("status", "").strip()
-
-
 
     users = User.objects.select_related("role", "department", "cost_center").all()
 
@@ -154,24 +121,15 @@ def user_list_view(request):
 
         users = users.filter(Q(organization=scoped_org) | Q(department__organization=scoped_org))
 
-
-
     if q:
 
         users = users.filter(
-
             Q(email__icontains=q)
-
             | Q(first_name__icontains=q)
-
             | Q(last_name__icontains=q)
-
             | Q(department__name__icontains=q)
-
             | Q(cost_center__code__icontains=q)
-
             | Q(role__name__icontains=q)
-
         )
 
     if role_filter:
@@ -186,44 +144,25 @@ def user_list_view(request):
 
         users = users.filter(is_active=False)
 
-
-
     users = users.order_by("-date_joined")
 
     roles = Role.objects.exclude(code=Role.VENDOR_USER).order_by("name")
 
-
-
     return render(
-
         request,
-
         "pages/dashboards/superadmin/users.html",
-
         {
-
             "users": users,
-
             "roles": roles,
-
             "q": q,
-
             "role_filter": role_filter,
-
             "status_filter": status_filter,
-
             "total_count": users.count(),
-
         },
-
     )
 
 
-
-
-
 def _should_send_welcome_email(request, default=True):
-
     """
 
     Determines whether a credentials/welcome email should be dispatched.
@@ -253,24 +192,15 @@ def _should_send_welcome_email(request, default=True):
     return default
 
 
-
-
-
 @login_required
-
 def user_create_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -292,8 +222,6 @@ def user_create_view(request):
 
                     user.organization = scoped_org
 
-
-
                 raw_password = form.cleaned_data.get("password")
 
                 if not raw_password:
@@ -304,49 +232,26 @@ def user_create_view(request):
 
                 user.save()
 
-
-
                 from apps.audit.services import create_audit_log_service
 
-
-
                 create_audit_log_service(
-
                     actor=request.user,
-
                     action=AuditLog.ACTION_CREATE,
-
                     target_model="User",
-
                     target_object_id=str(user.id),
-
                     previous_state=None,
-
                     new_state={
-
                         "email": user.email,
-
                         "phone_number": user.phone_number,
-
                         "role": user.role.code if user.role else None,
-
                         "department": user.department.code if user.department else None,
-
                         "cost_center": user.cost_center.code if user.cost_center else None,
-
                         "is_active": user.is_active,
-
                         "must_change_password": user.must_change_password,
-
                     },
-
                     ip_address=request.META.get("REMOTE_ADDR"),
-
                     user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
                 )
-
-
 
             send_email_flag = _should_send_welcome_email(request, default=True)
 
@@ -355,20 +260,17 @@ def user_create_view(request):
                 # Trigger welcome email strictly after database commit
 
                 email_status, email_error = send_user_welcome_email(
-
                     user=user,
-
                     temporary_password=raw_password,
-
                     request=request,
-
                 )
-
-
 
                 # User-facing notifications per Section 6 specification
 
-                messages.success(request, f"User '{user.email}' created successfully. Login credentials sent to {user.email} via Brevo.")
+                messages.success(
+                    request,
+                    f"User '{user.email}' created successfully. Login credentials sent to {user.email} via Brevo.",
+                )
             else:
                 messages.success(request, f"User '{user.email}' created successfully.")
 
@@ -378,29 +280,24 @@ def user_create_view(request):
 
     else:
 
-        form = UserAdminForm(request=request, initial={"is_active": True, "send_welcome_email": True})
+        form = UserAdminForm(
+            request=request, initial={"is_active": True, "send_welcome_email": True}
+        )
 
-    return render(request, "pages/dashboards/superadmin/user_form.html", {"form": form, "is_edit": False})
-
-
-
+    return render(
+        request, "pages/dashboards/superadmin/user_form.html", {"form": form, "is_edit": False}
+    )
 
 
 @login_required
-
 def user_edit_view(request, user_id):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     user = get_object_or_404(User, pk=user_id)
 
@@ -408,36 +305,26 @@ def user_edit_view(request, user_id):
 
     if scoped_org:
 
-        user_org_id = user.organization_id or (user.department.organization_id if user.department else None)
+        user_org_id = user.organization_id or (
+            user.department.organization_id if user.department else None
+        )
 
         if user_org_id != scoped_org.id:
 
             return HttpResponse(
-
                 "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify users from another organization.</div>",
-
                 status=403,
-
             )
-
-
 
     if request.method == "POST":
 
         old_state = {
-
             "email": user.email,
-
             "phone_number": user.phone_number,
-
             "role": user.role.code if user.role else None,
-
             "department": user.department.code if user.department else None,
-
             "cost_center": user.cost_center.code if user.cost_center else None,
-
             "is_active": user.is_active,
-
         }
 
         form = UserAdminForm(request.POST, instance=user, request=request)
@@ -464,12 +351,24 @@ def user_edit_view(request, user_id):
                         request=request,
                     )
                     if email_status == "SENT":
-                        messages.info(request, f"Updated credentials email successfully sent to {user.email}.")
+                        messages.info(
+                            request, f"Updated credentials email successfully sent to {user.email}."
+                        )
                     elif email_status == "QUEUED":
-                        messages.info(request, f"Updated credentials email queued for delivery to {user.email}.")
+                        messages.info(
+                            request,
+                            f"Updated credentials email queued for delivery to {user.email}.",
+                        )
                     else:
-                        messages.warning(request, f"Credentials updated, but email could not be delivered: {email_error}")
-            elif request.POST.get("send_welcome_email") in ["on", "true", "1"] and not request.POST.get("send_welcome_email_present"):
+                        messages.warning(
+                            request,
+                            f"Credentials updated, but email could not be delivered: {email_error}",
+                        )
+            elif request.POST.get("send_welcome_email") in [
+                "on",
+                "true",
+                "1",
+            ] and not request.POST.get("send_welcome_email_present"):
                 raw_pwd = generate_secure_password()
                 user.set_password(raw_pwd)
                 user.must_change_password = True
@@ -480,55 +379,40 @@ def user_edit_view(request, user_id):
                     request=request,
                 )
                 if email_status == "SENT":
-                    messages.info(request, f"Updated credentials email successfully sent to {user.email}.")
+                    messages.info(
+                        request, f"Updated credentials email successfully sent to {user.email}."
+                    )
                 elif email_status == "QUEUED":
-                    messages.info(request, f"Updated credentials email queued for delivery to {user.email}.")
+                    messages.info(
+                        request, f"Updated credentials email queued for delivery to {user.email}."
+                    )
                 else:
-                    messages.warning(request, f"Credentials updated, but email could not be delivered: {email_error}")
+                    messages.warning(
+                        request,
+                        f"Credentials updated, but email could not be delivered: {email_error}",
+                    )
             else:
                 user.save()
 
-
-
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_UPDATE,
-
                 target_model="User",
-
                 target_object_id=str(user.id),
-
                 previous_state=old_state,
-
                 new_state={
-
                     "email": user.email,
-
                     "phone_number": user.phone_number,
-
                     "role": user.role.code if user.role else None,
-
                     "department": user.department.code if user.department else None,
-
                     "cost_center": user.cost_center.code if user.cost_center else None,
-
                     "is_active": user.is_active,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             status_str = "Active" if user.is_active else "Disabled"
             messages.success(request, f"User '{user.email}' updated successfully ({status_str}).")
@@ -541,16 +425,15 @@ def user_edit_view(request, user_id):
 
         form = UserAdminForm(instance=user, request=request)
 
-    return render(request, "pages/dashboards/superadmin/user_form.html", {"form": form, "is_edit": True, "user_obj": user})
-
-
-
+    return render(
+        request,
+        "pages/dashboards/superadmin/user_form.html",
+        {"form": form, "is_edit": True, "user_obj": user},
+    )
 
 
 @login_required
-
 def user_resend_welcome_email_view(request, user_id):
-
     """
 
     Super Admin action to safely retry or resend the welcome email with a refreshed
@@ -562,14 +445,9 @@ def user_resend_welcome_email_view(request, user_id):
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     user = get_object_or_404(User, pk=user_id)
 
@@ -577,19 +455,16 @@ def user_resend_welcome_email_view(request, user_id):
 
     if scoped_org:
 
-        user_org_id = user.organization_id or (user.department.organization_id if user.department else None)
+        user_org_id = user.organization_id or (
+            user.department.organization_id if user.department else None
+        )
 
         if user_org_id != scoped_org.id:
 
             return HttpResponse(
-
                 "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify users from another organization.</div>",
-
                 status=403,
-
             )
-
-
 
     if request.method == "POST":
 
@@ -601,45 +476,24 @@ def user_resend_welcome_email_view(request, user_id):
 
         user.save(update_fields=["password", "must_change_password"])
 
-
-
         from apps.audit.services import create_audit_log_service
 
-
-
         create_audit_log_service(
-
             actor=request.user,
-
             action=AuditLog.ACTION_UPDATE,
-
             target_model="User",
-
             target_object_id=str(user.id),
-
             previous_state={"welcome_email_resend": False},
-
             new_state={"welcome_email_resend": True, "email": user.email},
-
             ip_address=request.META.get("REMOTE_ADDR"),
-
             user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
         )
-
-
 
         email_status, email_error = send_user_welcome_email(
-
             user=user,
-
             temporary_password=new_temp_pwd,
-
             request=request,
-
         )
-
-
 
         if email_status == "SENT":
 
@@ -652,23 +506,15 @@ def user_resend_welcome_email_view(request, user_id):
         else:
 
             messages.warning(
-
                 request,
-
                 f"Could not deliver welcome email to {user.email}. Please retry.",
-
             )
-
-
 
         response = HttpResponse("<script>window.location.reload();</script>")
         response["HX-Refresh"] = "true"
         return response
 
     return HttpResponse(status=405)
-
-
-
 
 
 @login_required
@@ -681,6 +527,7 @@ def cost_center_options_view(request):
     if dept_id:
         try:
             import uuid
+
             uuid.UUID(dept_id)
             cost_centers = CostCenter.objects.filter(department_id=dept_id)
             scoped_org = get_user_scoped_org(request.user)
@@ -689,6 +536,7 @@ def cost_center_options_view(request):
 
             # Exclude cost centers already assigned to active Requesters so they cannot be double-assigned
             from apps.accounts.models import Role, User
+
             assigned_req_cc_ids = User.objects.filter(
                 role__code=Role.REQUESTER,
                 is_active=True,
@@ -713,17 +561,13 @@ def cost_center_options_view(request):
     )
 
 
-
 def org_list_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
 
     scoped_org = get_user_scoped_org(request.user)
@@ -732,54 +576,41 @@ def org_list_view(request):
 
         orgs = Organization.objects.select_related("admin_user").filter(id=scoped_org.id)
 
-        departments = Department.objects.select_related("organization").filter(organization=scoped_org).order_by("name")
+        departments = (
+            Department.objects.select_related("organization")
+            .filter(organization=scoped_org)
+            .order_by("name")
+        )
 
         cost_centers = (
-
             CostCenter.objects.select_related("department", "manager")
-
             .filter(department__organization=scoped_org)
-
             .prefetch_related(
-
                 Prefetch(
-
                     "requester_users",
-
                     queryset=User.objects.order_by("email"),
-
                 )
-
             )
-
             .order_by("code")
-
         )
 
     else:
 
-        orgs = Organization.objects.select_related("admin_user").all().order_by("-created_at", "name")
+        orgs = (
+            Organization.objects.select_related("admin_user").all().order_by("-created_at", "name")
+        )
 
         departments = Department.objects.select_related("organization").all().order_by("name")
 
         cost_centers = (
-
             CostCenter.objects.select_related("department", "manager")
-
             .prefetch_related(
-
                 Prefetch(
-
                     "requester_users",
-
                     queryset=User.objects.order_by("email"),
-
                 )
-
             )
-
             .order_by("code")
-
         )
 
     selected_dept = request.GET.get("department", "").strip()
@@ -798,50 +629,32 @@ def org_list_view(request):
 
             selected_dept = ""
 
-
-
     return render(
-
         request,
-
         "pages/dashboards/superadmin/organizations.html",
-
         {
-
             "orgs": orgs,
-
             "departments": departments,
-
             "cost_centers": cost_centers,
-
             "selected_dept": selected_dept,
-
             "is_superuser": request.user.is_superuser and not scoped_org,
-
             "scoped_org": scoped_org,
-
         },
-
     )
-
-
-
 
 
 @login_required
 @super_admin_required
 def org_create_view(request):
     scoped_org = get_user_scoped_org(request.user)
-    is_root_admin = (
-        scoped_org is None and (_is_super_admin(request.user) or request.user.is_superuser)
+    is_root_admin = scoped_org is None and (
+        _is_super_admin(request.user) or request.user.is_superuser
     )
     if not is_root_admin:
         return HttpResponse(
             "<div class='alert alert-danger m-3'>Permission Denied: Only platform administrators without an assigned organization can register new legal entities.</div>",
             status=403,
         )
-
-
 
     if request.method == "POST":
 
@@ -850,8 +663,6 @@ def org_create_view(request):
         if form.is_valid():
 
             from apps.organization.services import create_organization_with_admin_service
-
-
 
             admin_user_obj = form.cleaned_data.get("admin_user")
 
@@ -897,21 +708,34 @@ def org_create_view(request):
                 err_msg = "This user does not belong to this organization."
                 form.add_error("admin_email", err_msg)
                 messages.error(request, err_msg)
-                return render(request, "pages/dashboards/superadmin/org_form.html", {"form": form, "is_edit": False})
+                return render(
+                    request,
+                    "pages/dashboards/superadmin/org_form.html",
+                    {"form": form, "is_edit": False},
+                )
 
             if form.cleaned_data.get("import_standard_vendors", False):
                 from apps.vendors.services import import_standard_vendors_for_org_service
+
                 try:
                     count, msg = import_standard_vendors_for_org_service(org, actor=request.user)
                     if count > 0:
-                        messages.info(request, f"Provisioned {count} approved vendor records into '{org.name}'.")
+                        messages.info(
+                            request,
+                            f"Provisioned {count} approved vendor records into '{org.name}'.",
+                        )
                 except Exception as vendor_import_err:
                     import logging
-                    logging.getLogger(__name__).warning("Standard vendor auto-import failed: %s", vendor_import_err)
+
+                    logging.getLogger(__name__).warning(
+                        "Standard vendor auto-import failed: %s", vendor_import_err
+                    )
 
             admin_info = f" with Administrator '{admin_user.email}'" if admin_user else ""
 
-            messages.success(request, f"Organization '{org.name}' ({org.code}){admin_info} created successfully.")
+            messages.success(
+                request, f"Organization '{org.name}' ({org.code}){admin_info} created successfully."
+            )
 
             if admin_user and send_welcome_flag:
 
@@ -919,21 +743,24 @@ def org_create_view(request):
 
                 if email_status == "SENT":
 
-                    messages.info(request, f"Login email and password successfully sent to {admin_user.email} via Brevo.")
+                    messages.info(
+                        request,
+                        f"Login email and password successfully sent to {admin_user.email} via Brevo.",
+                    )
 
                 elif email_status == "FAILED":
 
                     messages.warning(
-
                         request,
-
                         f"Administrator account created, but welcome email could not be sent: {getattr(org, '_welcome_email_error', 'mail server error')}",
-
                     )
 
             elif admin_user and not send_welcome_flag:
 
-                messages.info(request, f"Administrator account '{admin_user.email}' created (welcome email was skipped per checkbox).")
+                messages.info(
+                    request,
+                    f"Administrator account '{admin_user.email}' created (welcome email was skipped per checkbox).",
+                )
 
             response = HttpResponse("<script>window.location.reload();</script>")
             response["HX-Refresh"] = "true"
@@ -943,29 +770,21 @@ def org_create_view(request):
 
         form = OrganizationAdminForm()
 
-    return render(request, "pages/dashboards/superadmin/org_form.html", {"form": form, "is_edit": False})
-
-
-
+    return render(
+        request, "pages/dashboards/superadmin/org_form.html", {"form": form, "is_edit": False}
+    )
 
 
 @login_required
-
 @super_admin_required
-
 def org_edit_view(request, org_id):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     org = get_object_or_404(Organization.objects.select_related("admin_user"), pk=org_id)
 
@@ -974,14 +793,9 @@ def org_edit_view(request, org_id):
     if scoped_org or not request.user.is_superuser:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Organization Administrators cannot edit organization details. Only platform super administrators can modify legal entities.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -1033,11 +847,12 @@ def org_edit_view(request, org_id):
 
                 org.save(update_fields=["admin_user"])
 
-
             # Handle dedicated Procurement Manager update (1:1)
             pm_email = (form.cleaned_data.get("proc_mgr_email") or "").strip().lower()
             if pm_email:
-                role_pm, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+                role_pm, _ = Role.objects.get_or_create(
+                    code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+                )
                 pm_user = User.objects.filter(email__iexact=pm_email).first()
                 if not pm_user:
                     pm_user = User.objects.create_user(
@@ -1062,7 +877,9 @@ def org_edit_view(request, org_id):
             # Handle dedicated Compliance Auditor update (1:1)
             aud_email = (form.cleaned_data.get("auditor_email") or "").strip().lower()
             if aud_email:
-                role_aud, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Compliance Auditor"})
+                role_aud, _ = Role.objects.get_or_create(
+                    code=Role.AUDITOR, defaults={"name": "Compliance Auditor"}
+                )
                 aud_user = User.objects.filter(email__iexact=aud_email).first()
                 if not aud_user:
                     aud_user = User.objects.create_user(
@@ -1084,43 +901,44 @@ def org_edit_view(request, org_id):
                 org.compliance_auditor = aud_user
                 org.save(update_fields=["compliance_auditor"])
 
-
-            if admin_email and (not org.admin_user or org.admin_user.email != admin_email.strip().lower()):
+            if admin_email and (
+                not org.admin_user or org.admin_user.email != admin_email.strip().lower()
+            ):
 
                 norm_email = admin_email.strip().lower()
 
-                role, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
+                role, _ = Role.objects.get_or_create(
+                    code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+                )
 
                 user = User.objects.filter(email__iexact=norm_email).first()
 
                 if not user:
 
                     user = User.objects.create_user(
-
                         email=norm_email,
-
                         username=norm_email,
-
                         first_name=form.cleaned_data.get("admin_first_name", ""),
-
                         last_name=form.cleaned_data.get("admin_last_name", ""),
-
                         role=role,
-
                         organization=org,
-
                     )
 
                     user.is_staff = False
 
                 else:
 
-                    existing_org = getattr(user, "effective_organization", None) or user.organization
+                    existing_org = (
+                        getattr(user, "effective_organization", None) or user.organization
+                    )
                     if existing_org and existing_org.id != org.id:
                         messages.error(request, "This user does not belong to this organization.")
                         return redirect("superadmin:organizations")
                     if user.is_superuser and not user.organization_id:
-                        messages.error(request, f"The email '{norm_email}' is reserved for the Platform Admin and cannot be used.")
+                        messages.error(
+                            request,
+                            f"The email '{norm_email}' is reserved for the Platform Admin and cannot be used.",
+                        )
                         return redirect("superadmin:organizations")
                     user.organization = org
                     user.role = role
@@ -1151,7 +969,9 @@ def org_edit_view(request, org_id):
 
                 admin_last_name = form.cleaned_data.get("admin_last_name", "")
 
-                role, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
+                role, _ = Role.objects.get_or_create(
+                    code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+                )
 
                 org.admin_user.role = role
 
@@ -1185,14 +1005,10 @@ def org_edit_view(request, org_id):
 
                     org.admin_user.save()
 
-
-
             send_welcome_flag = _should_send_welcome_email(
-
                 request,
-
-                default=bool(admin_password and admin_password.strip()) or form.cleaned_data.get("send_welcome_email", False),
-
+                default=bool(admin_password and admin_password.strip())
+                or form.cleaned_data.get("send_welcome_email", False),
             )
 
             if send_welcome_flag:
@@ -1211,33 +1027,34 @@ def org_edit_view(request, org_id):
 
                     target_user.save(update_fields=["password", "must_change_password"])
 
-
-
                 if target_user and password_to_send:
 
                     email_status, email_error = send_user_welcome_email(
-
                         user=target_user,
-
                         temporary_password=password_to_send,
-
                         request=request,
-
                     )
 
                     if email_status == "SENT":
 
-                        messages.info(request, f"Login email and password successfully sent to {target_user.email} via Brevo.")
+                        messages.info(
+                            request,
+                            f"Login email and password successfully sent to {target_user.email} via Brevo.",
+                        )
 
                     elif email_status == "QUEUED":
 
-                        messages.info(request, f"Credentials email queued for delivery to {target_user.email}.")
+                        messages.info(
+                            request,
+                            f"Credentials email queued for delivery to {target_user.email}.",
+                        )
 
                     else:
 
-                        messages.warning(request, f"Credentials updated, but email could not be delivered: {email_error}")
-
-
+                        messages.warning(
+                            request,
+                            f"Credentials updated, but email could not be delivered: {email_error}",
+                        )
 
             messages.success(request, f"Organization '{org.name}' updated successfully.")
 
@@ -1249,16 +1066,15 @@ def org_edit_view(request, org_id):
 
         form = OrganizationAdminForm(instance=org)
 
-    return render(request, "pages/dashboards/superadmin/org_form.html", {"form": form, "is_edit": True, "org": org})
-
-
-
+    return render(
+        request,
+        "pages/dashboards/superadmin/org_form.html",
+        {"form": form, "is_edit": True, "org": org},
+    )
 
 
 @login_required
-
 @super_admin_required
-
 def org_detail_view(request, org_id):
 
     scoped_org = get_user_scoped_org(request.user)
@@ -1266,19 +1082,15 @@ def org_detail_view(request, org_id):
     if scoped_org and scoped_org.id != org_id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot view other organizations.</div>",
-
             status=403,
-
         )
 
     org = get_object_or_404(
-
-        Organization.objects.select_related("admin_user").prefetch_related("departments", "departments__cost_centers"),
-
+        Organization.objects.select_related("admin_user").prefetch_related(
+            "departments", "departments__cost_centers"
+        ),
         pk=org_id,
-
     )
 
     departments_count = org.departments.count()
@@ -1289,38 +1101,22 @@ def org_detail_view(request, org_id):
 
     vendors_count = org.vendors.count()
 
-
-
     context = {
-
         "org": org,
-
         "departments_count": departments_count,
-
         "cost_centers_count": cost_centers_count,
-
         "users_count": users_count,
-
         "vendors_count": vendors_count,
-
         "departments": org.departments.all()[:10],
-
         "is_global_superadmin": bool(not scoped_org),
-
     }
 
     return render(request, "pages/dashboards/superadmin/org_detail_modal.html", context)
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def org_dashboard_view(request, org_id):
-
     """
 
     Dedicated Organization Details Dashboard for Super Admin.
@@ -1354,24 +1150,14 @@ def org_dashboard_view(request, org_id):
     if scoped_org and scoped_org.id != org_id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot view other organizations.</div>",
-
             status=403,
-
         )
 
-
-
     org = get_object_or_404(
-
         Organization.objects.select_related("admin_user"),
-
         pk=org_id,
-
     )
-
-
 
     from decimal import Decimal
 
@@ -1387,25 +1173,20 @@ def org_dashboard_view(request, org_id):
     from apps.sourcing.models import SourcingEvent
     from apps.vendors.models import Vendor
 
-
-
     # 1. SCOPED USERS & ROLES
 
-    all_org_users_qs = User.objects.filter(
-
-        Q(organization=org) | Q(department__organization=org)
-
-    ).select_related("role", "department", "cost_center").distinct().order_by("-date_joined")
-
-
+    all_org_users_qs = (
+        User.objects.filter(Q(organization=org) | Q(department__organization=org))
+        .select_related("role", "department", "cost_center")
+        .distinct()
+        .order_by("-date_joined")
+    )
 
     total_users_count = all_org_users_qs.count()
 
     active_users_count = all_org_users_qs.filter(is_active=True).count()
 
     inactive_users_count = all_org_users_qs.filter(is_active=False).count()
-
-
 
     # User Filters & Search
 
@@ -1417,26 +1198,17 @@ def org_dashboard_view(request, org_id):
 
     status_filter = request.GET.get("status", "").strip()
 
-
-
     filtered_users_qs = all_org_users_qs
 
     if q_user:
 
         filtered_users_qs = filtered_users_qs.filter(
-
             Q(email__icontains=q_user)
-
             | Q(first_name__icontains=q_user)
-
             | Q(last_name__icontains=q_user)
-
             | Q(department__name__icontains=q_user)
-
             | Q(cost_center__code__icontains=q_user)
-
             | Q(role__name__icontains=q_user)
-
         )
 
     if role_filter:
@@ -1455,60 +1227,46 @@ def org_dashboard_view(request, org_id):
 
         filtered_users_qs = filtered_users_qs.filter(is_active=False)
 
-
-
     users_page_number = request.GET.get("users_page", 1)
 
     users_paginator = Paginator(filtered_users_qs, 10)
 
     users_page_obj = users_paginator.get_page(users_page_number)
 
-
-
     # 2. SCOPED DEPARTMENTS & COST CENTERS
 
-    departments_qs = Department.objects.filter(organization=org).prefetch_related(
-
-        "cost_centers", "cost_centers__manager", "users"
-
-    ).order_by("code")
+    departments_qs = (
+        Department.objects.filter(organization=org)
+        .prefetch_related("cost_centers", "cost_centers__manager", "users")
+        .order_by("code")
+    )
 
     departments_count = departments_qs.count()
 
-
-
-    cost_centers_qs = CostCenter.objects.filter(department__organization=org).select_related(
-
-        "department", "manager"
-
-    ).order_by("code")
+    cost_centers_qs = (
+        CostCenter.objects.filter(department__organization=org)
+        .select_related("department", "manager")
+        .order_by("code")
+    )
 
     cost_centers_count = cost_centers_qs.count()
 
-
-
     # 3. SCOPED PURCHASE REQUISITIONS
 
-    prs_qs = PurchaseRequisition.objects.filter(department__organization=org).select_related(
-
-        "requester", "department", "cost_center"
-
-    ).order_by("-created_at")
+    prs_qs = (
+        PurchaseRequisition.objects.filter(department__organization=org)
+        .select_related("requester", "department", "cost_center")
+        .order_by("-created_at")
+    )
 
     total_prs_count = prs_qs.count()
 
     pending_prs_count = prs_qs.filter(
-
         status__in=[
-
             PurchaseRequisition.STATUS_SUBMITTED,
-
             PurchaseRequisition.STATUS_MANAGER_REVIEW,
-
             PurchaseRequisition.STATUS_BUDGET_REVIEW,
-
         ]
-
     ).count()
 
     approved_prs_count = prs_qs.filter(status=PurchaseRequisition.STATUS_APPROVED).count()
@@ -1517,100 +1275,90 @@ def org_dashboard_view(request, org_id):
 
     draft_prs_count = prs_qs.filter(status=PurchaseRequisition.STATUS_DRAFT).count()
 
-
-
     # 4. SCOPED APPROVAL ACTIONS
 
     org_pr_ids = list(prs_qs.values_list("id", flat=True))
 
-    approval_actions_qs = ApprovalAction.objects.filter(
-
-        Q(target_object_id__in=org_pr_ids) | Q(actor__in=all_org_users_qs)
-
-    ).select_related("actor", "policy_step").order_by("-created_at")[:50]
-
-
+    approval_actions_qs = (
+        ApprovalAction.objects.filter(
+            Q(target_object_id__in=org_pr_ids) | Q(actor__in=all_org_users_qs)
+        )
+        .select_related("actor", "policy_step")
+        .order_by("-created_at")[:50]
+    )
 
     # 5. SCOPED SOURCING EVENTS (RFQs)
 
-    sourcing_events_qs = SourcingEvent.objects.filter(
-
-        requisition__department__organization=org
-
-    ).select_related("requisition", "requisition__department").prefetch_related("invitations", "bids").order_by("-created_at")
+    sourcing_events_qs = (
+        SourcingEvent.objects.filter(requisition__department__organization=org)
+        .select_related("requisition", "requisition__department")
+        .prefetch_related("invitations", "bids")
+        .order_by("-created_at")
+    )
 
     total_rfqs_count = sourcing_events_qs.count()
 
     active_rfqs_count = sourcing_events_qs.filter(
-
         status__in=[SourcingEvent.STATUS_PUBLISHED, SourcingEvent.STATUS_BID_WINDOW]
-
     ).count()
 
     awarded_rfqs_count = sourcing_events_qs.filter(status=SourcingEvent.STATUS_AWARDED).count()
 
-
-
     # 6. SCOPED VENDORS
 
-    vendors_qs = Vendor.objects.filter(organization=org).select_related("category").order_by("legal_name")
+    vendors_qs = (
+        Vendor.objects.filter(organization=org).select_related("category").order_by("legal_name")
+    )
 
     total_vendors_count = vendors_qs.count()
 
     active_vendors_count = vendors_qs.filter(status=Vendor.STATUS_ACTIVE).count()
 
-    kyc_review_vendors_count = vendors_qs.filter(status__in=[Vendor.STATUS_SUBMITTED, Vendor.STATUS_KYC_REVIEW]).count()
-
-
+    kyc_review_vendors_count = vendors_qs.filter(
+        status__in=[Vendor.STATUS_SUBMITTED, Vendor.STATUS_KYC_REVIEW]
+    ).count()
 
     # 7. SCOPED PURCHASE ORDERS & RECEIPTS
 
-    pos_qs = PurchaseOrder.objects.filter(cost_center__department__organization=org).select_related(
-
-        "vendor", "cost_center", "requisition"
-
-    ).order_by("-created_at")
+    pos_qs = (
+        PurchaseOrder.objects.filter(cost_center__department__organization=org)
+        .select_related("vendor", "cost_center", "requisition")
+        .order_by("-created_at")
+    )
 
     total_pos_count = pos_qs.count()
 
     open_pos_count = pos_qs.filter(
-
-        status__in=[PurchaseOrder.STATUS_ISSUED, PurchaseOrder.STATUS_ACKNOWLEDGED, PurchaseOrder.STATUS_PARTIAL_RECEIPT]
-
+        status__in=[
+            PurchaseOrder.STATUS_ISSUED,
+            PurchaseOrder.STATUS_ACKNOWLEDGED,
+            PurchaseOrder.STATUS_PARTIAL_RECEIPT,
+        ]
     ).count()
 
     completed_pos_count = pos_qs.filter(status=PurchaseOrder.STATUS_COMPLETED).count()
 
-
-
-    receipts_qs = GoodsReceipt.objects.filter(po__cost_center__department__organization=org).select_related(
-
-        "po", "received_by"
-
-    ).order_by("-received_date")
+    receipts_qs = (
+        GoodsReceipt.objects.filter(po__cost_center__department__organization=org)
+        .select_related("po", "received_by")
+        .order_by("-received_date")
+    )
 
     total_receipts_count = receipts_qs.count()
 
-
-
     # 8. SCOPED BUDGETS & FINANCE
 
-    budgets_qs = Budget.objects.filter(cost_center__department__organization=org).select_related(
-
-        "cost_center", "fiscal_period"
-
-    ).order_by("cost_center__code")
+    budgets_qs = (
+        Budget.objects.filter(cost_center__department__organization=org)
+        .select_related("cost_center", "fiscal_period")
+        .order_by("cost_center__code")
+    )
 
     budget_agg = budgets_qs.aggregate(
-
         allocated=Sum("allocated_amount"),
-
         reserved=Sum("reserved_amount"),
-
         committed=Sum("committed_amount"),
-
         actual=Sum("actual_amount"),
-
     )
 
     allocated_budget = budget_agg["allocated"] or Decimal("0.00")
@@ -1627,186 +1375,119 @@ def org_dashboard_view(request, org_id):
 
         available_budget = Decimal("0.00")
 
-
-
-    invoices_qs = SupplierInvoice.objects.filter(po__cost_center__department__organization=org).select_related(
-
-        "vendor", "po"
-
-    ).order_by("-created_at")
+    invoices_qs = (
+        SupplierInvoice.objects.filter(po__cost_center__department__organization=org)
+        .select_related("vendor", "po")
+        .order_by("-created_at")
+    )
 
     total_invoices_count = invoices_qs.count()
 
-    total_invoiced_amount = invoices_qs.aggregate(total=Sum("total_amount"))["total"] or Decimal("0.00")
+    total_invoiced_amount = invoices_qs.aggregate(total=Sum("total_amount"))["total"] or Decimal(
+        "0.00"
+    )
 
-
-
-    exceptions_qs = MatchException.objects.filter(
-
-        invoice__po__cost_center__department__organization=org
-
-    ).select_related("invoice", "invoice__vendor").order_by("-created_at")
+    exceptions_qs = (
+        MatchException.objects.filter(invoice__po__cost_center__department__organization=org)
+        .select_related("invoice", "invoice__vendor")
+        .order_by("-created_at")
+    )
 
     pending_exceptions_count = exceptions_qs.filter(status=MatchException.STATUS_OPEN).count()
 
-
-
     # 9. SCOPED AUDIT LOGS
 
-    audit_logs_qs = AuditLog.objects.filter(
-
-        Q(actor__in=all_org_users_qs) | Q(target_model="Organization", target_object_id=str(org.id))
-
-    ).select_related("actor").order_by("-timestamp")[:50]
-
-
+    audit_logs_qs = (
+        AuditLog.objects.filter(
+            Q(actor__in=all_org_users_qs)
+            | Q(target_model="Organization", target_object_id=str(org.id))
+        )
+        .select_related("actor")
+        .order_by("-timestamp")[:50]
+    )
 
     # 10. SCOPED CONTRACTS
 
-    contracts_qs = Contract.objects.filter(
-
-        Q(vendor__organization=org) | Q(po__cost_center__department__organization=org)
-
-    ).select_related("vendor", "contract_owner").order_by("-created_at")
+    contracts_qs = (
+        Contract.objects.filter(
+            Q(vendor__organization=org) | Q(po__cost_center__department__organization=org)
+        )
+        .select_related("vendor", "contract_owner")
+        .order_by("-created_at")
+    )
 
     total_contracts_count = contracts_qs.count()
-
-
 
     # Active tab handling
 
     active_tab = request.GET.get("tab", "overview")
 
-
-
     # Roles and depts for user filtering
 
     roles = Role.objects.exclude(code=Role.VENDOR_USER).order_by("name")
 
-
-
     context = {
-
         "org": org,
-
         "is_global_superadmin": bool(not scoped_org),
-
         "scoped_org": scoped_org,
-
         "active_tab": active_tab,
-
         # Summary metrics
-
         "total_users_count": total_users_count,
-
         "active_users_count": active_users_count,
-
         "inactive_users_count": inactive_users_count,
-
         "departments_count": departments_count,
-
         "cost_centers_count": cost_centers_count,
-
         "total_prs_count": total_prs_count,
-
         "pending_prs_count": pending_prs_count,
-
         "approved_prs_count": approved_prs_count,
-
         "rejected_prs_count": rejected_prs_count,
-
         "draft_prs_count": draft_prs_count,
-
         "total_rfqs_count": total_rfqs_count,
-
         "active_rfqs_count": active_rfqs_count,
-
         "awarded_rfqs_count": awarded_rfqs_count,
-
         "total_vendors_count": total_vendors_count,
-
         "active_vendors_count": active_vendors_count,
-
         "kyc_review_vendors_count": kyc_review_vendors_count,
-
         "total_pos_count": total_pos_count,
-
         "open_pos_count": open_pos_count,
-
         "completed_pos_count": completed_pos_count,
-
         "total_receipts_count": total_receipts_count,
-
         "total_invoices_count": total_invoices_count,
-
         "total_invoiced_amount": total_invoiced_amount,
-
         "pending_exceptions_count": pending_exceptions_count,
-
         "allocated_budget": allocated_budget,
-
         "reserved_budget": reserved_budget,
-
         "committed_budget": committed_budget,
-
         "actual_budget": actual_budget,
-
         "available_budget": available_budget,
-
         "total_contracts_count": total_contracts_count,
-
         # Scoped data collections
-
         "users_page_obj": users_page_obj,
-
         "roles": roles,
-
         "q_user": q_user,
-
         "role_filter": role_filter,
-
         "dept_filter": dept_filter,
-
         "status_filter": status_filter,
-
         "departments": departments_qs,
-
         "cost_centers": cost_centers_qs,
-
         "prs": prs_qs[:30],
-
         "approval_actions": approval_actions_qs,
-
         "sourcing_events": sourcing_events_qs[:30],
-
         "vendors": vendors_qs[:30],
-
         "purchase_orders": pos_qs[:30],
-
         "receipts": receipts_qs[:30],
-
         "budgets": budgets_qs,
-
         "invoices": invoices_qs[:30],
-
         "exceptions": exceptions_qs[:30],
-
         "audit_logs": audit_logs_qs,
-
         "contracts": contracts_qs[:30],
-
     }
 
     return render(request, "pages/dashboards/superadmin/org_dashboard.html", context)
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def org_resend_credentials_view(request, org_id):
 
     scoped_org = get_user_scoped_org(request.user)
@@ -1814,18 +1495,15 @@ def org_resend_credentials_view(request, org_id):
     if scoped_org and scoped_org.id != org_id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify other organizations.</div>",
-
             status=403,
-
         )
 
     if request.method != "POST":
 
-        return HttpResponse("<div class='alert alert-danger m-3'>Method not allowed.</div>", status=405)
-
-
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Method not allowed.</div>", status=405
+        )
 
     org = get_object_or_404(Organization.objects.select_related("admin_user"), pk=org_id)
 
@@ -1836,8 +1514,6 @@ def org_resend_credentials_view(request, org_id):
         response = HttpResponse("<script>window.location.reload();</script>")
         response["HX-Refresh"] = "true"
         return response
-
-
 
     admin_user = org.admin_user
 
@@ -1851,8 +1527,6 @@ def org_resend_credentials_view(request, org_id):
 
     admin_user.is_active = True
 
-
-
     new_temp_pwd = generate_secure_password()
 
     admin_user.set_password(new_temp_pwd)
@@ -1861,49 +1535,31 @@ def org_resend_credentials_view(request, org_id):
 
     admin_user.save()
 
-
-
     from apps.audit.services import create_audit_log_service
 
-
-
     create_audit_log_service(
-
         actor=request.user,
-
         action=AuditLog.ACTION_UPDATE,
-
         target_model="User",
-
         target_object_id=str(admin_user.id),
-
         previous_state={"credentials_resend": False},
-
         new_state={"credentials_resend": True, "email": admin_user.email},
-
         ip_address=request.META.get("REMOTE_ADDR"),
-
         user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
     )
-
-
 
     email_status, email_error = send_user_welcome_email(
-
         user=admin_user,
-
         temporary_password=new_temp_pwd,
-
         request=request,
-
     )
-
-
 
     if email_status == "SENT":
 
-        messages.success(request, f"Login credentials and password successfully sent to {admin_user.email} via Brevo!")
+        messages.success(
+            request,
+            f"Login credentials and password successfully sent to {admin_user.email} via Brevo!",
+        )
 
     elif email_status == "QUEUED":
 
@@ -1911,23 +1567,17 @@ def org_resend_credentials_view(request, org_id):
 
     else:
 
-        messages.warning(request, f"Credentials updated, but Brevo email delivery failed: {email_error}")
-
-
+        messages.warning(
+            request, f"Credentials updated, but Brevo email delivery failed: {email_error}"
+        )
 
     response = HttpResponse("<script>window.location.reload();</script>")
     response["HX-Refresh"] = "true"
     return response
 
 
-
-
-
-
 @login_required
-
 @super_admin_required
-
 def org_delete_view(request, org_id):
 
     scoped_org = get_user_scoped_org(request.user)
@@ -1935,40 +1585,28 @@ def org_delete_view(request, org_id):
     if scoped_org is not None or not (request.user.is_superuser or _is_super_admin(request.user)):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Only global platform administrators can delete organizations.</div>",
-
             status=403,
-
         )
 
-
-
     org = get_object_or_404(Organization.objects.select_related("admin_user"), pk=org_id)
-
-
 
     # Check if this is the actor's own active organization
 
     if getattr(request.user, "effective_organization", None) == org:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Cannot delete the active organization your account is assigned to.</div>",
-
             status=400,
-
         )
-
-
 
     if request.method == "POST":
 
         from apps.organization.services import delete_organization_service
 
-
-
-        success, message = delete_organization_service(organization=org, actor=request.user, request=request)
+        success, message = delete_organization_service(
+            organization=org, actor=request.user, request=request
+        )
 
         if success:
 
@@ -1992,8 +1630,6 @@ def org_delete_view(request, org_id):
 
             return redirect("superadmin:organizations")
 
-
-
     # GET request - return deletion confirmation modal
 
     departments_count = org.departments.count()
@@ -2002,45 +1638,27 @@ def org_delete_view(request, org_id):
 
     users_count = org.org_users.count()
 
-
-
     return render(
-
         request,
-
         "pages/dashboards/superadmin/org_delete_modal.html",
-
         {
-
             "org": org,
-
             "departments_count": departments_count,
-
             "cost_centers_count": cost_centers_count,
-
             "users_count": users_count,
-
         },
-
     )
 
 
-
 @login_required
-
 def dept_create_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -2062,43 +1680,23 @@ def dept_create_view(request):
 
             dept.save()
 
-
-
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_CREATE,
-
                 target_model="Department",
-
                 target_object_id=str(dept.id),
-
                 previous_state=None,
-
                 new_state={
-
                     "code": dept.code,
-
                     "name": dept.name,
-
                     "organization": dept.organization.code,
-
                     "description": dept.description,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             response = HttpResponse("<script>window.location.reload();</script>")
             response["HX-Refresh"] = "true"
@@ -2108,27 +1706,20 @@ def dept_create_view(request):
 
         form = DepartmentAdminForm(request=request)
 
-    return render(request, "pages/dashboards/superadmin/dept_form.html", {"form": form, "is_edit": False})
-
-
-
+    return render(
+        request, "pages/dashboards/superadmin/dept_form.html", {"form": form, "is_edit": False}
+    )
 
 
 @login_required
-
 def dept_edit_view(request, dept_id):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     dept = get_object_or_404(Department, pk=dept_id)
 
@@ -2137,27 +1728,17 @@ def dept_edit_view(request, dept_id):
     if scoped_org and dept.organization_id != scoped_org.id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify departments of other organizations.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
         old_state = {
-
             "code": dept.code,
-
             "name": dept.name,
-
             "organization": dept.organization.code,
-
             "description": dept.description,
-
         }
 
         form = DepartmentAdminForm(request.POST, instance=dept, request=request)
@@ -2166,43 +1747,23 @@ def dept_edit_view(request, dept_id):
 
             dept = form.save()
 
-
-
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_UPDATE,
-
                 target_model="Department",
-
                 target_object_id=str(dept.id),
-
                 previous_state=old_state,
-
                 new_state={
-
                     "code": dept.code,
-
                     "name": dept.name,
-
                     "organization": dept.organization.code,
-
                     "description": dept.description,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             response = HttpResponse("<script>window.location.reload();</script>")
             response["HX-Refresh"] = "true"
@@ -2212,27 +1773,22 @@ def dept_edit_view(request, dept_id):
 
         form = DepartmentAdminForm(instance=dept, request=request)
 
-    return render(request, "pages/dashboards/superadmin/dept_form.html", {"form": form, "is_edit": True, "dept": dept})
-
-
-
+    return render(
+        request,
+        "pages/dashboards/superadmin/dept_form.html",
+        {"form": form, "is_edit": True, "dept": dept},
+    )
 
 
 @login_required
-
 def cost_center_create_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -2244,57 +1800,30 @@ def cost_center_create_view(request):
 
             from apps.organization.services import create_cost_center_service
 
-
-
             cost_center = create_cost_center_service(
-
                 department=cleaned["department"],
-
                 code=cleaned["code"],
-
                 name=cleaned["name"],
-
                 manager=cleaned.get("manager"),
-
             )
-
-
 
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_CREATE,
-
                 target_model="CostCenter",
-
                 target_object_id=str(cost_center.id),
-
                 previous_state=None,
-
                 new_state={
-
                     "code": cost_center.code,
-
                     "name": cost_center.name,
-
                     "department": cost_center.department.code,
-
                     "manager": cost_center.manager.email if cost_center.manager else None,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             response = HttpResponse("<script>window.location.reload();</script>")
             response["HX-Refresh"] = "true"
@@ -2305,34 +1834,21 @@ def cost_center_create_view(request):
         form = CostCenterAdminForm(request=request)
 
     return render(
-
         request,
-
         "pages/dashboards/superadmin/cost_center_form.html",
-
         {"form": form, "is_edit": False},
-
     )
 
 
-
-
-
 @login_required
-
 def cost_center_edit_view(request, cc_id):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     cost_center = get_object_or_404(CostCenter, pk=cc_id)
 
@@ -2341,27 +1857,17 @@ def cost_center_edit_view(request, cc_id):
     if scoped_org and cost_center.department.organization_id != scoped_org.id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify cost centers of other organizations.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
         old_state = {
-
             "code": cost_center.code,
-
             "name": cost_center.name,
-
             "department": cost_center.department.code,
-
             "manager": cost_center.manager.email if cost_center.manager else None,
-
         }
 
         form = CostCenterAdminForm(request.POST, instance=cost_center, request=request)
@@ -2370,43 +1876,23 @@ def cost_center_edit_view(request, cc_id):
 
             cost_center = form.save()
 
-
-
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_UPDATE,
-
                 target_model="CostCenter",
-
                 target_object_id=str(cost_center.id),
-
                 previous_state=old_state,
-
                 new_state={
-
                     "code": cost_center.code,
-
                     "name": cost_center.name,
-
                     "department": cost_center.department.code,
-
                     "manager": cost_center.manager.email if cost_center.manager else None,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             response = HttpResponse("<script>window.location.reload();</script>")
             response["HX-Refresh"] = "true"
@@ -2417,41 +1903,27 @@ def cost_center_edit_view(request, cc_id):
         form = CostCenterAdminForm(instance=cost_center, request=request)
 
     return render(
-
         request,
-
         "pages/dashboards/superadmin/cost_center_form.html",
-
         {"form": form, "is_edit": True, "cost_center": cost_center},
-
     )
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def budget_list_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
 
     budgets = Budget.objects.select_related("cost_center", "fiscal_period").all()
 
     fiscal_periods = FiscalPeriod.objects.select_related("organization").order_by(
-
         "-year", "-period_number"
-
     )
 
     scoped_org = get_user_scoped_org(request.user)
@@ -2463,36 +1935,22 @@ def budget_list_view(request):
         fiscal_periods = fiscal_periods.filter(organization=scoped_org)
 
     return render(
-
         request,
-
         "pages/dashboards/superadmin/budgets.html",
-
         {"budgets": budgets, "fiscal_periods": fiscal_periods},
-
     )
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def fiscal_period_create_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -2504,22 +1962,13 @@ def fiscal_period_create_view(request):
 
             from apps.organization.services import create_fiscal_period_service
 
-
-
             period = create_fiscal_period_service(
-
                 organization=cleaned["organization"],
-
                 year=cleaned["year"],
-
                 period_number=cleaned["period_number"],
-
                 name=cleaned["name"].strip(),
-
                 start_date=cleaned["start_date"],
-
                 end_date=cleaned["end_date"],
-
             )
 
             if cleaned.get("is_closed"):
@@ -2528,46 +1977,25 @@ def fiscal_period_create_view(request):
 
                 period.save(update_fields=["is_closed", "updated_at"])
 
-
-
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_CREATE,
-
                 target_model="FiscalPeriod",
-
                 target_object_id=str(period.id),
-
                 previous_state=None,
-
                 new_state={
-
                     "name": period.name,
-
                     "organization": period.organization.code,
-
                     "year": period.year,
-
                     "period_number": period.period_number,
-
                     "start_date": str(period.start_date),
-
                     "end_date": str(period.end_date),
-
                     "is_closed": period.is_closed,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
 
             response = HttpResponse("<script>window.location.reload();</script>")
@@ -2579,36 +2007,22 @@ def fiscal_period_create_view(request):
         form = FiscalPeriodAdminForm(request=request)
 
     return render(
-
         request,
-
         "pages/dashboards/superadmin/fiscal_period_form.html",
-
         {"form": form, "is_edit": False},
-
     )
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def fiscal_period_edit_view(request, period_id):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     period = get_object_or_404(FiscalPeriod, pk=period_id)
 
@@ -2617,31 +2031,19 @@ def fiscal_period_edit_view(request, period_id):
     if scoped_org and period.organization_id != scoped_org.id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify fiscal periods of other organizations.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
         old_state = {
-
             "name": period.name,
-
             "year": period.year,
-
             "period_number": period.period_number,
-
             "start_date": str(period.start_date),
-
             "end_date": str(period.end_date),
-
             "is_closed": period.is_closed,
-
         }
 
         form = FiscalPeriodAdminForm(request.POST, instance=period, request=request)
@@ -2652,40 +2054,22 @@ def fiscal_period_edit_view(request, period_id):
 
             from apps.audit.services import create_audit_log_service
 
-
-
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_UPDATE,
-
                 target_model="FiscalPeriod",
-
                 target_object_id=str(period.id),
-
                 previous_state=old_state,
-
                 new_state={
-
                     "name": period.name,
-
                     "year": period.year,
-
                     "period_number": period.period_number,
-
                     "start_date": str(period.start_date),
-
                     "end_date": str(period.end_date),
-
                     "is_closed": period.is_closed,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
 
             response = HttpResponse("<script>window.location.reload();</script>")
@@ -2697,23 +2081,14 @@ def fiscal_period_edit_view(request, period_id):
         form = FiscalPeriodAdminForm(instance=period, request=request)
 
     return render(
-
         request,
-
         "pages/dashboards/superadmin/fiscal_period_form.html",
-
         {"form": form, "is_edit": True, "period": period},
-
     )
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 @login_required
 @super_admin_required
 def policy_list_view(request):
@@ -2725,7 +2100,12 @@ def policy_list_view(request):
 
     scoped_org = get_user_scoped_org(request.user)
     base_qs = ApprovalPolicy.objects.select_related(
-        "organization", "department", "cost_center", "exception_department", "exception_cost_center", "exception_approver_role"
+        "organization",
+        "department",
+        "cost_center",
+        "exception_department",
+        "exception_cost_center",
+        "exception_approver_role",
     ).prefetch_related("steps", "steps__approver_role", "steps__specific_approver")
 
     if scoped_org:
@@ -2796,9 +2176,6 @@ def policy_list_view(request):
     return render(request, "pages/dashboards/superadmin/policies.html", context)
 
 
-
-
-
 def _get_scoped_audit_logs(request):
 
     logs = AuditLog.objects.select_related("actor").all().order_by("-timestamp")
@@ -2807,28 +2184,32 @@ def _get_scoped_audit_logs(request):
 
     if scoped_org:
 
-        dept_ids = [str(x) for x in Department.objects.filter(organization=scoped_org).values_list("id", flat=True)]
+        dept_ids = [
+            str(x)
+            for x in Department.objects.filter(organization=scoped_org).values_list("id", flat=True)
+        ]
 
-        cc_ids = [str(x) for x in CostCenter.objects.filter(department__organization=scoped_org).values_list("id", flat=True)]
+        cc_ids = [
+            str(x)
+            for x in CostCenter.objects.filter(department__organization=scoped_org).values_list(
+                "id", flat=True
+            )
+        ]
 
-        user_ids = [str(x) for x in User.objects.filter(Q(organization=scoped_org) | Q(department__organization=scoped_org)).values_list("id", flat=True)]
-
-
+        user_ids = [
+            str(x)
+            for x in User.objects.filter(
+                Q(organization=scoped_org) | Q(department__organization=scoped_org)
+            ).values_list("id", flat=True)
+        ]
 
         logs = logs.filter(
-
             Q(actor__organization=scoped_org)
-
             | Q(actor__department__organization=scoped_org)
-
             | Q(target_model="Organization", target_object_id=str(scoped_org.id))
-
             | Q(target_model="Department", target_object_id__in=dept_ids)
-
             | Q(target_model="CostCenter", target_object_id__in=cc_ids)
-
             | Q(target_model="User", target_object_id__in=user_ids)
-
         )
 
     # Pagination support for large exports — prevent timeout on big datasets
@@ -2844,65 +2225,43 @@ def _get_scoped_audit_logs(request):
     except (ValueError, TypeError):
         offset = 0
 
-    logs = logs[offset:offset + limit]
+    logs = logs[offset : offset + limit]
 
     return logs
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def audit_list_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
 
     logs_list = _get_scoped_audit_logs(request)
 
     paginator = Paginator(logs_list, 10)  # Show 10 logs per page
 
-
-
     page_number = request.GET.get("page")
 
     page_obj = paginator.get_page(page_number)
 
-
-
     return render(request, "pages/dashboards/superadmin/audit.html", {"page_obj": page_obj})
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def budget_create_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -2920,29 +2279,21 @@ def budget_create_view(request):
 
         form = BudgetAdminForm(request=request)
 
-    return render(request, "pages/dashboards/superadmin/budget_form.html", {"form": form, "is_edit": False})
-
-
-
+    return render(
+        request, "pages/dashboards/superadmin/budget_form.html", {"form": form, "is_edit": False}
+    )
 
 
 @login_required
-
 @super_admin_required
-
 def budget_edit_view(request, budget_id):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
-
-
 
     budget = get_object_or_404(Budget, pk=budget_id)
 
@@ -2951,14 +2302,9 @@ def budget_edit_view(request, budget_id):
     if scoped_org and budget.cost_center.department.organization_id != scoped_org.id:
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: You cannot modify budgets of other organizations.</div>",
-
             status=403,
-
         )
-
-
 
     if request.method == "POST":
 
@@ -2976,10 +2322,11 @@ def budget_edit_view(request, budget_id):
 
         form = BudgetAdminForm(instance=budget, request=request)
 
-    return render(request, "pages/dashboards/superadmin/budget_form.html", {"form": form, "is_edit": True, "budget": budget})
-
-
-
+    return render(
+        request,
+        "pages/dashboards/superadmin/budget_form.html",
+        {"form": form, "is_edit": True, "budget": budget},
+    )
 
 
 @login_required
@@ -2998,6 +2345,7 @@ def policy_create_view(request):
         if form.is_valid():
             policy = form.save()
             from apps.audit.models import AuditLog
+
             AuditLog.objects.create(
                 actor=request.user,
                 action=AuditLog.ACTION_CREATE,
@@ -3010,45 +2358,53 @@ def policy_create_view(request):
             response["HX-Refresh"] = "true"
             return response
     else:
-        form = PolicyAdminForm(request=request, initial={"is_active": True, "status": ApprovalPolicy.STATUS_ACTIVE})
+        form = PolicyAdminForm(
+            request=request, initial={"is_active": True, "status": ApprovalPolicy.STATUS_ACTIVE}
+        )
 
     # Prepare default initial steps for builder
     dept_role = Role.objects.filter(code=Role.DEPT_APPROVER).first()
     finance_role = Role.objects.filter(code=Role.FINANCE_AP).first()
     initial_steps = []
     if dept_role:
-        initial_steps.append({
-            "step_number": 1,
-            "role_id": str(dept_role.id),
-            "role_name": dept_role.name,
-            "user_id": "",
-            "user_name": "",
-            "description": "Department Approver Review",
-            "is_mandatory": True,
-            "approval_limit": "",
-            "step_type": "SEQUENTIAL",
-            "rejection_behavior": "STOP_WORKFLOW",
-            "escalation_hours": 48,
-        })
+        initial_steps.append(
+            {
+                "step_number": 1,
+                "role_id": str(dept_role.id),
+                "role_name": dept_role.name,
+                "user_id": "",
+                "user_name": "",
+                "description": "Department Approver Review",
+                "is_mandatory": True,
+                "approval_limit": "",
+                "step_type": "SEQUENTIAL",
+                "rejection_behavior": "STOP_WORKFLOW",
+                "escalation_hours": 48,
+            }
+        )
     if finance_role:
-        initial_steps.append({
-            "step_number": 2,
-            "role_id": str(finance_role.id),
-            "role_name": finance_role.name,
-            "user_id": "",
-            "user_name": "",
-            "description": "Finance / AP Verification",
-            "is_mandatory": True,
-            "approval_limit": "",
-            "step_type": "SEQUENTIAL",
-            "rejection_behavior": "STOP_WORKFLOW",
-            "escalation_hours": 48,
-        })
+        initial_steps.append(
+            {
+                "step_number": 2,
+                "role_id": str(finance_role.id),
+                "role_name": finance_role.name,
+                "user_id": "",
+                "user_name": "",
+                "description": "Finance / AP Verification",
+                "is_mandatory": True,
+                "approval_limit": "",
+                "step_type": "SEQUENTIAL",
+                "rejection_behavior": "STOP_WORKFLOW",
+                "escalation_hours": 48,
+            }
+        )
 
     available_roles = Role.objects.all().order_by("name")
     user_qs = User.objects.filter(is_active=True).order_by("email")
     if scoped_org:
-        user_qs = user_qs.filter(Q(organization=scoped_org) | Q(department__organization=scoped_org))
+        user_qs = user_qs.filter(
+            Q(organization=scoped_org) | Q(department__organization=scoped_org)
+        )
 
     submitted_steps = request.POST.get("steps_data") if request.method == "POST" else None
     steps_json = submitted_steps if submitted_steps else json.dumps(initial_steps)
@@ -3077,8 +2433,10 @@ def policy_edit_view(request, policy_id):
         )
 
     policy = get_object_or_404(
-        ApprovalPolicy.objects.select_related("organization", "department", "cost_center").prefetch_related("steps", "steps__approver_role", "steps__specific_approver"),
-        pk=policy_id
+        ApprovalPolicy.objects.select_related(
+            "organization", "department", "cost_center"
+        ).prefetch_related("steps", "steps__approver_role", "steps__specific_approver"),
+        pk=policy_id,
     )
     scoped_org = get_user_scoped_org(request.user)
     if scoped_org:
@@ -3098,12 +2456,18 @@ def policy_edit_view(request, policy_id):
         if form.is_valid():
             updated = form.save()
             from apps.audit.models import AuditLog
+
             AuditLog.objects.create(
                 actor=request.user,
                 action=AuditLog.ACTION_UPDATE,
                 target_model="ApprovalPolicy",
                 target_object_id=str(updated.id),
-                new_state={"name": updated.name, "module": updated.module, "status": updated.status, "version": updated.version},
+                new_state={
+                    "name": updated.name,
+                    "module": updated.module,
+                    "status": updated.status,
+                    "version": updated.version,
+                },
                 ip_address=request.META.get("REMOTE_ADDR"),
             )
             response = HttpResponse("<script>window.location.reload();</script>")
@@ -3114,24 +2478,28 @@ def policy_edit_view(request, policy_id):
 
     steps_list = []
     for s in policy.steps.all().order_by("step_number"):
-        steps_list.append({
-            "step_number": s.step_number,
-            "role_id": str(s.approver_role_id) if s.approver_role_id else "",
-            "role_name": s.approver_role.name if s.approver_role else "",
-            "user_id": str(s.specific_approver_id) if s.specific_approver_id else "",
-            "user_name": s.specific_approver.email if s.specific_approver else "",
-            "description": s.description or "",
-            "is_mandatory": bool(s.is_mandatory),
-            "approval_limit": str(s.approval_limit) if s.approval_limit is not None else "",
-            "step_type": s.step_type or "SEQUENTIAL",
-            "rejection_behavior": s.rejection_behavior or "STOP_WORKFLOW",
-            "escalation_hours": s.escalation_hours or "",
-        })
+        steps_list.append(
+            {
+                "step_number": s.step_number,
+                "role_id": str(s.approver_role_id) if s.approver_role_id else "",
+                "role_name": s.approver_role.name if s.approver_role else "",
+                "user_id": str(s.specific_approver_id) if s.specific_approver_id else "",
+                "user_name": s.specific_approver.email if s.specific_approver else "",
+                "description": s.description or "",
+                "is_mandatory": bool(s.is_mandatory),
+                "approval_limit": str(s.approval_limit) if s.approval_limit is not None else "",
+                "step_type": s.step_type or "SEQUENTIAL",
+                "rejection_behavior": s.rejection_behavior or "STOP_WORKFLOW",
+                "escalation_hours": s.escalation_hours or "",
+            }
+        )
 
     available_roles = Role.objects.all().order_by("name")
     user_qs = User.objects.filter(is_active=True).order_by("email")
     if scoped_org:
-        user_qs = user_qs.filter(Q(organization=scoped_org) | Q(department__organization=scoped_org))
+        user_qs = user_qs.filter(
+            Q(organization=scoped_org) | Q(department__organization=scoped_org)
+        )
 
     submitted_steps = request.POST.get("steps_data") if request.method == "POST" else None
     steps_json = submitted_steps if submitted_steps else json.dumps(steps_list)
@@ -3154,24 +2522,39 @@ def policy_edit_view(request, policy_id):
 @super_admin_required
 def policy_detail_view(request, policy_id):
     if not _is_super_admin(request.user):
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     policy = get_object_or_404(
         ApprovalPolicy.objects.select_related(
-            "organization", "department", "cost_center", "exception_department", "exception_cost_center", "exception_approver_role", "exception_specific_approver"
+            "organization",
+            "department",
+            "cost_center",
+            "exception_department",
+            "exception_cost_center",
+            "exception_approver_role",
+            "exception_specific_approver",
         ).prefetch_related("steps", "steps__approver_role", "steps__specific_approver"),
-        pk=policy_id
+        pk=policy_id,
     )
     scoped_org = get_user_scoped_org(request.user)
     if scoped_org and policy.organization_id and policy.organization_id != scoped_org.id:
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     steps = policy.steps.all().order_by("step_number")
     from apps.audit.models import AuditLog
-    audit_history = AuditLog.objects.filter(
-        target_model="ApprovalPolicy",
-        target_object_id=str(policy.id),
-    ).select_related("actor").order_by("-timestamp")[:10]
+
+    audit_history = (
+        AuditLog.objects.filter(
+            target_model="ApprovalPolicy",
+            target_object_id=str(policy.id),
+        )
+        .select_related("actor")
+        .order_by("-timestamp")[:10]
+    )
 
     return render(
         request,
@@ -3188,17 +2571,24 @@ def policy_detail_view(request, policy_id):
 @super_admin_required
 def policy_duplicate_view(request, policy_id):
     if not _is_super_admin(request.user):
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     from apps.approvals.services import duplicate_approval_policy_service
+
     scoped_org = get_user_scoped_org(request.user)
     policy = get_object_or_404(ApprovalPolicy, pk=policy_id)
     if scoped_org and policy.organization_id and policy.organization_id != scoped_org.id:
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     try:
         new_policy = duplicate_approval_policy_service(policy_id=policy.id, actor=request.user)
-        messages.success(request, f"Policy '{new_policy.name}' created as draft clone of '{policy.name}'.")
+        messages.success(
+            request, f"Policy '{new_policy.name}' created as draft clone of '{policy.name}'."
+        )
     except Exception as e:
         messages.error(request, f"Error duplicating policy: {e}")
 
@@ -3209,13 +2599,18 @@ def policy_duplicate_view(request, policy_id):
 @super_admin_required
 def policy_toggle_status_view(request, policy_id):
     if not _is_super_admin(request.user):
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     from apps.approvals.services import toggle_policy_status_service
+
     scoped_org = get_user_scoped_org(request.user)
     policy = get_object_or_404(ApprovalPolicy, pk=policy_id)
     if scoped_org and policy.organization_id and policy.organization_id != scoped_org.id:
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     try:
         toggled = toggle_policy_status_service(policy=policy, actor=request.user)
@@ -3231,13 +2626,18 @@ def policy_toggle_status_view(request, policy_id):
 @super_admin_required
 def policy_archive_view(request, policy_id):
     if not _is_super_admin(request.user):
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     from apps.approvals.services import archive_policy_service
+
     scoped_org = get_user_scoped_org(request.user)
     policy = get_object_or_404(ApprovalPolicy, pk=policy_id)
     if scoped_org and policy.organization_id and policy.organization_id != scoped_org.id:
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
 
     try:
         archived = archive_policy_service(policy=policy, actor=request.user)
@@ -3248,30 +2648,20 @@ def policy_archive_view(request, policy_id):
     return redirect("/superadmin/policies/")
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def audit_export_view(request):
 
     if not _is_super_admin(request.user):
 
         return HttpResponse(
-
             "<div class='alert alert-danger m-3'>Permission Denied: Super Admin access required.</div>",
-
             status=403,
-
         )
 
     format_type = request.GET.get("format", "csv")
 
     logs = _get_scoped_audit_logs(request)
-
-
 
     if format_type == "csv":
 
@@ -3288,35 +2678,22 @@ def audit_export_view(request):
             actor = log.actor.email if log.actor else "System"
 
             writer.writerow(
-
                 [
-
                     log.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
-
                     actor,
-
                     log.action,
-
                     log.readable_target,
-
                     log.ip_address or "-",
-
                     getattr(log, "comments", "-") or "-",
-
                 ]
-
             )
 
         return response
 
-
-
     elif format_type == "xlsx":
 
         response = HttpResponse(
-
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
         )
 
         response["Content-Disposition"] = 'attachment; filename="audit_history.xlsx"'
@@ -3334,30 +2711,19 @@ def audit_export_view(request):
             actor = log.actor.email if log.actor else "System"
 
             ws.append(
-
                 [
-
                     log.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
-
                     actor,
-
                     log.action,
-
                     log.readable_target,
-
                     log.ip_address or "-",
-
                     getattr(log, "comments", "-") or "-",
-
                 ]
-
             )
 
         wb.save(response)
 
         return response
-
-
 
     elif format_type == "pdf":
 
@@ -3368,9 +2734,7 @@ def audit_export_view(request):
         except ImportError:
 
             return HttpResponse(
-
                 "PDF export is unavailable: reportlab is not installed.", status=501
-
             )
 
         response = HttpResponse(content_type="application/pdf")
@@ -3389,8 +2753,6 @@ def audit_export_view(request):
 
         p.setFont("Helvetica", 10)
 
-
-
         for log in logs[:100]:  # Limit to 100 for simple PDF layout
 
             if y < 50:
@@ -3401,8 +2763,6 @@ def audit_export_view(request):
 
                 y = 800
 
-
-
             actor = log.actor.email if log.actor else "System"
 
             line = f"{log.timestamp.strftime('%Y-%m-%d %H:%M')} | {actor} | {log.action} | {log.target_model} #{log.target_object_id}"
@@ -3411,32 +2771,21 @@ def audit_export_view(request):
 
             y -= 15
 
-
-
         p.showPage()
 
         p.save()
 
         return response
 
-
-
     return HttpResponse("Invalid format", status=400)
-
-
-
 
 
 # ── Locations Master Views ──────────────────────────────────────────────────
 
 
-
 @login_required
-
 @super_admin_required
-
 def location_list_view(request):
-
     """
 
     List and management view for Organization Locations / Operating Campuses.
@@ -3447,13 +2796,19 @@ def location_list_view(request):
 
     if scoped_org:
 
-        locations = Location.objects.filter(organization=scoped_org).select_related("organization").order_by("name")
+        locations = (
+            Location.objects.filter(organization=scoped_org)
+            .select_related("organization")
+            .order_by("name")
+        )
 
     else:
 
-        locations = Location.objects.all().select_related("organization").order_by("organization__name", "name")
-
-
+        locations = (
+            Location.objects.all()
+            .select_related("organization")
+            .order_by("organization__name", "name")
+        )
 
     total_locations = locations.count()
 
@@ -3461,40 +2816,22 @@ def location_list_view(request):
 
     inactive_locations = total_locations - active_locations
 
-
-
     return render(
-
         request,
-
         "pages/dashboards/superadmin/locations.html",
-
         {
-
             "locations": locations,
-
             "total_locations": total_locations,
-
             "active_locations": active_locations,
-
             "inactive_locations": inactive_locations,
-
             "scoped_org": scoped_org,
-
             "is_org_admin": bool(scoped_org),
-
         },
-
     )
 
 
-
-
-
 @login_required
-
 @super_admin_required
-
 def location_create_view(request):
 
     scoped_org = get_user_scoped_org(request.user)
@@ -3515,43 +2852,24 @@ def location_create_view(request):
 
             loc.save()
 
-
-
             from apps.audit.services import create_audit_log_service
 
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_CREATE,
-
                 target_model="Location",
-
                 target_object_id=str(loc.id),
-
                 previous_state=None,
-
                 new_state={
-
                     "code": loc.code,
-
                     "name": loc.name,
-
                     "city": loc.city,
-
                     "organization": loc.organization.code,
-
                     "is_active": loc.is_active,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             messages.success(request, f"Location '{loc.name}' ({loc.code}) created successfully.")
 
@@ -3563,16 +2881,13 @@ def location_create_view(request):
 
         form = LocationAdminForm(request=request)
 
-    return render(request, "pages/dashboards/superadmin/location_form.html", {"form": form, "is_edit": False})
-
-
-
+    return render(
+        request, "pages/dashboards/superadmin/location_form.html", {"form": form, "is_edit": False}
+    )
 
 
 @login_required
-
 @super_admin_required
-
 def location_edit_view(request, location_id):
 
     scoped_org = get_user_scoped_org(request.user)
@@ -3585,8 +2900,6 @@ def location_edit_view(request, location_id):
 
         loc = get_object_or_404(Location, pk=location_id)
 
-
-
     if request.method == "POST":
 
         form = LocationAdminForm(request.POST, instance=loc, request=request)
@@ -3594,58 +2907,33 @@ def location_edit_view(request, location_id):
         if form.is_valid():
 
             prev_state = {
-
                 "name": loc.name,
-
                 "code": loc.code,
-
                 "city": loc.city,
-
                 "country": loc.country,
-
                 "is_active": loc.is_active,
-
             }
 
             updated_loc = form.save()
 
-
-
             from apps.audit.services import create_audit_log_service
 
             create_audit_log_service(
-
                 actor=request.user,
-
                 action=AuditLog.ACTION_UPDATE,
-
                 target_model="Location",
-
                 target_object_id=str(updated_loc.id),
-
                 previous_state=prev_state,
-
                 new_state={
-
                     "name": updated_loc.name,
-
                     "code": updated_loc.code,
-
                     "city": updated_loc.city,
-
                     "country": updated_loc.country,
-
                     "is_active": updated_loc.is_active,
-
                 },
-
                 ip_address=request.META.get("REMOTE_ADDR"),
-
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
             )
-
-
 
             messages.success(request, f"Location '{updated_loc.name}' updated successfully.")
 
@@ -3657,16 +2945,13 @@ def location_edit_view(request, location_id):
 
         form = LocationAdminForm(instance=loc, request=request)
 
-    return render(request, "pages/dashboards/superadmin/location_form.html", {"form": form, "is_edit": True})
-
-
-
+    return render(
+        request, "pages/dashboards/superadmin/location_form.html", {"form": form, "is_edit": True}
+    )
 
 
 @login_required
-
 @super_admin_required
-
 def location_delete_view(request, location_id):
 
     scoped_org = get_user_scoped_org(request.user)
@@ -3679,8 +2964,6 @@ def location_delete_view(request, location_id):
 
         loc = get_object_or_404(Location, pk=location_id)
 
-
-
     if request.method == "POST":
 
         loc_name = loc.name
@@ -3689,28 +2972,21 @@ def location_delete_view(request, location_id):
 
         loc_id_str = str(loc.id)
 
-
-
         from apps.audit.services import create_audit_log_service
 
         create_audit_log_service(
-
             actor=request.user,
-
             action=AuditLog.ACTION_DELETE,
-
             target_model="Location",
-
             target_object_id=loc_id_str,
-
-            previous_state={"name": loc_name, "code": loc_code, "organization": loc.organization.code},
-
+            previous_state={
+                "name": loc_name,
+                "code": loc_code,
+                "organization": loc.organization.code,
+            },
             new_state=None,
-
             ip_address=request.META.get("REMOTE_ADDR"),
-
             user_agent=request.META.get("HTTP_USER_AGENT", ""),
-
         )
 
         loc.delete()
@@ -3733,6 +3009,7 @@ def dept_delete_view(request, dept_id):
         from django.db.models import ProtectedError
 
         from apps.audit.services import create_audit_log_service
+
         try:
             create_audit_log_service(
                 actor=request.user,
@@ -3745,9 +3022,14 @@ def dept_delete_view(request, dept_id):
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
             )
             dept.delete()
-            messages.success(request, f"Department '{dept_name}' ({dept_code}) has been deleted successfully.")
+            messages.success(
+                request, f"Department '{dept_name}' ({dept_code}) has been deleted successfully."
+            )
         except ProtectedError:
-            messages.error(request, f"Cannot delete Department '{dept_name}' ({dept_code}) because active users, cost centers, or requisitions are linked to it.")
+            messages.error(
+                request,
+                f"Cannot delete Department '{dept_name}' ({dept_code}) because active users, cost centers, or requisitions are linked to it.",
+            )
     return redirect(request.META.get("HTTP_REFERER", "/superadmin/organizations/"))
 
 
@@ -3766,6 +3048,7 @@ def cost_center_delete_view(request, cc_id):
         from django.db.models import ProtectedError
 
         from apps.audit.services import create_audit_log_service
+
         try:
             create_audit_log_service(
                 actor=request.user,
@@ -3778,9 +3061,14 @@ def cost_center_delete_view(request, cc_id):
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
             )
             cc.delete()
-            messages.success(request, f"Cost Center '{cc_name}' ({cc_code}) has been deleted successfully.")
+            messages.success(
+                request, f"Cost Center '{cc_name}' ({cc_code}) has been deleted successfully."
+            )
         except ProtectedError:
-            messages.error(request, f"Cannot delete Cost Center '{cc_name}' ({cc_code}) because active budgets, users, or requisitions are linked to it.")
+            messages.error(
+                request,
+                f"Cannot delete Cost Center '{cc_name}' ({cc_code}) because active budgets, users, or requisitions are linked to it.",
+            )
     return redirect(request.META.get("HTTP_REFERER", "/superadmin/organizations/"))
 
 
@@ -3793,7 +3081,9 @@ def user_delete_view(request, user_id):
 
     scoped_org = get_user_scoped_org(request.user)
     if scoped_org:
-        user_org_id = target_user.organization_id or (target_user.department.organization_id if target_user.department else None)
+        user_org_id = target_user.organization_id or (
+            target_user.department.organization_id if target_user.department else None
+        )
         if user_org_id != scoped_org.id:
             messages.error(request, "Permission Denied: User belongs to another organization.")
             return redirect(request.META.get("HTTP_REFERER", "/superadmin/users/"))
@@ -3804,6 +3094,7 @@ def user_delete_view(request, user_id):
         from django.db.models import ProtectedError
 
         from apps.audit.services import create_audit_log_service
+
         try:
             create_audit_log_service(
                 actor=request.user,
@@ -3820,21 +3111,30 @@ def user_delete_view(request, user_id):
         except ProtectedError:
             target_user.is_active = False
             target_user.save(update_fields=["is_active"])
-            messages.warning(request, f"User '{user_email}' has linked transaction history and cannot be hard deleted. The account has been deactivated instead.")
+            messages.warning(
+                request,
+                f"User '{user_email}' has linked transaction history and cannot be hard deleted. The account has been deactivated instead.",
+            )
     return redirect(request.META.get("HTTP_REFERER", "/superadmin/users/"))
-
 
 
 @login_required
 def user_toggle_status_view(request, user_id):
     if not _is_super_admin(request.user):
-        return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403)
+        return HttpResponse(
+            "<div class='alert alert-danger m-3'>Permission Denied.</div>", status=403
+        )
     user = get_object_or_404(User, pk=user_id)
     scoped_org = get_user_scoped_org(request.user)
     if scoped_org:
-        user_org_id = user.organization_id or (user.department.organization_id if user.department else None)
+        user_org_id = user.organization_id or (
+            user.department.organization_id if user.department else None
+        )
         if user_org_id != scoped_org.id:
-            return HttpResponse("<div class='alert alert-danger m-3'>Permission Denied: User belongs to another organization.</div>", status=403)
+            return HttpResponse(
+                "<div class='alert alert-danger m-3'>Permission Denied: User belongs to another organization.</div>",
+                status=403,
+            )
     user.is_active = not user.is_active
     user.save(update_fields=["is_active"])
     status_str = "Active" if user.is_active else "Disabled"
@@ -3874,7 +3174,9 @@ def contact_enquiry_list_view(request):
         )
 
     raw_counts = dict(
-        ContactEnquiry.objects.values("status").annotate(cnt=Count("id")).values_list("status", "cnt")
+        ContactEnquiry.objects.values("status")
+        .annotate(cnt=Count("id"))
+        .values_list("status", "cnt")
     )
     status_counts = {
         "ALL": ContactEnquiry.objects.count(),
@@ -3958,4 +3260,3 @@ def contact_enquiry_status_view(request, enquiry_id):
     if request.path.startswith("/admin/"):
         return redirect("admin_contact_enquiries")
     return redirect("superadmin:contact_enquiries")
-

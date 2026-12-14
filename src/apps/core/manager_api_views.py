@@ -1309,7 +1309,9 @@ class ManagerSpendSummaryAPIView(APIView):
     permission_classes = [IsAuthenticated, IsProcurementManager]
 
     def get(self, request):
-        return _cached_manager_get("spend_summary", request, lambda: self._get_uncached(request).data)
+        return _cached_manager_get(
+            "spend_summary", request, lambda: self._get_uncached(request).data
+        )
 
     def _get_uncached(self, request):
         org = get_user_org(request.user)
@@ -1589,7 +1591,9 @@ class ManagerPerformanceSummaryAPIView(APIView):
     permission_classes = [IsAuthenticated, IsProcurementManager]
 
     def get(self, request):
-        return _cached_manager_get("perf_summary", request, lambda: self._get_uncached(request).data)
+        return _cached_manager_get(
+            "perf_summary", request, lambda: self._get_uncached(request).data
+        )
 
     def _get_uncached(self, request):
         from apps.scorecards.models import VendorScorecard
@@ -1885,7 +1889,9 @@ class ManagerVendorWatchlistAPIView(APIView):
     permission_classes = [IsAuthenticated, IsProcurementManager]
 
     def get(self, request):
-        return _cached_manager_get("vendor_watchlist", request, lambda: self._get_uncached(request).data)
+        return _cached_manager_get(
+            "vendor_watchlist", request, lambda: self._get_uncached(request).data
+        )
 
     def _get_uncached(self, request):
         org = get_user_org(request.user)

@@ -1199,11 +1199,15 @@ def protected_media_view(request, file_path):
                 .exists()
             )
             if other_org_doc:
-                return HttpResponseForbidden("Access denied: Cross-tenant media access is forbidden.")
+                return HttpResponseForbidden(
+                    "Access denied: Cross-tenant media access is forbidden."
+                )
             # Also block explicit cross-org path prefixes (e.g., org_b_secret.txt) if not owned by user_org
             norm_lower = normalized_path.lower()
             if "org_" in norm_lower and user_org.code.lower() not in norm_lower:
-                return HttpResponseForbidden("Access denied: Cross-tenant media access is forbidden.")
+                return HttpResponseForbidden(
+                    "Access denied: Cross-tenant media access is forbidden."
+                )
 
     full_path = os.path.join(settings.MEDIA_ROOT, normalized_path)
     if not os.path.exists(full_path) or not os.path.isfile(full_path):

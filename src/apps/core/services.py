@@ -4,7 +4,9 @@ from django.db import connection
 from django.utils import timezone
 
 
-def generate_document_number(model_class, field_name: str, prefix: str, padding: int = 5, offset: int = 0) -> str:
+def generate_document_number(
+    model_class, field_name: str, prefix: str, padding: int = 5, offset: int = 0
+) -> str:
     """
     Safely generates the next sequential document number (e.g. VND-2026-00001, PR-2026-00001, CON-2026-00001)
     by finding the highest existing sequence number for the current year/prefix.
@@ -17,6 +19,7 @@ def generate_document_number(model_class, field_name: str, prefix: str, padding:
     # Acquire an exclusive advisory transaction lock for this prefix and year
     if connection.vendor == "postgresql":
         import logging
+
         logger = logging.getLogger(__name__)
 
         if not connection.in_atomic_block:
@@ -33,8 +36,9 @@ def generate_document_number(model_class, field_name: str, prefix: str, padding:
             logger.warning("Failed to acquire pg_advisory_xact_lock for %s: %s", prefix, e)
 
     existing_vals = list(
-        model_class.objects.filter(**{f"{field_name}__startswith": base_prefix})
-        .values_list(field_name, flat=True)
+        model_class.objects.filter(**{f"{field_name}__startswith": base_prefix}).values_list(
+            field_name, flat=True
+        )
     )
 
     max_num = 0
@@ -49,7 +53,9 @@ def generate_document_number(model_class, field_name: str, prefix: str, padding:
 
     next_num = max_num + 1 + offset
     # Guarantee uniqueness even in concurrent or deleted row edge cases
-    while model_class.objects.filter(**{field_name: f"{base_prefix}{next_num:0{padding}d}"}).exists():
+    while model_class.objects.filter(
+        **{field_name: f"{base_prefix}{next_num:0{padding}d}"}
+    ).exists():
         next_num += 1
 
     return f"{base_prefix}{next_num:0{padding}d}"

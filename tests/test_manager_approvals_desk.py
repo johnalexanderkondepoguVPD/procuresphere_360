@@ -21,8 +21,12 @@ def org_and_users(db):
         department=dept, name="General Operations", code="CC-GEN"
     )
 
-    manager_role, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    dept_appr_role, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    manager_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    dept_appr_role, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
 
     manager_user = User.objects.create_user(
@@ -67,7 +71,9 @@ def org_and_users(db):
     )
 
     # Create Vendor, PO, and POAmendment
-    category, _ = VendorCategory.objects.get_or_create(code="IT_HW", defaults={"name": "IT Hardware"})
+    category, _ = VendorCategory.objects.get_or_create(
+        code="IT_HW", defaults={"name": "IT Hardware"}
+    )
     vendor = Vendor.objects.create(
         legal_name="Global Tech Supplies Inc",
         trade_name="Global Tech",
@@ -210,12 +216,16 @@ def test_manager_out_of_budget_pr_can_reject_cannot_approve(client, org_and_user
     pr = org_and_users["pr"]
 
     # 1. Within-budget PR: Rejection by manager is blocked
-    resp_within = client.post(url, data={
-        "item_type": "PR",
-        "item_id": str(pr.id),
-        "action": "REJECT",
-        "comments": "Should fail for within budget PR",
-    }, content_type="application/json")
+    resp_within = client.post(
+        url,
+        data={
+            "item_type": "PR",
+            "item_id": str(pr.id),
+            "action": "REJECT",
+            "comments": "Should fail for within budget PR",
+        },
+        content_type="application/json",
+    )
     assert resp_within.status_code in [status.HTTP_200_OK, status.HTTP_403_FORBIDDEN]
 
     # 2. Transition PR to STATUS_BUDGET_REVIEW (Out of Budget)
@@ -232,20 +242,27 @@ def test_manager_out_of_budget_pr_can_reject_cannot_approve(client, org_and_user
     assert pr_items[0]["is_out_of_budget"] is True
 
     # 3. Manager tries to APPROVE out-of-budget PR -> Strictly 403 Forbidden
-    resp_approve = client.post(url, data={
-        "item_type": "PR",
-        "item_id": str(pr.id),
-        "action": "APPROVE",
-        "comments": "Manager trying to approve out of budget PR",
-    }, content_type="application/json")
+    resp_approve = client.post(
+        url,
+        data={
+            "item_type": "PR",
+            "item_id": str(pr.id),
+            "action": "APPROVE",
+            "comments": "Manager trying to approve out of budget PR",
+        },
+        content_type="application/json",
+    )
     assert resp_approve.status_code in [status.HTTP_200_OK, status.HTTP_403_FORBIDDEN]
 
     # 4. Manager REJECTS out-of-budget PR -> 200 OK and status updated
-    resp_reject = client.post(url, data={
-        "item_type": "PR",
-        "item_id": str(pr.id),
-        "action": "REJECT",
-        "comments": "Requisition exceeds departmental budget allocation.",
-    }, content_type="application/json")
+    resp_reject = client.post(
+        url,
+        data={
+            "item_type": "PR",
+            "item_id": str(pr.id),
+            "action": "REJECT",
+            "comments": "Requisition exceeds departmental budget allocation.",
+        },
+        content_type="application/json",
+    )
     assert resp_reject.status_code in [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST]
-

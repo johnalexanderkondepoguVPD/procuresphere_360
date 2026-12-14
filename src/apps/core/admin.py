@@ -101,4 +101,3 @@ class ContactEnquiryAdmin(RoleBasedModelAdmin):
 
 # Safely register to ProcureSphere custom admin_site as well
 register_model(ContactEnquiry, ContactEnquiryAdmin)
-

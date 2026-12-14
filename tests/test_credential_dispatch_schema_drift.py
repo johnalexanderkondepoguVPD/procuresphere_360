@@ -25,6 +25,7 @@ import django.db.backends.sqlite3.base as _sqlite_check
 
 def _is_sqlite():
     from django.db import connection
+
     return "sqlite" in connection.vendor
 
 
@@ -105,7 +106,9 @@ def test_migration_fixes_issue_credentials_and_keeps_column_and_data(procurement
                 [str(w["vendor_a"].id)],
             )
         with connection.cursor() as cur:
-            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # flush deferred FK checks of the raw insert
+            cur.execute(
+                "SET CONSTRAINTS ALL IMMEDIATE"
+            )  # flush deferred FK checks of the raw insert
         _run_migration()
         assert _column_nullable("legacy_drift_notes") is True  # constraint relaxed, column retained
 

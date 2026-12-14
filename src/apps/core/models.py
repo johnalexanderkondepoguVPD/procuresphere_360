@@ -42,6 +42,7 @@ class SoftDeleteModel(TimeStampedModel):
     class Meta:
         abstract = True
 
+
 class ContactEnquiry(TimeStampedModel):
     """
     Stores contact and demo enquiries submitted from the public landing website.
@@ -64,7 +65,9 @@ class ContactEnquiry(TimeStampedModel):
 
     name = models.CharField(max_length=60, help_text="Full name of the contact person")
     email = models.EmailField(max_length=255, help_text="Contact email address")
-    country_code = models.CharField(max_length=10, default="+91", help_text="Country dial code (e.g. +91, +1)")
+    country_code = models.CharField(
+        max_length=10, default="+91", help_text="Country dial code (e.g. +91, +1)"
+    )
     phone = models.CharField(max_length=20, help_text="Mobile / phone number")
     message = models.TextField(help_text="Enquiry message or requirements")
     status = models.CharField(
@@ -74,8 +77,12 @@ class ContactEnquiry(TimeStampedModel):
         db_index=True,
         help_text="Current triage status of the enquiry",
     )
-    ip_address = models.GenericIPAddressField(null=True, blank=True, help_text="Client IP address of submitter")
-    user_agent = models.CharField(max_length=500, blank=True, default="", help_text="Client User-Agent header")
+    ip_address = models.GenericIPAddressField(
+        null=True, blank=True, help_text="Client IP address of submitter"
+    )
+    user_agent = models.CharField(
+        max_length=500, blank=True, default="", help_text="Client User-Agent header"
+    )
     notes = models.TextField(blank=True, default="", help_text="Internal staff follow-up notes")
 
     class Meta:
@@ -93,4 +100,3 @@ class ContactEnquiry(TimeStampedModel):
     @property
     def formatted_phone(self):
         return f"{self.country_code} {self.phone}".strip()
-

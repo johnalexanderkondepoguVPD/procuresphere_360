@@ -82,9 +82,7 @@ def po_world(db):
         roles[code], _ = Role.objects.get_or_create(code=code, defaults={"name": name})
 
     def user(email, role_code, **extra):
-        return User.objects.create_user(
-            email=email, role=roles[role_code], **extra
-        )
+        return User.objects.create_user(email=email, role=roles[role_code], **extra)
 
     world = {
         "org": org,
@@ -94,9 +92,7 @@ def po_world(db):
         "exec": user("lc.exec@test.local", Role.PROC_EXEC, organization=org),
         "mgr": user("lc.mgr@test.local", Role.PROC_MGR, organization=org),
         "stores": user("lc.stores@test.local", Role.STORES_RECEIVER, organization=org),
-        "vendor_user": user(
-            "lc.vendor@test.local", Role.VENDOR_USER, vendor=vendor
-        ),
+        "vendor_user": user("lc.vendor@test.local", Role.VENDOR_USER, vendor=vendor),
     }
     return world
 
@@ -204,9 +200,7 @@ def test_request_changes_returns_to_draft_with_note(po_world):
     po = make_draft_po(po_world)
     po = submit_purchase_order_for_approval_service(po=po, actor=po_world["exec"])
     with pytest.raises(ValidationError, match="comment|note|reason"):
-        request_changes_purchase_order_service(
-            po=po, reviewer=po_world["mgr"], note=""
-        )
+        request_changes_purchase_order_service(po=po, reviewer=po_world["mgr"], note="")
     po = request_changes_purchase_order_service(
         po=po, reviewer=po_world["mgr"], note="Please add delivery terms."
     )
@@ -223,9 +217,7 @@ def test_reject_returns_to_draft_with_reason(po_world):
     po = submit_purchase_order_for_approval_service(po=po, actor=po_world["exec"])
     with pytest.raises(ValidationError):
         reject_purchase_order_service(po=po, approver=po_world["mgr"], reason="")
-    po = reject_purchase_order_service(
-        po=po, approver=po_world["mgr"], reason="Budget frozen"
-    )
+    po = reject_purchase_order_service(po=po, approver=po_world["mgr"], reason="Budget frozen")
     assert po.status == PurchaseOrder.STATUS_DRAFT
     assert po.rejection_reason == "Budget frozen"
     assert AuditLog.objects.filter(
@@ -236,9 +228,7 @@ def test_reject_returns_to_draft_with_reason(po_world):
 def test_vendor_reject_returns_po_to_approved(po_world):
     po = issued_po(po_world)
     with pytest.raises(ValidationError):
-        vendor_reject_purchase_order_service(
-            po=po, vendor_user=po_world["vendor_user"], reason=""
-        )
+        vendor_reject_purchase_order_service(po=po, vendor_user=po_world["vendor_user"], reason="")
 
     other_vendor = Vendor.objects.create(
         organization=po_world["org"],
@@ -254,9 +244,7 @@ def test_vendor_reject_returns_po_to_approved(po_world):
         vendor=other_vendor,
     )
     with pytest.raises(ValidationError, match="Permission Denied"):
-        vendor_reject_purchase_order_service(
-            po=po, vendor_user=foreign_user, reason="Not my order"
-        )
+        vendor_reject_purchase_order_service(po=po, vendor_user=foreign_user, reason="Not my order")
 
     po = vendor_reject_purchase_order_service(
         po=po, vendor_user=po_world["vendor_user"], reason="Cannot supply at this price"
@@ -335,9 +323,7 @@ def test_rest_vendor_cannot_issue_or_approve(po_world):
 
 def test_stock_handoff_posts_inventory_once(po_world):
     po = issued_po(po_world)
-    po = acknowledge_purchase_order_service(
-        po=po, vendor_user=po_world["vendor_user"]
-    )
+    po = acknowledge_purchase_order_service(po=po, vendor_user=po_world["vendor_user"])
     line = po.lines.first()
 
     receipt = create_goods_receipt_service(
@@ -399,9 +385,7 @@ def test_manager_cancels_po_via_web_and_releases_commitment(client, po_world):
     assert po.status == PurchaseOrder.STATUS_CANCELLED
     po_world["budget"].refresh_from_db()
     assert po_world["budget"].committed_amount == Decimal("0.00")
-    assert SpendLedger.objects.filter(
-        reference_number=f"{po.po_number}-CANCEL"
-    ).exists()
+    assert SpendLedger.objects.filter(reference_number=f"{po.po_number}-CANCEL").exists()
     assert AuditLog.objects.filter(
         target_object_id=str(po.id), action=AuditLog.ACTION_REJECT
     ).exists()
@@ -416,9 +400,7 @@ def test_cancel_web_requires_reason_and_is_forbidden_for_exec(client, po_world):
     assert po.status != PurchaseOrder.STATUS_CANCELLED
 
     client.force_login(po_world["exec"])
-    response = client.post(
-        f"/purchase-orders/{po.id}/cancel/", {"reason": "Exec cannot cancel"}
-    )
+    response = client.post(f"/purchase-orders/{po.id}/cancel/", {"reason": "Exec cannot cancel"})
     assert response.status_code == 403
 
 
@@ -432,9 +414,7 @@ def test_cancel_is_org_scoped(client, po_world):
 
     po = issued_po(po_world)
     client.force_login(other_mgr)
-    response = client.post(
-        f"/purchase-orders/{po.id}/cancel/", {"reason": "Cross org attempt"}
-    )
+    response = client.post(f"/purchase-orders/{po.id}/cancel/", {"reason": "Cross org attempt"})
     assert response.status_code == 404
     po.refresh_from_db()
     assert po.status != PurchaseOrder.STATUS_CANCELLED
@@ -507,9 +487,7 @@ def test_draft_edit_is_org_scoped_and_requires_procurement(client, po_world):
     assert client.get(f"/purchase-orders/{po.id}/edit/").status_code == 403
 
 
-def test_purchase_order_register_exposes_awards_pending_generate_panel(
-    client, po_world
-):
+def test_purchase_order_register_exposes_awards_pending_generate_panel(client, po_world):
     client.force_login(po_world["exec"])
     response = client.get("/purchase-orders/")
     assert response.status_code == 200

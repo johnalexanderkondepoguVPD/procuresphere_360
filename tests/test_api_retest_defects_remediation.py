@@ -24,24 +24,59 @@ def api_world(db):
     dept = Department.objects.create(name="IT Infrastructure", code="IT-01", organization=org)
     cc = CostCenter.objects.create(name="IT Ops", code="CC-IT-01", department=dept)
 
-    role_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
-    role_requester, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_procexec, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    role_procmgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    role_finance, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
-    role_receiver, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"})
-    role_legal, _ = Role.objects.get_or_create(code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"})
+    role_admin, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
+    role_requester, _ = Role.objects.get_or_create(
+        code=Role.REQUESTER, defaults={"name": "Requester"}
+    )
+    role_procexec, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    role_procmgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    role_finance, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance AP"}
+    )
+    role_receiver, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"}
+    )
+    role_legal, _ = Role.objects.get_or_create(
+        code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"}
+    )
     role_auditor, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
-    role_vendor, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    role_vendor, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
 
-    admin_user = User.objects.create_user(email="admin_test@hpe.com", password="Password123!", role=role_admin)
-    requester = User.objects.create_user(email="requester_test@hpe.com", password="Password123!", role=role_requester, department=dept)
-    procexec = User.objects.create_user(email="procexec_test@hpe.com", password="Password123!", role=role_procexec)
-    procmgr = User.objects.create_user(email="procmgr_test@hpe.com", password="Password123!", role=role_procmgr)
-    finance_user = User.objects.create_user(email="finance_test@hpe.com", password="Password123!", role=role_finance)
-    receiver = User.objects.create_user(email="receiver_test@hpe.com", password="Password123!", role=role_receiver)
-    legal_user = User.objects.create_user(email="legal_test@hpe.com", password="Password123!", role=role_legal)
-    auditor = User.objects.create_user(email="auditor_test@hpe.com", password="Password123!", role=role_auditor)
+    admin_user = User.objects.create_user(
+        email="admin_test@hpe.com", password="Password123!", role=role_admin
+    )
+    requester = User.objects.create_user(
+        email="requester_test@hpe.com",
+        password="Password123!",
+        role=role_requester,
+        department=dept,
+    )
+    procexec = User.objects.create_user(
+        email="procexec_test@hpe.com", password="Password123!", role=role_procexec
+    )
+    procmgr = User.objects.create_user(
+        email="procmgr_test@hpe.com", password="Password123!", role=role_procmgr
+    )
+    finance_user = User.objects.create_user(
+        email="finance_test@hpe.com", password="Password123!", role=role_finance
+    )
+    receiver = User.objects.create_user(
+        email="receiver_test@hpe.com", password="Password123!", role=role_receiver
+    )
+    legal_user = User.objects.create_user(
+        email="legal_test@hpe.com", password="Password123!", role=role_legal
+    )
+    auditor = User.objects.create_user(
+        email="auditor_test@hpe.com", password="Password123!", role=role_auditor
+    )
 
     category = VendorCategory.objects.create(name="Hardware", code="HW-CAT-01")
     vendor = Vendor.objects.create(
@@ -80,14 +115,20 @@ def test_rt_001_axes_json_login_lockout(api_world):
     """RT-001: JSON login requests trigger account lockout after 5 failed attempts."""
     client = APIClient()
     email = "target_lockout@hpe.com"
-    User.objects.create_user(email=email, password="RealPassword123!", role=Role.objects.get(code=Role.REQUESTER))
+    User.objects.create_user(
+        email=email, password="RealPassword123!", role=Role.objects.get(code=Role.REQUESTER)
+    )
 
     for _ in range(5):
-        res = client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+        res = client.post(
+            "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+        )
         assert res.status_code in [status.HTTP_401_UNAUTHORIZED, status.HTTP_429_TOO_MANY_REQUESTS]
 
     # The next attempt must be blocked with HTTP 429 ACCOUNT_LOCKED
-    res_locked = client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+    res_locked = client.post(
+        "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+    )
     assert res_locked.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert res_locked.json()["error"]["code"] == "ACCOUNT_LOCKED"
 
@@ -449,7 +490,9 @@ def test_def_027_028_paid_invoice_immutable_and_cannot_delete(api_world):
     )
 
     # 1. PATCH returns 400
-    res_patch = client.patch(f"/api/v1/invoices/{inv.id}/", {"total_amount": "150.00"}, format="json")
+    res_patch = client.patch(
+        f"/api/v1/invoices/{inv.id}/", {"total_amount": "150.00"}, format="json"
+    )
     assert res_patch.status_code == status.HTTP_400_BAD_REQUEST
 
     # 2. DELETE returns 400
@@ -544,4 +587,3 @@ def test_rt_005_and_rt_009_vendor_risk_and_scorecard_actions(api_world):
     res_del_204 = client.delete(f"/api/v1/scorecards/{sc.id}/")
     assert res_del_204.status_code == status.HTTP_204_NO_CONTENT
     assert not VendorScorecard.objects.filter(id=sc.id).exists()
-

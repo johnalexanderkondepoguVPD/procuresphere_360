@@ -30,7 +30,9 @@ def phase2_env(db):
 
     cc_a = CostCenter.objects.create(name="Cost Center A", code="CC-A", department=dept_a)
     cc_b = CostCenter.objects.create(name="Cost Center B", code="CC-B", department=dept_b)
-    cc_cross = CostCenter.objects.create(name="Cost Center Cross", code="CC-EXT-B", department=dept_cross)
+    cc_cross = CostCenter.objects.create(
+        name="Cost Center Cross", code="CC-EXT-B", department=dept_cross
+    )
 
     year = timezone.now().year
     fp, _ = FiscalPeriod.objects.get_or_create(
@@ -66,16 +68,32 @@ def phase2_env(db):
     # Roles
     r_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     r_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    r_mgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    r_exec, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    r_stores, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"})
+    r_mgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    r_exec, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    r_stores, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"}
+    )
 
     # Users in Org A
     user_admin = User.objects.create_user(
-        email="admin2@acme.test", password="Password123!", role=r_admin, organization=org_a, is_staff=True, is_superuser=True
+        email="admin2@acme.test",
+        password="Password123!",
+        role=r_admin,
+        organization=org_a,
+        is_staff=True,
+        is_superuser=True,
     )
     user_req = User.objects.create_user(
-        email="req2@acme.test", password="Password123!", role=r_req, organization=org_a, department=dept_a, cost_center=cc_a
+        email="req2@acme.test",
+        password="Password123!",
+        role=r_req,
+        organization=org_a,
+        department=dept_a,
+        cost_center=cc_a,
     )
     user_mgr = User.objects.create_user(
         email="mgr2@acme.test", password="Password123!", role=r_mgr, organization=org_a
@@ -245,7 +263,9 @@ class TestDef006EmptyPurchaseRequisitionLines:
         pr_id = res_create.json()["id"]
 
         # Edit draft
-        res_edit = api.patch(f"/api/v1/requisitions/{pr_id}/", {"title": "Updated Hardware PR"}, format="json")
+        res_edit = api.patch(
+            f"/api/v1/requisitions/{pr_id}/", {"title": "Updated Hardware PR"}, format="json"
+        )
         assert res_edit.status_code == status.HTTP_200_OK
 
         # Submit draft
@@ -273,7 +293,9 @@ class TestDef007CostCenterAndDepartmentValidation:
             "department": str(phase2_env["dept_a"].id),
             "cost_center": str(phase2_env["cc_b"].id),  # Belongs to dept_b, NOT dept_a
             "requested_delivery_date": str(timezone.now().date() + timezone.timedelta(days=7)),
-            "lines": [{"item_description": "Keyboards", "quantity": 2, "estimated_unit_price": "50.00"}],
+            "lines": [
+                {"item_description": "Keyboards", "quantity": 2, "estimated_unit_price": "50.00"}
+            ],
         }
         res = api.post("/api/v1/requisitions/", payload, format="json")
         assert res.status_code == status.HTTP_400_BAD_REQUEST
@@ -290,9 +312,11 @@ class TestDef007CostCenterAndDepartmentValidation:
             "title": "Cross-Org PR",
             "justification": "Testing tenant boundary",
             "department": str(phase2_env["dept_cross"].id),  # Org B
-            "cost_center": str(phase2_env["cc_cross"].id),   # Org B
+            "cost_center": str(phase2_env["cc_cross"].id),  # Org B
             "requested_delivery_date": str(timezone.now().date() + timezone.timedelta(days=7)),
-            "lines": [{"item_description": "Mouse", "quantity": 1, "estimated_unit_price": "20.00"}],
+            "lines": [
+                {"item_description": "Mouse", "quantity": 1, "estimated_unit_price": "20.00"}
+            ],
         }
         res = api.post("/api/v1/requisitions/", payload, format="json")
         assert res.status_code in [status.HTTP_400_BAD_REQUEST, status.HTTP_403_FORBIDDEN]
@@ -308,7 +332,13 @@ class TestDef007CostCenterAndDepartmentValidation:
             "department": str(phase2_env["dept_a"].id),
             "cost_center": str(phase2_env["cc_a"].id),
             "requested_delivery_date": str(timezone.now().date() + timezone.timedelta(days=7)),
-            "lines": [{"item_description": "Server Cable", "quantity": 10, "estimated_unit_price": "15.00"}],
+            "lines": [
+                {
+                    "item_description": "Server Cable",
+                    "quantity": 10,
+                    "estimated_unit_price": "15.00",
+                }
+            ],
         }
         res = api.post("/api/v1/requisitions/", payload, format="json")
         assert res.status_code == status.HTTP_201_CREATED
@@ -336,7 +366,11 @@ class TestDef010ConcurrentDuplicatePurchaseOrderNumber:
 
         # Second creation attempt with same po_number
         res2 = api.post("/api/v1/purchase-orders/", payload, format="json")
-        assert res2.status_code in [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST, status.HTTP_409_CONFLICT]
+        assert res2.status_code in [
+            status.HTTP_201_CREATED,
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
+        ]
         assert res2.status_code != status.HTTP_500_INTERNAL_SERVER_ERROR
         assert "po_number" in str(res2.json()) or "DUPLICATE_RESOURCE" in str(res2.json())
 
@@ -358,13 +392,19 @@ class TestDef010ConcurrentDuplicatePurchaseOrderNumber:
 
         # Simulate concurrent collision where serializer validation passed, but DB throws IntegrityError on save
         with patch.object(
-            PurchaseOrder, "save", side_effect=IntegrityError("duplicate key value violates unique constraint 'orders_purchaseorder_po_number_key'")
+            PurchaseOrder,
+            "save",
+            side_effect=IntegrityError(
+                "duplicate key value violates unique constraint 'orders_purchaseorder_po_number_key'"
+            ),
         ):
             payload = {
                 "po_number": "PO-RACE-NEW",
                 "vendor": str(phase2_env["vendor"].id),
                 "cost_center": str(phase2_env["cc_a"].id),
-                "lines": [{"item_description": "RAM Modules", "quantity": 2, "unit_price": "80.00"}],
+                "lines": [
+                    {"item_description": "RAM Modules", "quantity": 2, "unit_price": "80.00"}
+                ],
             }
             res = api.post("/api/v1/purchase-orders/", payload, format="json")
             assert res.status_code == status.HTTP_409_CONFLICT
@@ -388,7 +428,11 @@ class TestDef010ConcurrentDuplicatePurchaseOrderNumber:
 
         # Colliding attempt
         res2 = api.post("/api/v1/purchase-orders/", payload, format="json")
-        assert res2.status_code in [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST, status.HTTP_409_CONFLICT]
+        assert res2.status_code in [
+            status.HTTP_201_CREATED,
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
+        ]
 
         # Lines count must not increase (no orphan lines created)
         assert POLine.objects.count() == lines_after_create
@@ -429,7 +473,11 @@ class TestDef011DuplicateGoodsReceiptNote:
 
         # Second receipt with identical grn_number
         res2 = api.post("/api/v1/receipts/", payload, format="json")
-        assert res2.status_code in [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST, status.HTTP_409_CONFLICT]
+        assert res2.status_code in [
+            status.HTTP_201_CREATED,
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
+        ]
         assert res2.status_code != status.HTTP_500_INTERNAL_SERVER_ERROR
 
         # Quantity received MUST remain exactly 3.00 (not incremented again)
@@ -448,7 +496,13 @@ class TestDef011DuplicateGoodsReceiptNote:
             "grn_number": "GRN-DN-TEST-1",
             "delivery_note_number": "DN-IDENTICAL-01",
             "received_date": timezone.now().isoformat(),
-            "lines": [{"po_line_id": str(po_line.id), "quantity_received": "1.00", "quantity_accepted": "1.00"}],
+            "lines": [
+                {
+                    "po_line_id": str(po_line.id),
+                    "quantity_received": "1.00",
+                    "quantity_accepted": "1.00",
+                }
+            ],
         }
         res1 = api.post("/api/v1/receipts/", payload1, format="json")
         assert res1.status_code == status.HTTP_201_CREATED
@@ -459,10 +513,20 @@ class TestDef011DuplicateGoodsReceiptNote:
             "grn_number": "GRN-DN-TEST-2",
             "delivery_note_number": "DN-IDENTICAL-01",
             "received_date": timezone.now().isoformat(),
-            "lines": [{"po_line_id": str(po_line.id), "quantity_received": "1.00", "quantity_accepted": "1.00"}],
+            "lines": [
+                {
+                    "po_line_id": str(po_line.id),
+                    "quantity_received": "1.00",
+                    "quantity_accepted": "1.00",
+                }
+            ],
         }
         res2 = api.post("/api/v1/receipts/", payload2, format="json")
-        assert res2.status_code in [status.HTTP_201_CREATED, status.HTTP_400_BAD_REQUEST, status.HTTP_409_CONFLICT]
+        assert res2.status_code in [
+            status.HTTP_201_CREATED,
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_409_CONFLICT,
+        ]
         if res2.status_code != status.HTTP_201_CREATED:
             assert "delivery note" in str(res2.json()).lower()
 
@@ -478,14 +542,22 @@ class TestDef011DuplicateGoodsReceiptNote:
 
         with patch(
             "apps.receipts.services.GoodsReceipt.objects.create",
-            side_effect=IntegrityError("duplicate key value violates unique constraint 'receipts_goodsreceipt_grn_number_key'"),
+            side_effect=IntegrityError(
+                "duplicate key value violates unique constraint 'receipts_goodsreceipt_grn_number_key'"
+            ),
         ):
             payload = {
                 "po": str(po.id),
                 "grn_number": "GRN-RACE-001",
                 "delivery_note_number": "DN-RACE-001",
                 "received_date": timezone.now().isoformat(),
-                "lines": [{"po_line_id": str(po_line.id), "quantity_received": "2.00", "quantity_accepted": "2.00"}],
+                "lines": [
+                    {
+                        "po_line_id": str(po_line.id),
+                        "quantity_received": "2.00",
+                        "quantity_accepted": "2.00",
+                    }
+                ],
             }
             res = api.post("/api/v1/receipts/", payload, format="json")
             assert res.status_code == status.HTTP_409_CONFLICT
@@ -524,7 +596,13 @@ class TestDef011DuplicateGoodsReceiptNote:
                 "grn_number": "GRN-PARTIAL-01",
                 "delivery_note_number": "DN-PARTIAL-01",
                 "received_date": timezone.now().isoformat(),
-                "lines": [{"po_line_id": str(line_fresh.id), "quantity_received": "6.00", "quantity_accepted": "6.00"}],
+                "lines": [
+                    {
+                        "po_line_id": str(line_fresh.id),
+                        "quantity_received": "6.00",
+                        "quantity_accepted": "6.00",
+                    }
+                ],
             },
             format="json",
         )
@@ -542,7 +620,13 @@ class TestDef011DuplicateGoodsReceiptNote:
                 "grn_number": "GRN-OVER-01",
                 "delivery_note_number": "DN-OVER-01",
                 "received_date": timezone.now().isoformat(),
-                "lines": [{"po_line_id": str(line_fresh.id), "quantity_received": "5.00", "quantity_accepted": "5.00"}],
+                "lines": [
+                    {
+                        "po_line_id": str(line_fresh.id),
+                        "quantity_received": "5.00",
+                        "quantity_accepted": "5.00",
+                    }
+                ],
             },
             format="json",
         )
@@ -557,7 +641,13 @@ class TestDef011DuplicateGoodsReceiptNote:
                 "grn_number": "GRN-PARTIAL-02",
                 "delivery_note_number": "DN-PARTIAL-02",
                 "received_date": timezone.now().isoformat(),
-                "lines": [{"po_line_id": str(line_fresh.id), "quantity_received": "4.00", "quantity_accepted": "4.00"}],
+                "lines": [
+                    {
+                        "po_line_id": str(line_fresh.id),
+                        "quantity_received": "4.00",
+                        "quantity_accepted": "4.00",
+                    }
+                ],
             },
             format="json",
         )
