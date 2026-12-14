@@ -1,9 +1,12 @@
+import logging
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 from apps.accounts.models import User
 from apps.approvals.models import ApprovalAction, ApprovalPolicy
@@ -411,7 +414,10 @@ def approve_purchase_requisition_service(
                     target_url=f"/requisitions/{requisition.id}/",
                 )
             except Exception:
-                pass
+                logger.exception(
+                    "Failed to dispatch requester approval notification for PR %s",
+                    requisition.pr_number,
+                )
         try:
             proc_execs = User.objects.filter(role__code=Role.PROC_EXEC, is_active=True)
             for pe in proc_execs:
@@ -423,7 +429,10 @@ def approve_purchase_requisition_service(
                     target_url=f"/requisitions/{requisition.id}/",
                 )
         except Exception:
-            pass
+            logger.exception(
+                "Failed to dispatch proc_exec sourcing notification for PR %s",
+                requisition.pr_number,
+            )
 
         return requisition
 
@@ -607,7 +616,10 @@ def approve_purchase_requisition_service(
                     target_url=f"/requisitions/{requisition.id}/",
                 )
             except Exception:
-                pass
+                logger.exception(
+                    "Failed to dispatch requester approval notification for PR %s",
+                    requisition.pr_number,
+                )
         try:
             proc_execs = User.objects.filter(role__code=Role.PROC_EXEC, is_active=True)
             if target_org:
@@ -625,7 +637,10 @@ def approve_purchase_requisition_service(
                     target_url=f"/requisitions/{requisition.id}/",
                 )
         except Exception:
-            pass
+            logger.exception(
+                "Failed to dispatch proc_exec sourcing notification for PR %s",
+                requisition.pr_number,
+            )
     elif chain and not is_final_step:
         try:
             next_step = chain[current_step_index + 1]
@@ -655,7 +670,10 @@ def approve_purchase_requisition_service(
                     target_url=f"/requisitions/{requisition.id}/",
                 )
         except Exception:
-            pass
+            logger.exception(
+                "Failed to dispatch next-step approval notification for PR %s",
+                requisition.pr_number,
+            )
 
     return requisition
 
@@ -760,6 +778,9 @@ def reject_purchase_requisition_service(
                 target_url=f"/requisitions/{requisition.id}/",
             )
         except Exception:
-            pass
+            logger.exception(
+                "Failed to dispatch rejection notification for PR %s",
+                requisition.pr_number,
+            )
 
     return requisition

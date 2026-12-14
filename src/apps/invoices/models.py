@@ -68,6 +68,24 @@ class SupplierInvoice(TimeStampedModel):
     class Meta:
         unique_together = ("vendor", "invoice_number")
 
+    def clean(self):
+        super().clean()
+        if self.pk and self.subtotal is not None:
+            lines_total = sum(line.line_total for line in self.lines.all())
+            if lines_total != Decimal("0.00") and self.subtotal != lines_total:
+                raise ValidationError(
+                    {
+                        "subtotal": (
+                            f"Invoice subtotal (\u20b9{self.subtotal:,.2f}) does not match "
+                            f"the sum of line item totals (\u20b9{lines_total:,.2f})."
+                        )
+                    }
+                )
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Invoice {self.invoice_number} from {self.vendor.legal_name} (${self.total_amount})"
 
