@@ -75,7 +75,7 @@ class TestBugs028To034:
         assert resp.status_code == 200
         html = resp.content.decode()
         assert "col-12 col-sm-6 col-md-4 col-xl-3" in html
-        assert "col-6 col-md-4 col-lg\"" not in html
+        assert 'col-6 col-md-4 col-lg"' not in html
 
     def test_bug_031_and_032_pr_aging_uses_boxed_stat_cards_and_proportioned_table(
         self, client, procurement_world

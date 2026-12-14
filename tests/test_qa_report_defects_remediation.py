@@ -54,17 +54,27 @@ def qa_setup(db):
     vendor.status = Vendor.STATUS_ACTIVE
     vendor.save(update_fields=["status"])
 
-    admin_role, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
+    admin_role, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
     req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    proc_exec_role, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Proc Exec"})
+    proc_exec_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Proc Exec"}
+    )
     proc_mgr_role, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Proc Mgr"})
-    stores_role, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores"})
+    stores_role, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores"}
+    )
 
     admin_user = User.objects.create_user(
         email="superadmin.qa@test.com", password="Password123!", role=admin_role, is_superuser=True
     )
     requester = User.objects.create_user(
-        email="requester.qa@test.com", password="Password123!", role=req_role, department=dept1, cost_center=cc1
+        email="requester.qa@test.com",
+        password="Password123!",
+        role=req_role,
+        department=dept1,
+        cost_center=cc1,
     )
     proc_exec = User.objects.create_user(
         email="procexec.qa@test.com", password="Password123!", role=proc_exec_role, department=dept1
@@ -100,15 +110,21 @@ def test_def_001_axes_brute_force_lockout_enforced(qa_setup):
     email = user.email
 
     for _ in range(5):
-        res = client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+        res = client.post(
+            "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+        )
 
     # Next attempt must be locked out
-    res_wrong = client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+    res_wrong = client.post(
+        "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+    )
     assert res_wrong.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert res_wrong.json()["error"]["code"] == "ACCOUNT_LOCKED"
 
     # Correct password must ALSO be refused with 429 during lockout
-    res_correct = client.post("/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json")
+    res_correct = client.post(
+        "/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json"
+    )
     assert res_correct.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert res_correct.json()["error"]["code"] == "ACCOUNT_LOCKED"
 
@@ -260,7 +276,9 @@ def test_def_013_duplicate_grn_number_rejected_400(qa_setup):
         "grn_number": "GRN-CUSTOM-001",
         "delivery_note_number": "DN-001",
         "received_date": timezone.now().isoformat(),
-        "lines": [{"po_line_id": str(po.lines.first().id), "quantity_received": 1, "quantity_accepted": 1}],
+        "lines": [
+            {"po_line_id": str(po.lines.first().id), "quantity_received": 1, "quantity_accepted": 1}
+        ],
     }
 
     res1 = client.post("/api/v1/receipts/", payload, format="json")
@@ -283,15 +301,21 @@ def test_def_014_goods_receipt_creates_notification(qa_setup):
     po.issued_by = qa_setup["proc_exec"]
     po.save()
 
-    count_before = Notification.objects.filter(notification_type=Notification.TYPE_GOODS_RECEIVED).count()
+    count_before = Notification.objects.filter(
+        notification_type=Notification.TYPE_GOODS_RECEIVED
+    ).count()
 
     create_goods_receipt_service(
         po=po,
         received_by=qa_setup["stores_user"],
-        receipt_items=[{"po_line": po.lines.first(), "quantity_received": 1, "quantity_accepted": 1}],
+        receipt_items=[
+            {"po_line": po.lines.first(), "quantity_received": 1, "quantity_accepted": 1}
+        ],
     )
 
-    count_after = Notification.objects.filter(notification_type=Notification.TYPE_GOODS_RECEIVED).count()
+    count_after = Notification.objects.filter(
+        notification_type=Notification.TYPE_GOODS_RECEIVED
+    ).count()
     assert count_after == count_before + 1
 
 
@@ -363,7 +387,9 @@ def test_def_018_failed_login_writes_audit_log():
     email = "failed_audit_user@example.com"
     User.objects.create_user(email=email, password="CorrectPassword123!")
 
-    client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+    client.post(
+        "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+    )
 
     failed_log = AuditLog.objects.filter(
         target_model="User", action=AuditLog.ACTION_LOGIN_FAILED

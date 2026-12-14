@@ -125,7 +125,9 @@ def test_scenario_03_provider_rejection_transient_vs_permanent(settings, procure
     rate_limit_resp = mock.MagicMock(ok=False, status_code=429, text="Too Many Requests")
     success_resp = mock.MagicMock(ok=True, status_code=200, text='{"messageId": "123"}')
 
-    with mock.patch("apps.vendors.services.requests.post", side_effect=[rate_limit_resp, success_resp]) as mock_post:
+    with mock.patch(
+        "apps.vendors.services.requests.post", side_effect=[rate_limit_resp, success_resp]
+    ) as mock_post:
         dispatch = issue_vendor_credentials_service(vendor=vendor, issued_by=w["exec"])
         assert mock_post.call_count == 2
         assert dispatch.status == VendorCredentialDispatch.STATUS_SENT
@@ -169,7 +171,9 @@ def test_scenario_05_maximum_retry_limit_reached(procurement_world):
     w = procurement_world
     vendor = w["vendor_draft"]
 
-    with mock.patch("apps.vendors.services.send_mail", side_effect=socket.timeout("Connection timed out")) as mock_send:
+    with mock.patch(
+        "apps.vendors.services.send_mail", side_effect=socket.timeout("Connection timed out")
+    ) as mock_send:
         with pytest.raises(ValidationError, match="could not be sent"):
             issue_vendor_credentials_service(vendor=vendor, issued_by=w["exec"], max_retries=3)
         assert mock_send.call_count == 3
@@ -203,12 +207,16 @@ def test_scenario_06_manual_retry_by_authorized_user(client, procurement_world):
 
     # Unauthorized role (e.g. auditor/stores) cannot retry
     client.force_login(w["auditor"])
-    resp_unauth = client.post(reverse("vendor_issue_credentials", args=[vendor.id]), {"force": "true"})
+    resp_unauth = client.post(
+        reverse("vendor_issue_credentials", args=[vendor.id]), {"force": "true"}
+    )
     assert resp_unauth.status_code == 403
 
     # Authorized user (Procurement Exec) performs manual retry
     client.force_login(w["exec"])
-    resp_auth = client.post(reverse("vendor_issue_credentials", args=[vendor.id]), {"force": "true"})
+    resp_auth = client.post(
+        reverse("vendor_issue_credentials", args=[vendor.id]), {"force": "true"}
+    )
     assert resp_auth.status_code == 302
 
     # Dispatch is recovered and sent
@@ -240,11 +248,15 @@ def test_scenario_07_prevention_of_duplicate_credential_emails(procurement_world
 
     # 7B: Idempotency key caches and deduplicates requests
     key = "idem-test-12345"
-    d1 = issue_vendor_credentials_service(vendor=vendor, issued_by=w["exec"], force=True, idempotency_key=key)
+    d1 = issue_vendor_credentials_service(
+        vendor=vendor, issued_by=w["exec"], force=True, idempotency_key=key
+    )
     outbox_count_before = len(mail.outbox)
 
     # Second call with same idempotency key returns cached dispatch without resending email
-    d2 = issue_vendor_credentials_service(vendor=vendor, issued_by=w["exec"], force=True, idempotency_key=key)
+    d2 = issue_vendor_credentials_service(
+        vendor=vendor, issued_by=w["exec"], force=True, idempotency_key=key
+    )
     assert d1.id == d2.id
     assert len(mail.outbox) == outbox_count_before
 
@@ -288,7 +300,9 @@ def test_scenario_08_provider_delivery_webhook(client, procurement_world):
         "email": vendor.email,
         "reason": "Mailbox does not exist",
     }
-    resp_bounce = client.post(webhook_url, json.dumps(payload_bounced), content_type="application/json")
+    resp_bounce = client.post(
+        webhook_url, json.dumps(payload_bounced), content_type="application/json"
+    )
     assert resp_bounce.status_code == 200
 
     dispatch.refresh_from_db()
@@ -304,7 +318,9 @@ def test_scenario_09_tenant_isolation(client, procurement_world):
     vendor_org_a = w["vendor_draft"]  # Belongs to w["org"]
 
     # Create Organization B and a Procurement Executive in Organization B
-    org_b = Organization.objects.create(name="Competitor Corp", code="COMP-01", tax_identifier="TIN-COMP-01")
+    org_b = Organization.objects.create(
+        name="Competitor Corp", code="COMP-01", tax_identifier="TIN-COMP-01"
+    )
     exec_org_b = User.objects.create_user(
         "exec@competitor.test",
         "Password123!",

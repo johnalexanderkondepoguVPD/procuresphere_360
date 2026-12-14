@@ -271,11 +271,12 @@ def test_business_approval_to_active_lifecycle_flow(client, legal_world):
     assert contract.status == Contract.STATUS_ACTIVE
 
     # Verify audit log entry
-    audit = AuditLog.objects.filter(
-        target_model="Contract", target_object_id=str(contract.id)
-    ).order_by("-timestamp").first()
+    audit = (
+        AuditLog.objects.filter(target_model="Contract", target_object_id=str(contract.id))
+        .order_by("-timestamp")
+        .first()
+    )
     assert audit is not None
     assert audit.action == AuditLog.ACTION_APPROVE
     assert audit.previous_state == {"status": Contract.STATUS_BUSINESS_APPROVAL}
     assert audit.new_state["status"] == Contract.STATUS_ACTIVE
-

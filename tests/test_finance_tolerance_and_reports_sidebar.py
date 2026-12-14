@@ -82,7 +82,9 @@ class TestFinanceToleranceDecimalValidation:
         assert policy.price_tolerance_pct_int == 8
         assert policy.qty_tolerance_pct_int == 12
 
-    def test_tolerance_settings_template_renders_integer_steps_and_attributes(self, client, finance_user):
+    def test_tolerance_settings_template_renders_integer_steps_and_attributes(
+        self, client, finance_user
+    ):
         client.force_login(finance_user)
         url = reverse("tolerance_settings")
         resp = client.get(url)

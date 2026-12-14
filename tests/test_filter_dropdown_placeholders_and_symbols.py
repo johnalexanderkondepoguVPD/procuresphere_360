@@ -28,7 +28,9 @@ def superadmin_client(db):
 def dept_approver_client(db):
     org, _ = Organization.objects.get_or_create(name="HPE Test Org", code="HPE_TST", is_active=True)
     dept, _ = Department.objects.get_or_create(name="Engineering", code="ENG", organization=org)
-    role, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    role, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     user = User.objects.create_user(
         email="approver_filter_test@procuresphere.local",
         password="ApproverPassword123!",
@@ -75,8 +77,8 @@ def test_superadmin_users_filter_dropdown_options(superadmin_client):
     content = resp.content.decode("utf-8")
     assert "-- All Roles --" in content
     assert "-- All Statuses --" in content
-    assert "<option value=\"\">All Roles</option>" not in content
-    assert "<option value=\"\">All Statuses</option>" not in content
+    assert '<option value="">All Roles</option>' not in content
+    assert '<option value="">All Statuses</option>' not in content
     assert "---------" not in content
 
 
@@ -139,9 +141,18 @@ def test_vendor_filter_dropdown_placeholders_and_widgets():
     assert "All Performance" in form.fields["performance"].empty_label
 
     # Check rendered widgets
-    for field_name in ["category", "operational_status", "approval_status", "risk_level", "restriction", "performance"]:
+    for field_name in [
+        "category",
+        "operational_status",
+        "approval_status",
+        "risk_level",
+        "restriction",
+        "performance",
+    ]:
         rendered = form[field_name].as_widget()
-        assert "---------" not in rendered, f"Field {field_name} contains unmeaningful '---------' placeholder"
+        assert (
+            "---------" not in rendered
+        ), f"Field {field_name} contains unmeaningful '---------' placeholder"
         assert "form-select" in rendered, f"Field {field_name} missing form-select class"
 
 
@@ -159,4 +170,3 @@ def test_vendor_list_page_renders_meaningful_filter_placeholders(superadmin_clie
     assert "All Restrictions" in content
     assert "All Performance" in content
     assert "---------" not in content
-

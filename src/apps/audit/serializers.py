@@ -169,7 +169,10 @@ class AuditorExportRequestSerializer(serializers.Serializer):
 
 class TransactionLifecycleQuerySerializer(serializers.Serializer):
     identifier = serializers.CharField(
-        required=False, allow_blank=True, default="", help_text="PR, PO, RFQ, Invoice, Contract, or Vendor number / UUID"
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="PR, PO, RFQ, Invoice, Contract, or Vendor number / UUID",
     )
     entity_type = serializers.CharField(required=False, default="AUTO")
 

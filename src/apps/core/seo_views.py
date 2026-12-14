@@ -4,6 +4,7 @@ SEO views — sitemap.xml and robots.txt for ProcureSphere 360.
 These views serve search-engine-facing files dynamically so that the
 SITE_URL setting is always respected without maintaining static files.
 """
+
 from django.conf import settings
 from django.http import HttpResponse
 from django.views.decorators.cache import cache_page
@@ -93,4 +94,3 @@ def robots_txt(request):
     ]
 
     return HttpResponse("\n".join(lines), content_type="text/plain")
-

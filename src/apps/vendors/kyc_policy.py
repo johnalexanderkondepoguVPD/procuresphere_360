@@ -38,7 +38,7 @@ class ProvisionalKYCPolicy:
     # Default mandatory document types required for general vendor categories
     DEFAULT_MANDATORY_DOC_TYPES = [
         VendorDocument.DOC_TYPE_CERT,  # Certificate of Incorporation
-        VendorDocument.DOC_TYPE_TAX,   # Tax Clearance Certificate
+        VendorDocument.DOC_TYPE_TAX,  # Tax Clearance Certificate
         VendorDocument.DOC_TYPE_BANK,  # Bank Verification Document
     ]
 
@@ -69,9 +69,21 @@ class ProvisionalKYCPolicy:
     # Equivalence mapping for mandatory KYC compliance categories:
     # Allows domestic & international equivalent proofs to satisfy requirements.
     EQUIVALENCE_GROUPS = {
-        VendorDocument.DOC_TYPE_CERT: {VendorDocument.DOC_TYPE_CERT, VendorDocument.DOC_TYPE_INC, VendorDocument.DOC_TYPE_PAN},
-        VendorDocument.DOC_TYPE_INC: {VendorDocument.DOC_TYPE_CERT, VendorDocument.DOC_TYPE_INC, VendorDocument.DOC_TYPE_PAN},
-        VendorDocument.DOC_TYPE_PAN: {VendorDocument.DOC_TYPE_PAN, VendorDocument.DOC_TYPE_CERT, VendorDocument.DOC_TYPE_INC},
+        VendorDocument.DOC_TYPE_CERT: {
+            VendorDocument.DOC_TYPE_CERT,
+            VendorDocument.DOC_TYPE_INC,
+            VendorDocument.DOC_TYPE_PAN,
+        },
+        VendorDocument.DOC_TYPE_INC: {
+            VendorDocument.DOC_TYPE_CERT,
+            VendorDocument.DOC_TYPE_INC,
+            VendorDocument.DOC_TYPE_PAN,
+        },
+        VendorDocument.DOC_TYPE_PAN: {
+            VendorDocument.DOC_TYPE_PAN,
+            VendorDocument.DOC_TYPE_CERT,
+            VendorDocument.DOC_TYPE_INC,
+        },
         VendorDocument.DOC_TYPE_TAX: {VendorDocument.DOC_TYPE_TAX, VendorDocument.DOC_TYPE_GST},
         VendorDocument.DOC_TYPE_GST: {VendorDocument.DOC_TYPE_GST, VendorDocument.DOC_TYPE_TAX},
         VendorDocument.DOC_TYPE_BANK: {VendorDocument.DOC_TYPE_BANK},
@@ -145,30 +157,34 @@ class ProvisionalKYCPolicy:
                 and bool(doc.file)
             )
 
-            is_doc_mandatory = any(doc.document_type in cls.EQUIVALENCE_GROUPS.get(mc, {mc}) for mc in mandatory_codes)
+            is_doc_mandatory = any(
+                doc.document_type in cls.EQUIVALENCE_GROUPS.get(mc, {mc}) for mc in mandatory_codes
+            )
             if is_doc_mandatory:
                 if is_valid_verification:
                     verified_mandatory_codes.add(doc.document_type)
                 else:
                     unverified_mandatory_codes.add(doc.document_type)
 
-            document_summaries.append({
-                "id": str(doc.id),
-                "title": doc.title,
-                "document_type": doc.document_type,
-                "type_label": doc_type_labels.get(doc.document_type, doc.document_type),
-                "is_mandatory": is_doc_mandatory,
-                "status": doc_status,
-                "is_verified": doc.is_verified,
-                "is_expired": is_expired,
-                "is_expiring_soon": is_expiring_soon,
-                "has_file": bool(doc.file),
-                "expiry_date": doc.expiry_date.isoformat() if doc.expiry_date else None,
-                "verified_by": doc.verified_by.email if doc.verified_by else None,
-                "verified_at": getattr(doc, "verified_at", None),
-                "reviewer_notes": getattr(doc, "reviewer_notes", ""),
-                "version": getattr(doc, "version", 1),
-            })
+            document_summaries.append(
+                {
+                    "id": str(doc.id),
+                    "title": doc.title,
+                    "document_type": doc.document_type,
+                    "type_label": doc_type_labels.get(doc.document_type, doc.document_type),
+                    "is_mandatory": is_doc_mandatory,
+                    "status": doc_status,
+                    "is_verified": doc.is_verified,
+                    "is_expired": is_expired,
+                    "is_expiring_soon": is_expiring_soon,
+                    "has_file": bool(doc.file),
+                    "expiry_date": doc.expiry_date.isoformat() if doc.expiry_date else None,
+                    "verified_by": doc.verified_by.email if doc.verified_by else None,
+                    "verified_at": getattr(doc, "verified_at", None),
+                    "reviewer_notes": getattr(doc, "reviewer_notes", ""),
+                    "version": getattr(doc, "version", 1),
+                }
+            )
 
         # Compute mandatory satisfaction using equivalence groups
         missing_mandatory_codes = []
@@ -189,13 +205,19 @@ class ProvisionalKYCPolicy:
         # Identify superseded documents (replaced by a verified active document)
         superseded_doc_ids = set()
         for doc in documents:
-            if doc.replaces_document_id and doc.is_verified and getattr(doc, "status", None) == "VERIFIED":
+            if (
+                doc.replaces_document_id
+                and doc.is_verified
+                and getattr(doc, "status", None) == "VERIFIED"
+            ):
                 superseded_doc_ids.add(doc.replaces_document_id)
             if doc.document_type in verified_mandatory_codes and doc.is_verified:
                 for other in documents:
                     equivs = cls.EQUIVALENCE_GROUPS.get(doc.document_type, {doc.document_type})
                     if other.document_type in equivs and other.id != doc.id:
-                        if other.status in ["REJECTED", "EXPIRED", "CHANGES_REQUIRED"] or (other.expiry_date and other.expiry_date < today):
+                        if other.status in ["REJECTED", "EXPIRED", "CHANGES_REQUIRED"] or (
+                            other.expiry_date and other.expiry_date < today
+                        ):
                             superseded_doc_ids.add(other.id)
 
         all_mandatory_verified = len(verified_mandatory_groups) == len(mandatory_codes)
@@ -206,13 +228,16 @@ class ProvisionalKYCPolicy:
             all_mandatory_equiv_types.update(cls.EQUIVALENCE_GROUPS.get(code, {code}))
 
         has_blocking_rejections = any(
-            doc.document_type in all_mandatory_equiv_types and doc.id not in superseded_doc_ids for doc in rejected_docs
+            doc.document_type in all_mandatory_equiv_types and doc.id not in superseded_doc_ids
+            for doc in rejected_docs
         )
         has_blocking_action_required = any(
-            doc.document_type in all_mandatory_equiv_types and doc.id not in superseded_doc_ids for doc in action_required_docs
+            doc.document_type in all_mandatory_equiv_types and doc.id not in superseded_doc_ids
+            for doc in action_required_docs
         )
         has_blocking_expirations = any(
-            doc.document_type in all_mandatory_equiv_types and doc.id not in superseded_doc_ids for doc in expired_docs
+            doc.document_type in all_mandatory_equiv_types and doc.id not in superseded_doc_ids
+            for doc in expired_docs
         )
 
         is_compliant = (
@@ -227,11 +252,12 @@ class ProvisionalKYCPolicy:
             "is_compliant": is_compliant,
             "eligible_for_legal_approval": is_compliant,
             "mandatory_types": [doc_type_labels.get(c, c) for c in mandatory_codes],
-            "verified_mandatory_types": [doc_type_labels.get(c, c) for c in verified_mandatory_groups],
+            "verified_mandatory_types": [
+                doc_type_labels.get(c, c) for c in verified_mandatory_groups
+            ],
             "missing_mandatory_types": [doc_type_labels.get(c, c) for c in missing_mandatory_codes],
             "unverified_mandatory_types": [
-                doc_type_labels.get(c, c)
-                for c in unverified_mandatory_codes
+                doc_type_labels.get(c, c) for c in unverified_mandatory_codes
             ],
             "expired_documents_count": len(expired_docs),
             "action_required_count": len(action_required_docs),

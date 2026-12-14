@@ -19,11 +19,21 @@ def ws1_setup(db):
     cc_hr = CostCenter.objects.create(name="HR Recruitment", code="CC-HR-01", department=dept_hr)
 
     # Roles
-    role_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
-    role_requester, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_auditor, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Compliance Auditor"})
-    role_finance, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
-    role_vendor, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    role_admin, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
+    role_requester, _ = Role.objects.get_or_create(
+        code=Role.REQUESTER, defaults={"name": "Requester"}
+    )
+    role_auditor, _ = Role.objects.get_or_create(
+        code=Role.AUDITOR, defaults={"name": "Compliance Auditor"}
+    )
+    role_finance, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance AP"}
+    )
+    role_vendor, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
 
     # Users
     admin_user = User.objects.create_user(
@@ -130,7 +140,10 @@ def test_a3_vendor_blocked_from_internal_staff_pages(client, ws1_setup):
     client.force_login(ws1_setup["vendor"])
     for url in staff_urls:
         resp = client.get(url)
-        assert resp.status_code in [403, 302], f"Vendor improperly accessed {url} (status={resp.status_code})"
+        assert resp.status_code in [
+            403,
+            302,
+        ], f"Vendor improperly accessed {url} (status={resp.status_code})"
 
 
 def test_smk_auth_005_requester_cannot_enumerate_user_directory(client, ws1_setup):
@@ -159,6 +172,7 @@ def test_org_cr_003_requester_only_sees_own_department_cost_centers(client, ws1_
 def test_smk_pr_064_requester_cannot_create_pr_in_other_department(client, ws1_setup):
     """SMK-PR-064: Requester creating PR in another department receives 400 validation error."""
     from django.utils import timezone
+
     client.force_login(ws1_setup["requester"])
     payload = {
         "title": "Cross Department Attempt",
@@ -179,4 +193,6 @@ def test_smk_pr_064_requester_cannot_create_pr_in_other_department(client, ws1_s
     assert resp.status_code == 400
     err_details = resp.json().get("error", {}).get("details", resp.json())
     assert "department" in err_details
-    assert "Requesters can only raise purchase requisitions for their assigned department" in str(err_details["department"])
+    assert "Requesters can only raise purchase requisitions for their assigned department" in str(
+        err_details["department"]
+    )

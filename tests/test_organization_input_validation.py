@@ -53,7 +53,10 @@ class TestOrganizationValidators:
 
     def test_org_name_validation_valid(self):
         assert validate_org_name("Acme Global, Inc.") == "Acme Global, Inc."
-        assert validate_org_name("AT&T / Hewlett Packard (Enterprise)") == "AT&T / Hewlett Packard (Enterprise)"
+        assert (
+            validate_org_name("AT&T / Hewlett Packard (Enterprise)")
+            == "AT&T / Hewlett Packard (Enterprise)"
+        )
 
     def test_org_name_validation_rejects_arbitrary_characters(self):
         with pytest.raises(ValidationError) as exc:
@@ -260,7 +263,7 @@ def test_superadmin_modal_template_renders_visual_warning_highlights():
     content = resp.content.decode("utf-8")
 
     # Check for visual warning elements
-    assert "Admin Email <span class=\"text-danger fw-bold\">*</span>" in content
+    assert 'Admin Email <span class="text-danger fw-bold">*</span>' in content
     assert "admin_email_warning_icon" in content
     assert "admin_email_client_error" in content
     assert "#modal-content-body .form-control.is-invalid" in content
@@ -368,7 +371,7 @@ def test_org_modal_uses_innerhtml_and_admin_edit_preserves_modal_and_admin():
     assert edit_get.status_code == 200
     edit_get_html = edit_get.content.decode("utf-8")
     assert 'hx-swap="innerHTML"' in edit_get_html
-    assert f'/admin/organizations/{org.pk}/edit/' in edit_get_html
+    assert f"/admin/organizations/{org.pk}/edit/" in edit_get_html
 
     edit_post = client.post(
         f"/admin/organizations/{org.pk}/edit/",
@@ -390,9 +393,7 @@ def test_org_modal_uses_innerhtml_and_admin_edit_preserves_modal_and_admin():
 
 @pytest.mark.django_db
 def test_admin_dashboard_does_not_render_duplicate_top_messagelist(client):
-    role_sa, _ = Role.objects.get_or_create(
-        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
-    )
+    role_sa, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     sa_user = User.objects.create_superuser(
         email="sa.msgcheck@example.com",
         password="Password123!",
@@ -422,6 +423,3 @@ def test_admin_dashboard_does_not_render_duplicate_top_messagelist(client):
     assert 'class="messagelist"' not in dash_html
     assert "TECHNOVA-ORG-002" in dash_html
     assert dash_html.count("created successfully.") == 1
-
-
-

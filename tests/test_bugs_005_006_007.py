@@ -16,7 +16,9 @@ def setup_data(db):
     dept = Department.objects.create(organization=org, name="Finance Dept", code="FIN")
     cc = CostCenter.objects.create(department=dept, name="General CC", code="CC-FIN")
 
-    dept_appr_role, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    dept_appr_role, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
 
     approver = User.objects.create_user(
@@ -177,4 +179,3 @@ def test_bug_007_approvals_history_filter_options_and_filtering(client, setup_da
     content_approved = resp_approved.content.decode("utf-8")
     assert "PR-2026-00035" in content_approved
     assert "PR-2026-00034" not in content_approved
-

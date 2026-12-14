@@ -9,6 +9,7 @@ Regression tests for Procurement Executive manual testing sheet bugs BUG-020 thr
 - BUG-026: Vendor Bid Portal table includes 'Action' column header above 'Monitor' buttons
 - BUG-027: Vendor Bid Portal table header/body 8-column alignment and centered numeric metrics
 """
+
 import io
 import re
 from datetime import timedelta
@@ -33,7 +34,9 @@ pytestmark = [pytest.mark.django_db]
 
 
 class TestBug020SourcingFilterLayout:
-    def test_sourcing_list_deadline_inputs_use_spacious_grid_columns(self, client, procurement_world):
+    def test_sourcing_list_deadline_inputs_use_spacious_grid_columns(
+        self, client, procurement_world
+    ):
         w = procurement_world
         client.force_login(w["exec"])
         resp = client.get(reverse("sourcing_list"))
@@ -88,7 +91,9 @@ class TestBug021And022OnboardingRoutingAndXss:
         resp = client.get(reverse("sourcing_detail", args=[event.id]))
         assert resp.status_code == 200
         html = resp.content.decode()
-        expected_href = f"{reverse('vendor_detail_status', args=[w['vendor_draft'].id])}?section=onboarding"
+        expected_href = (
+            f"{reverse('vendor_detail_status', args=[w['vendor_draft'].id])}?section=onboarding"
+        )
         assert expected_href in html
         assert str(other_vendor.id) not in html
 
@@ -111,7 +116,9 @@ class TestBug021And022OnboardingRoutingAndXss:
             "javascript:alert(1)",
         ],
     )
-    def test_xss_payload_rejected_across_vendor_entry_points(self, api_client, procurement_world, xss_payload):
+    def test_xss_payload_rejected_across_vendor_entry_points(
+        self, api_client, procurement_world, xss_payload
+    ):
         w = procurement_world
 
         with pytest.raises(ValidationError):
@@ -170,7 +177,9 @@ class TestBug021And022OnboardingRoutingAndXss:
         assert created == 0
         assert len(errs) == 1
 
-    def test_legacy_xss_vendor_name_sanitized_in_sourcing_and_vendor_views(self, client, procurement_world):
+    def test_legacy_xss_vendor_name_sanitized_in_sourcing_and_vendor_views(
+        self, client, procurement_world
+    ):
         w = procurement_world
         event = self._make_event(w)
         legacy_xss = Vendor.objects.create(
@@ -241,7 +250,9 @@ class TestBug023And024POAmendModal:
         assert "amend_purchase_order_service" not in html
         assert "will be saved to the audit log" in html
 
-    def test_amend_modal_post_validation_keeps_button_active_and_renders_inline_errors(self, client, procurement_world):
+    def test_amend_modal_post_validation_keeps_button_active_and_renders_inline_errors(
+        self, client, procurement_world
+    ):
         w = procurement_world
         po = self._issued_po(w)
         line = po.lines.first()
@@ -257,12 +268,17 @@ class TestBug023And024POAmendModal:
         )
         assert resp.status_code == 400
         html = resp.content.decode()
-        assert "Amendment justification reason is required." in html or "This field is required." in html
+        assert (
+            "Amendment justification reason is required." in html
+            or "This field is required." in html
+        )
         assert "disabled>Save amendment</button>" not in html
 
 
 class TestBug025InvoiceDetailLayout:
-    def test_proc_exec_can_open_supplier_invoice_detail_without_template_error(self, client, procurement_world):
+    def test_proc_exec_can_open_supplier_invoice_detail_without_template_error(
+        self, client, procurement_world
+    ):
         w = procurement_world
         po = PurchaseOrder.objects.create(
             po_number="PO-2026-025",

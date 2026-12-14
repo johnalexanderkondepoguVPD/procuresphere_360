@@ -39,7 +39,16 @@ PAGE_ROUTES = (
     ("history", "vendor_detail_history"),
 )
 
-PAGE_PATHS = ("overview", "status", "risk", "performance", "documents", "contacts", "sourcing", "history")
+PAGE_PATHS = (
+    "overview",
+    "status",
+    "risk",
+    "performance",
+    "documents",
+    "contacts",
+    "sourcing",
+    "history",
+)
 
 
 def _page_url_pattern(vendor):
@@ -195,15 +204,25 @@ def test_contacts_page_groups_by_designation(client, procurement_world):
     w = procurement_world
     vendor = _nav_vendor(w)
     VendorContact.objects.create(
-        vendor=vendor, first_name="Ada", last_name="Primary", email="ada@x.test",
-        designation="Primary Contact", is_primary=True,
+        vendor=vendor,
+        first_name="Ada",
+        last_name="Primary",
+        email="ada@x.test",
+        designation="Primary Contact",
+        is_primary=True,
     )
     VendorContact.objects.create(
-        vendor=vendor, first_name="Bob", last_name="Finance", email="bob@x.test",
+        vendor=vendor,
+        first_name="Bob",
+        last_name="Finance",
+        email="bob@x.test",
         designation="Finance Manager",
     )
     VendorContact.objects.create(
-        vendor=vendor, first_name="Cara", last_name="Sales", email="cara@x.test",
+        vendor=vendor,
+        first_name="Cara",
+        last_name="Sales",
+        email="cara@x.test",
         designation="Sales Head",
     )
     client.force_login(w["mgr"])
@@ -236,9 +255,11 @@ def test_history_page_uses_real_audit_records(client, procurement_world):
     client.force_login(w["mgr"])
 
     # Vendor creation is recorded in the audit log; the History page shows that actor/action.
-    creation_log = AuditLog.objects.filter(
-        target_model="Vendor", target_object_id=str(vendor.id)
-    ).order_by("timestamp").first()
+    creation_log = (
+        AuditLog.objects.filter(target_model="Vendor", target_object_id=str(vendor.id))
+        .order_by("timestamp")
+        .first()
+    )
     assert creation_log is not None
     resp = client.get(reverse("vendor_detail_history", args=[vendor.id]))
     assert resp.status_code == 200

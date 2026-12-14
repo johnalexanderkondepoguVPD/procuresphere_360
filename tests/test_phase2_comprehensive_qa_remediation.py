@@ -81,10 +81,18 @@ def p2_users(db, p2_org):
             "p2_admin@procuresphere.local", "AdminPass123!", Role.SUPER_ADMIN, "Super Admin", org
         ),
         "proc_mgr": _get_or_create_user(
-            "p2_procmgr@procuresphere.local", "MgrPass123!", Role.PROC_MGR, "Procurement Manager", org
+            "p2_procmgr@procuresphere.local",
+            "MgrPass123!",
+            Role.PROC_MGR,
+            "Procurement Manager",
+            org,
         ),
         "proc_exec": _get_or_create_user(
-            "p2_procexec@procuresphere.local", "ExecPass123!", Role.PROC_EXEC, "Procurement Exec", org
+            "p2_procexec@procuresphere.local",
+            "ExecPass123!",
+            Role.PROC_EXEC,
+            "Procurement Exec",
+            org,
         ),
         "requester": _get_or_create_user(
             "p2_requester@procuresphere.local", "ReqPass123!", Role.REQUESTER, "Requester", org
@@ -93,13 +101,21 @@ def p2_users(db, p2_org):
             "p2_legal@procuresphere.local", "LegalPass123!", Role.LEGAL_MGR, "Legal Manager", org
         ),
         "stores": _get_or_create_user(
-            "p2_stores@procuresphere.local", "StoresPass123!", Role.STORES_RECEIVER, "Stores Receiver", org
+            "p2_stores@procuresphere.local",
+            "StoresPass123!",
+            Role.STORES_RECEIVER,
+            "Stores Receiver",
+            org,
         ),
         "finance_ap": _get_or_create_user(
             "p2_finance@procuresphere.local", "FinancePass123!", Role.FINANCE_AP, "Finance AP", org
         ),
         "auditor": _get_or_create_user(
-            "p2_auditor@procuresphere.local", "AuditorPass123!", Role.AUDITOR, "Compliance Auditor", org
+            "p2_auditor@procuresphere.local",
+            "AuditorPass123!",
+            Role.AUDITOR,
+            "Compliance Auditor",
+            org,
         ),
         "vendor_user": _get_or_create_user(
             "p2_vendor@procuresphere.local", "VendorPass123!", Role.VENDOR_USER, "Vendor User"
@@ -110,6 +126,7 @@ def p2_users(db, p2_org):
 # =========================================================================
 # 1. BUG-E2E-001: Requisition Create Quantity Validation
 # =========================================================================
+
 
 def test_bug_e2e_001_requisition_create_validation():
     """Verify requisition create template validates positive integer quantity without destructive stripping."""
@@ -126,6 +143,7 @@ def test_bug_e2e_001_requisition_create_validation():
 # 2. BUG-E2E-002: Vendor Profile Duplicate Declaration
 # =========================================================================
 
+
 def test_bug_e2e_002_vendor_profile_no_duplicate_pan_input():
     """Verify vendor profile template does not declare duplicate const panInput."""
     with open("templates/pages/vendor/profile.html", "r", encoding="utf-8") as f:
@@ -139,6 +157,7 @@ def test_bug_e2e_002_vendor_profile_no_duplicate_pan_input():
 # =========================================================================
 # 3. BUG-E2E-004: Legal Manager Sourcing Read Access
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_e2e_004_legal_mgr_sourcing_read_access(p2_users):
@@ -160,6 +179,7 @@ def test_bug_e2e_004_legal_mgr_sourcing_read_access(p2_users):
 # 4. BUG-E2E-005: Accessible 404 Page
 # =========================================================================
 
+
 def test_bug_e2e_005_accessible_404_page():
     """Verify 404.html template contains accessible, visible semantic heading."""
     with open("templates/404.html", "r", encoding="utf-8") as f:
@@ -173,6 +193,7 @@ def test_bug_e2e_005_accessible_404_page():
 # =========================================================================
 # 5. BUG-E2E-006: Super Admin Vendor Portal Access
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_e2e_006_super_admin_vendor_portal_access(p2_users):
@@ -190,6 +211,7 @@ def test_bug_e2e_006_super_admin_vendor_portal_access(p2_users):
 # 6. BUG-RPT-001: Vendor Scoping Consistency
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_bug_rpt_001_vendor_summary_scoping_consistency(p2_users):
     """Verify VendorViewSet.get_queryset() correctly applies scope_vendors_queryset."""
@@ -203,6 +225,7 @@ def test_bug_rpt_001_vendor_summary_scoping_consistency(p2_users):
 # =========================================================================
 # 7. BUG-RPT-003: Mandatory Query Parameters Return HTTP 400
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_rpt_003_mandatory_query_parameters(p2_users):
@@ -228,6 +251,7 @@ def test_bug_rpt_003_mandatory_query_parameters(p2_users):
 # =========================================================================
 # 8. BUG-DOM-003: Manager Approval Authorization and 404 on Missing Entity
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_dom_003_manager_approval_action_authorization_and_404(p2_users):
@@ -280,6 +304,7 @@ def test_bug_dom_003_manager_approval_action_authorization_and_404(p2_users):
 # 9. BUG-DOM-007: Legal Manager Denied Access to Scorecards
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_bug_dom_007_legal_mgr_denied_scorecards(p2_users):
     """Ensure Legal Manager is strictly denied access (HTTP 403) to Scorecards."""
@@ -293,6 +318,7 @@ def test_bug_dom_007_legal_mgr_denied_scorecards(p2_users):
 # =========================================================================
 # 10. BUG-API-001: Procurement Manager Can Manage Approval Policy
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_api_001_proc_mgr_can_manage_approval_policy(p2_users, p2_org):
@@ -329,6 +355,7 @@ def test_bug_api_001_proc_mgr_can_manage_approval_policy(p2_users, p2_org):
 # 11. BUG-API-002: Requester Can Read Approval Policies
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_bug_api_002_requester_can_read_approval_policies(p2_users):
     """Ensure Requester has read-only access (HTTP 200) to approval policies."""
@@ -351,6 +378,7 @@ def test_bug_api_002_requester_can_read_approval_policies(p2_users):
 # 12. BUG-API-003: Requester Can Read Organizations and Departments
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_bug_api_003_requester_can_read_organizations_and_departments(p2_users):
     """Ensure Requester has read-only access (HTTP 200) to organizations and departments."""
@@ -367,6 +395,7 @@ def test_bug_api_003_requester_can_read_organizations_and_departments(p2_users):
 # =========================================================================
 # 13. BUG-API-004: Stores Receiver and Legal Manager Can Read Requisitions
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_api_004_stores_receiver_and_legal_can_read_requisitions(p2_users):
@@ -387,6 +416,7 @@ def test_bug_api_004_stores_receiver_and_legal_can_read_requisitions(p2_users):
 # =========================================================================
 # 14. BUG-API-005: Duplicate Approval Step Number Rejected with HTTP 400
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_api_005_duplicate_approval_step_number_rejected(p2_org, p2_users):
@@ -423,6 +453,7 @@ def test_bug_api_005_duplicate_approval_step_number_rejected(p2_org, p2_users):
 # 15. BUG-API-006: Notifications Array Payload Handled Gracefully with 400
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_bug_api_006_notifications_array_payload_returns_400(p2_users):
     """Ensure passing a list/array payload to NotificationSerializer returns 400, not 500."""
@@ -441,6 +472,7 @@ def test_bug_api_006_notifications_array_payload_returns_400(p2_users):
 # =========================================================================
 # 16. BUG-API-008 / DEF-017: Sourcing Non-Existent UUID Returns 404
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_bug_api_008_sourcing_nonexistent_uuid_returns_404(p2_users):
@@ -471,6 +503,7 @@ def test_bug_api_008_sourcing_nonexistent_uuid_returns_404(p2_users):
 # 17. BUG-API-009: Approval Policy Search by Description
 # =========================================================================
 
+
 @pytest.mark.django_db
 def test_bug_api_009_approval_policy_search_description(p2_users, p2_org):
     """Ensure ApprovalPolicyViewSet supports searching policies by description."""
@@ -496,6 +529,7 @@ def test_bug_api_009_approval_policy_search_description(p2_users, p2_org):
 # =========================================================================
 # 18. PHASE 3: STRENGTHENED RBAC, TENANT ISOLATION & CONCURRENCY TESTS
 # =========================================================================
+
 
 @pytest.mark.django_db
 def test_phase3_rbac_requester_mutations_denied(p2_users):
@@ -647,6 +681,7 @@ def test_phase3_concurrency_document_number_thread_safety(db):
 
     def worker(offset):
         from apps.requisitions.models import PurchaseRequisition
+
         return generate_document_number(PurchaseRequisition, "pr_number", prefix, offset=offset)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
@@ -748,6 +783,7 @@ def test_phase4_bug_dom_002_budget_exception_review_lifecycle(p2_users, p2_org):
 
     # Submit over-budget PR -> Option B permits submission into STATUS_BUDGET_REVIEW
     from django.core.exceptions import ValidationError as DjangoValidationError
+
     try:
         submit_purchase_requisition_service(requisition=pr1, user=requester)
     except DjangoValidationError:
@@ -766,17 +802,23 @@ def test_phase4_bug_dom_002_budget_exception_review_lifecycle(p2_users, p2_org):
     client = APIClient()
     client.force_authenticate(user=requester)
     decision_url = "/api/v1/manager/budget-exceptions/decision/"
-    res_req = client.post(decision_url, {"pr_id": str(pr1.id), "decision": "APPROVE", "comments": "Self approve"})
+    res_req = client.post(
+        decision_url, {"pr_id": str(pr1.id), "decision": "APPROVE", "comments": "Self approve"}
+    )
     assert res_req.status_code == status.HTTP_403_FORBIDDEN
 
     # 3. Manager authority boundary: cannot resolve invoice match exception
     client.force_authenticate(user=proc_mgr)
-    res_match = client.post(decision_url, {"exception_type": "INVOICE_MATCH", "match_exception_id": str(uuid.uuid4())})
+    res_match = client.post(
+        decision_url, {"exception_type": "INVOICE_MATCH", "match_exception_id": str(uuid.uuid4())}
+    )
     assert res_match.status_code == status.HTTP_403_FORBIDDEN
     assert res_match.data["code"] == "AUTHORITY_BOUNDARY_VIOLATION"
 
     # 4. Mandatory justification: comments < 5 chars rejected
-    res_short = client.post(decision_url, {"pr_id": str(pr1.id), "decision": "APPROVE", "comments": "OK"})
+    res_short = client.post(
+        decision_url, {"pr_id": str(pr1.id), "decision": "APPROVE", "comments": "OK"}
+    )
     assert res_short.status_code == status.HTTP_400_BAD_REQUEST
     assert res_short.data["code"] == "JUSTIFICATION_REQUIRED"
 

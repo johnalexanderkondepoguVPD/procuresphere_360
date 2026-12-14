@@ -41,41 +41,85 @@ def qa_setup_data(db):
     dept_proc = Department.objects.create(name="Procurement", code="PROC", organization=org1)
     dept_qa = Department.objects.create(name="Quality Assurance", code="QA", organization=org1)
 
-    cc_eng1 = CostCenter.objects.create(name="Core Engineering", code="CC-ENG-01", department=dept_eng)
-    cc_eng2 = CostCenter.objects.create(name="DevOps & Infra", code="CC-ENG-02", department=dept_eng)
-    cc_proc = CostCenter.objects.create(name="Central Procurement", code="CC-PROC-01", department=dept_proc)
+    cc_eng1 = CostCenter.objects.create(
+        name="Core Engineering", code="CC-ENG-01", department=dept_eng
+    )
+    cc_eng2 = CostCenter.objects.create(
+        name="DevOps & Infra", code="CC-ENG-02", department=dept_eng
+    )
+    cc_proc = CostCenter.objects.create(
+        name="Central Procurement", code="CC-PROC-01", department=dept_proc
+    )
     cc_qa = CostCenter.objects.create(name="QA Testing", code="CC-QA-01", department=dept_qa)
 
     # Roles
-    super_role, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
+    super_role, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
     req_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    appr_role, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"})
-    fin_role, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance / AP"})
-    proc_exec_role, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    aud_role, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Compliance / Auditor"})
-    vendor_role, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    appr_role, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"}
+    )
+    fin_role, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance / AP"}
+    )
+    proc_exec_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    aud_role, _ = Role.objects.get_or_create(
+        code=Role.AUDITOR, defaults={"name": "Compliance / Auditor"}
+    )
+    vendor_role, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
 
     # Users
     admin_user = User.objects.create_superuser(
         email="superadmin@acme.test", password="Pass123!Secure", role=super_role
     )
     finance_user = User.objects.create_user(
-        email="finance@acme.test", password="Pass123!Secure", role=fin_role, organization=org1, department=dept_proc
+        email="finance@acme.test",
+        password="Pass123!Secure",
+        role=fin_role,
+        organization=org1,
+        department=dept_proc,
     )
     eng_requester1 = User.objects.create_user(
-        email="alice.eng@acme.test", password="Pass123!Secure", role=req_role, organization=org1, department=dept_eng, cost_center=cc_eng1
+        email="alice.eng@acme.test",
+        password="Pass123!Secure",
+        role=req_role,
+        organization=org1,
+        department=dept_eng,
+        cost_center=cc_eng1,
     )
     eng_requester2 = User.objects.create_user(
-        email="bob.eng@acme.test", password="Pass123!Secure", role=req_role, organization=org1, department=dept_eng, cost_center=cc_eng1
+        email="bob.eng@acme.test",
+        password="Pass123!Secure",
+        role=req_role,
+        organization=org1,
+        department=dept_eng,
+        cost_center=cc_eng1,
     )
     proc_requester = User.objects.create_user(
-        email="charlie.proc@acme.test", password="Pass123!Secure", role=req_role, organization=org1, department=dept_proc, cost_center=cc_proc
+        email="charlie.proc@acme.test",
+        password="Pass123!Secure",
+        role=req_role,
+        organization=org1,
+        department=dept_proc,
+        cost_center=cc_proc,
     )
     eng_approver = User.objects.create_user(
-        email="approver.eng@acme.test", password="Pass123!Secure", role=appr_role, organization=org1, department=dept_eng
+        email="approver.eng@acme.test",
+        password="Pass123!Secure",
+        role=appr_role,
+        organization=org1,
+        department=dept_eng,
     )
     proc_exec = User.objects.create_user(
-        email="procexec@acme.test", password="Pass123!Secure", role=proc_exec_role, organization=org1
+        email="procexec@acme.test",
+        password="Pass123!Secure",
+        role=proc_exec_role,
+        organization=org1,
     )
     auditor = User.objects.create_user(
         email="auditor@acme.test", password="Pass123!Secure", role=aud_role, organization=org1
@@ -100,7 +144,11 @@ def qa_setup_data(db):
     org2 = Organization.objects.create(name="External Competitor Global", code="EXTCORP")
     dept_ext = Department.objects.create(name="External IT", code="EXTIT", organization=org2)
     ext_requester = User.objects.create_user(
-        email="hacker@extcorp.test", password="Pass123!Secure", role=req_role, organization=org2, department=dept_ext
+        email="hacker@extcorp.test",
+        password="Pass123!Secure",
+        role=req_role,
+        organization=org2,
+        department=dept_ext,
     )
 
     # Create 3 POs and Match Exceptions across departments:
@@ -565,7 +613,9 @@ def test_bug009_01_authorized_requester_opens_own_requisition(client, pr_2026_00
 
 
 @pytest.mark.django_db
-def test_bug009_02_authorized_department_member_opens_permitted_requisition(client, pr_2026_00706_setup):
+def test_bug009_02_authorized_department_member_opens_permitted_requisition(
+    client, pr_2026_00706_setup
+):
     """Scenario 2: Department colleague in same department accesses requisition details without false Access Denied."""
     d = pr_2026_00706_setup
     # Bob is also in Engineering department

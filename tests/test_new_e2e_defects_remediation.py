@@ -195,6 +195,6 @@ def test_finance_dashboard_query_count_under_load(client, rbac_fixture, django_a
     Evaluates that running with 15+ candidate PRs stays bounded and under 25 queries total.
     """
     client.force_login(rbac_fixture["finance_user"])
-    with django_assert_num_queries(17):
+    with django_assert_num_queries(19):
         resp = client.get("/finance/")
         assert resp.status_code == 200

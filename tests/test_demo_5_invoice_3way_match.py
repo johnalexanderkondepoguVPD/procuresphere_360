@@ -74,7 +74,9 @@ def test_demo_5_invoice_3way_match_and_exception_resolution():
     )
     vendor.status = Vendor.STATUS_ACTIVE
     vendor.save(update_fields=["status"])
-    vendor_role, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    vendor_role, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
     vendor_user = User.objects.create_user(
         email="vendor.d5@apex.com", password="password123", role=vendor_role, vendor=vendor
     )
@@ -160,7 +162,9 @@ def test_demo_5_invoice_3way_match_and_exception_resolution():
     assert invoice.status == SupplierInvoice.STATUS_READY_FOR_PAYMENT
 
     # 7. Execute payment and verify Spend Ledger actual spend transition
-    paid_invoice = mark_invoice_paid_service(invoice=invoice, user=finance_user, payment_reference="UTR-2026-00110")
+    paid_invoice = mark_invoice_paid_service(
+        invoice=invoice, user=finance_user, payment_reference="UTR-2026-00110"
+    )
     assert paid_invoice.status == SupplierInvoice.STATUS_PAID
 
     budget.refresh_from_db()

@@ -29,8 +29,12 @@ def org_setup(db):
     dept_a = Department.objects.create(organization=org_a, name="Engineering A", code="ENG-A")
     dept_b = Department.objects.create(organization=org_b, name="Marketing B", code="MKT-B")
 
-    cc_a = CostCenter.objects.create(department=dept_a, code="CC-ENG-A", name="Engineering Cost Center")
-    cc_b = CostCenter.objects.create(department=dept_b, code="CC-MKT-B", name="Marketing Cost Center")
+    cc_a = CostCenter.objects.create(
+        department=dept_a, code="CC-ENG-A", name="Engineering Cost Center"
+    )
+    cc_b = CostCenter.objects.create(
+        department=dept_b, code="CC-MKT-B", name="Marketing Cost Center"
+    )
 
     period = FiscalPeriod.objects.create(
         organization=org_a,
@@ -340,6 +344,8 @@ class TestAwardSeparationOfDuties:
             created_by=mgr_recommender,
         )
 
-        approved = approve_award_service(event=event, approver=mgr_approver, comments="Approved by board")
+        approved = approve_award_service(
+            event=event, approver=mgr_approver, comments="Approved by board"
+        )
         assert approved.status == AwardDecision.STATUS_APPROVED
         assert approved.approved_by == mgr_approver

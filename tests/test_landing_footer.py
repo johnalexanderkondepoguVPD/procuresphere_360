@@ -51,8 +51,9 @@ def test_footer_renders_on_all_public_pages(client):
         # Brand identity with white background badge
         assert "procuresphere_360" in content.lower(), f"Page {page} missing brand logo"
         assert "ps-footer-brand-badge" in content, f"Page {page} missing brand badge container"
-        assert "An integrated procurement platform connecting people" in content, f"Page {page} missing brand description"
-
+        assert (
+            "An integrated procurement platform connecting people" in content
+        ), f"Page {page} missing brand description"
 
 
 @pytest.mark.django_db
@@ -78,11 +79,13 @@ def test_footer_all_internal_navigation_routes_valid(client):
         "/solutions/",
         "/benefits/",
         "/process/",
-            "/faq/",
+        "/faq/",
     ]
     for route in target_routes:
         res = client.get(route)
-        assert res.status_code == 200, f"Footer route '{route}' failed with status {res.status_code}"
+        assert (
+            res.status_code == 200
+        ), f"Footer route '{route}' failed with status {res.status_code}"
 
 
 @pytest.mark.django_db

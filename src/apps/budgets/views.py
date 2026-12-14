@@ -19,6 +19,7 @@ def _enforce_internal_budget_access(request):
     )
     if not user.is_authenticated:
         from django.core.exceptions import PermissionDenied
+
         raise PermissionDenied("Authentication required.")
     if user.is_superuser:
         return
@@ -29,10 +30,17 @@ def _enforce_internal_budget_access(request):
     if role_code in ALLOWED_SCOPED:
         return  # queryset scoping applied in the view
     from django.core.exceptions import PermissionDenied
+
     raise PermissionDenied("You do not have permission to view budget information.")
 
 
-BUDGET_FULL_ACCESS_ROLES = {Role.FINANCE_AP, Role.SUPER_ADMIN, Role.AUDITOR, Role.PROC_MGR, Role.PROC_EXEC}
+BUDGET_FULL_ACCESS_ROLES = {
+    Role.FINANCE_AP,
+    Role.SUPER_ADMIN,
+    Role.AUDITOR,
+    Role.PROC_MGR,
+    Role.PROC_EXEC,
+}
 
 
 @login_required(login_url="/login/")
@@ -48,7 +56,11 @@ def list_view(request):
     selected_cc_id = request.GET.get("cost_center") or ""
     selected_period_id = request.GET.get("period") or ""
 
-    scoped_org = getattr(request.user, "effective_organization", None) if not (request.user.is_superuser and not getattr(request.user, "organization_id", None)) else None
+    scoped_org = (
+        getattr(request.user, "effective_organization", None)
+        if not (request.user.is_superuser and not getattr(request.user, "organization_id", None))
+        else None
+    )
     role_code = getattr(request.user, "role_code", None) or (
         request.user.role.code if hasattr(request.user, "role") and request.user.role else None
     )
@@ -64,7 +76,9 @@ def list_view(request):
         departments = departments.none()
         cost_centers = cost_centers.none()
 
-    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(request.user, "department_id", None):
+    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(
+        request.user, "department_id", None
+    ):
         departments = departments.filter(id=request.user.department_id)
         cost_centers = cost_centers.filter(department_id=request.user.department_id)
 
@@ -92,7 +106,6 @@ def list_view(request):
     else:
         filtered_cost_centers = all_cost_centers
 
-
     budgets = scope_budgets_queryset(
         Budget.objects.select_related("cost_center__department", "fiscal_period").all(),
         request.user,
@@ -104,7 +117,6 @@ def list_view(request):
         budgets = budgets.filter(cost_center_id=selected_cc_id)
     if selected_period_id:
         budgets = budgets.filter(fiscal_period_id=selected_period_id)
-
 
     totals = budgets.aggregate(
         total_allocated=Sum("allocated_amount"),
@@ -169,7 +181,11 @@ def ledger_view(request):
     selected_cc_id = request.GET.get("cost_center") or ""
     selected_entry_type = request.GET.get("entry_type") or ""
 
-    scoped_org = getattr(request.user, "effective_organization", None) if not (request.user.is_superuser and not getattr(request.user, "organization_id", None)) else None
+    scoped_org = (
+        getattr(request.user, "effective_organization", None)
+        if not (request.user.is_superuser and not getattr(request.user, "organization_id", None))
+        else None
+    )
     role_code = getattr(request.user, "role_code", None) or (
         request.user.role.code if hasattr(request.user, "role") and request.user.role else None
     )
@@ -184,7 +200,9 @@ def ledger_view(request):
         departments = departments.none()
         cost_centers = cost_centers.none()
 
-    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(request.user, "department_id", None):
+    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(
+        request.user, "department_id", None
+    ):
         departments = departments.filter(id=request.user.department_id)
         cost_centers = cost_centers.filter(department_id=request.user.department_id)
 
@@ -197,7 +215,9 @@ def ledger_view(request):
         filtered_cost_centers = all_cost_centers
 
     ledger = scope_spend_ledger_queryset(
-        SpendLedger.objects.select_related("budget__cost_center__department").order_by("-created_at"),
+        SpendLedger.objects.select_related("budget__cost_center__department").order_by(
+            "-created_at"
+        ),
         request.user,
     )
 
@@ -243,7 +263,11 @@ def budget_exceptions_view(request):
     selected_dept_id = request.GET.get("dept") or ""
     selected_cc_id = request.GET.get("cost_center") or ""
 
-    scoped_org = getattr(request.user, "effective_organization", None) if not (request.user.is_superuser and not getattr(request.user, "organization_id", None)) else None
+    scoped_org = (
+        getattr(request.user, "effective_organization", None)
+        if not (request.user.is_superuser and not getattr(request.user, "organization_id", None))
+        else None
+    )
     role_code = getattr(request.user, "role_code", None) or (
         request.user.role.code if hasattr(request.user, "role") and request.user.role else None
     )
@@ -258,7 +282,9 @@ def budget_exceptions_view(request):
         departments = departments.none()
         cost_centers = cost_centers.none()
 
-    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(request.user, "department_id", None):
+    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(
+        request.user, "department_id", None
+    ):
         departments = departments.filter(id=request.user.department_id)
         cost_centers = cost_centers.filter(department_id=request.user.department_id)
 
@@ -279,7 +305,9 @@ def budget_exceptions_view(request):
         exceptions = exceptions.filter(department__organization=scoped_org)
     elif not request.user.is_superuser:
         exceptions = exceptions.none()
-    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(request.user, "department_id", None):
+    if role_code in [Role.REQUESTER, Role.DEPT_APPROVER] and getattr(
+        request.user, "department_id", None
+    ):
         exceptions = exceptions.filter(department_id=request.user.department_id)
 
     if selected_dept_id:

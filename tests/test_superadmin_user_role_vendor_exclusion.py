@@ -43,7 +43,9 @@ class TestAdminDashboardUserRoleVendorExclusion:
         for code, name in Role.ROLE_CHOICES:
             Role.objects.get_or_create(code=code, defaults={"name": name})
 
-        role_sa, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
+        role_sa, _ = Role.objects.get_or_create(
+            code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+        )
         sa_user = User.objects.create_superuser(
             email="superadmin.vendorcheck@example.com",
             password="Password123!",
@@ -59,4 +61,3 @@ class TestAdminDashboardUserRoleVendorExclusion:
 
         assert "VENDOR_USER" not in content
         assert "Vendor Portal User" not in content
-

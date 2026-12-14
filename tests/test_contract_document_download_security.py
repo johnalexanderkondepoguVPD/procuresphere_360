@@ -287,9 +287,7 @@ def test_authorized_roles_can_download_permitted_contract_document_and_audit_log
         "no_role_user",
     ],
 )
-def test_unauthorized_users_receive_403_and_no_audit_log(
-    client, contract_doc_sec_world, actor_key
-):
+def test_unauthorized_users_receive_403_and_no_audit_log(client, contract_doc_sec_world, actor_key):
     w = contract_doc_sec_world
     actor = w[actor_key]
     contract_a = w["contract_a"]
@@ -452,7 +450,9 @@ def test_empty_file_field_and_storage_errors_return_controlled_responses_without
     ).count()
 
     with override_settings(MEDIA_ROOT=w["media_root"]):
-        with patch("django.db.models.fields.files.FieldFile.open", side_effect=OSError("Storage offline")):
+        with patch(
+            "django.db.models.fields.files.FieldFile.open", side_effect=OSError("Storage offline")
+        ):
             resp_web_err = client.get(valid_url)
             assert resp_web_err.status_code == 503
 
@@ -557,4 +557,3 @@ def test_api_contract_document_download_rbac_and_missing_file(contract_doc_sec_w
             target_object_id=str(doc_a.id),
         ).count()
         assert after == before
-

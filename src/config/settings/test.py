@@ -3,6 +3,7 @@ Isolated Test Settings for ProcureSphere 360.
 Uses a fast, local SQLite database and memory caches.
 Completely isolated from remote Supabase / PostgreSQL.
 """
+
 import os
 
 # Signal to base settings that this is an isolated test environment

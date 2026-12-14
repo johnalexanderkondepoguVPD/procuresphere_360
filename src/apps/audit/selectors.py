@@ -302,7 +302,9 @@ def get_audit_metrics(period_days: int = 30, organization: Optional[Any] = None)
         all_time_action_counts_raw = (
             all_time_qs.values("action").annotate(count=Count("id")).order_by("-count")
         )
-        all_time_action_dist = {item["action"]: item["count"] for item in all_time_action_counts_raw}
+        all_time_action_dist = {
+            item["action"]: item["count"] for item in all_time_action_counts_raw
+        }
         total_logs_all_time = sum(all_time_action_dist.values())
         effective_action_dist = all_time_action_dist
 

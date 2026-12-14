@@ -25,9 +25,19 @@ def test_auditor_dashboard_queries():
     )
     cc = CostCenter.objects.create(department=dept, code="CC-IA", name="Internal Audit Cost Center")
     cat = VendorCategory.objects.create(name="Tech", code="TECH")
-    vendor = Vendor.objects.create(organization=org, legal_name="V1", vendor_number="VND-001", category=cat)
-    po = PurchaseOrder.objects.create(po_number="PO-001", vendor=vendor, cost_center=cc, total_amount=100)
-    contract = Contract.objects.create(contract_number="CON-001", vendor=vendor, contract_owner=aud_user, start_date="2026-01-01", end_date="2026-12-31")
+    vendor = Vendor.objects.create(
+        organization=org, legal_name="V1", vendor_number="VND-001", category=cat
+    )
+    po = PurchaseOrder.objects.create(
+        po_number="PO-001", vendor=vendor, cost_center=cc, total_amount=100
+    )
+    contract = Contract.objects.create(
+        contract_number="CON-001",
+        vendor=vendor,
+        contract_owner=aud_user,
+        start_date="2026-01-01",
+        end_date="2026-12-31",
+    )
 
     # Seed 10 audit logs
     for i in range(10):
@@ -44,9 +54,17 @@ def test_auditor_dashboard_queries():
     # Measure dashboard queries
     with CaptureQueriesContext(connection) as ctx_dash:
         res_dash = client.get("/audit/dashboard/")
-    print(f"\n[DASHBOARD] Status: {res_dash.status_code}, Query Count: {len(ctx_dash.captured_queries)}")
+    print(
+        f"\n[DASHBOARD] Status: {res_dash.status_code}, Query Count: {len(ctx_dash.captured_queries)}"
+    )
     from collections import Counter
-    sql_prefixes = Counter([q['sql'].split()[0] + ' ' + (q['sql'].split()[1] if len(q['sql'].split()) > 1 else '') for q in ctx_dash.captured_queries])
+
+    sql_prefixes = Counter(
+        [
+            q["sql"].split()[0] + " " + (q["sql"].split()[1] if len(q["sql"].split()) > 1 else "")
+            for q in ctx_dash.captured_queries
+        ]
+    )
     print(f"Query types: {dict(sql_prefixes)}")
     # Measure logs queries
     with CaptureQueriesContext(connection) as ctx_logs:
@@ -58,7 +76,9 @@ def test_auditor_dashboard_queries():
     # Measure approvals queries
     with CaptureQueriesContext(connection) as ctx_appr:
         res_appr = client.get("/audit/approvals/")
-    print(f"[APPROVALS] Status: {res_appr.status_code}, Query Count: {len(ctx_appr.captured_queries)}")
+    print(
+        f"[APPROVALS] Status: {res_appr.status_code}, Query Count: {len(ctx_appr.captured_queries)}"
+    )
 
     # Measure vendors queries
     with CaptureQueriesContext(connection) as ctx_vnd:
@@ -71,9 +91,18 @@ def test_auditor_dashboard_queries():
     print(f"[PO CHANGES] Status: {res_po.status_code}, Query Count: {len(ctx_po.captured_queries)}")
 
     # Assert query counts are optimized and prevent regression
-    assert len(ctx_dash.captured_queries) <= 45, f"Dashboard query count too high: {len(ctx_dash.captured_queries)}"
-    assert len(ctx_logs.captured_queries) <= 12, f"Logs query count too high: {len(ctx_logs.captured_queries)}"
-    assert len(ctx_appr.captured_queries) <= 10, f"Approvals query count too high: {len(ctx_appr.captured_queries)}"
-    assert len(ctx_vnd.captured_queries) <= 15, f"Vendors query count too high: {len(ctx_vnd.captured_queries)}"
-    assert len(ctx_po.captured_queries) <= 12, f"PO changes query count too high: {len(ctx_po.captured_queries)}"
-
+    assert (
+        len(ctx_dash.captured_queries) <= 45
+    ), f"Dashboard query count too high: {len(ctx_dash.captured_queries)}"
+    assert (
+        len(ctx_logs.captured_queries) <= 12
+    ), f"Logs query count too high: {len(ctx_logs.captured_queries)}"
+    assert (
+        len(ctx_appr.captured_queries) <= 10
+    ), f"Approvals query count too high: {len(ctx_appr.captured_queries)}"
+    assert (
+        len(ctx_vnd.captured_queries) <= 15
+    ), f"Vendors query count too high: {len(ctx_vnd.captured_queries)}"
+    assert (
+        len(ctx_po.captured_queries) <= 12
+    ), f"PO changes query count too high: {len(ctx_po.captured_queries)}"

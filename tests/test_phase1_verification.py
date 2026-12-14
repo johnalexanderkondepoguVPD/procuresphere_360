@@ -72,24 +72,46 @@ def phase1_env(db):
     # Roles
     r_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     r_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    r_dept, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"})
-    r_exec, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    r_mgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    r_dept, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"}
+    )
+    r_exec, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    r_mgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     r_fin, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
-    r_recv, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"})
+    r_recv, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"}
+    )
     r_legal, _ = Role.objects.get_or_create(code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"})
     r_aud, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
     r_vend, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
 
     # Users in Org A
     user_admin = User.objects.create_user(
-        email="admin@acme.test", password="Password123!", role=r_admin, organization=org_a, is_staff=True, is_superuser=True
+        email="admin@acme.test",
+        password="Password123!",
+        role=r_admin,
+        organization=org_a,
+        is_staff=True,
+        is_superuser=True,
     )
     user_req = User.objects.create_user(
-        email="req@acme.test", password="Password123!", role=r_req, organization=org_a, department=dept_a, cost_center=cc_a
+        email="req@acme.test",
+        password="Password123!",
+        role=r_req,
+        organization=org_a,
+        department=dept_a,
+        cost_center=cc_a,
     )
     user_dept = User.objects.create_user(
-        email="dept@acme.test", password="Password123!", role=r_dept, organization=org_a, department=dept_a
+        email="dept@acme.test",
+        password="Password123!",
+        role=r_dept,
+        organization=org_a,
+        department=dept_a,
     )
     user_exec = User.objects.create_user(
         email="exec@acme.test", password="Password123!", role=r_exec, organization=org_a
@@ -259,12 +281,16 @@ class TestDef001AuthenticationAccountLockout:
         email = phase1_env["req"].email
 
         for i in range(1, 5):
-            res = client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+            res = client.post(
+                "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+            )
             assert res.status_code == status.HTTP_401_UNAUTHORIZED
             assert res.json()["error"]["code"] == "AUTHENTICATION_FAILED"
 
         # 5th failed attempt triggers lockout
-        res_5th = client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+        res_5th = client.post(
+            "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+        )
         assert res_5th.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         data_5th = res_5th.json()
         assert data_5th["error"]["code"] == "ACCOUNT_LOCKED"
@@ -277,10 +303,14 @@ class TestDef001AuthenticationAccountLockout:
 
         # Cause lockout with 5 failed attempts
         for _ in range(5):
-            client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+            client.post(
+                "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+            )
 
         # Now submit the REAL correct password
-        res_correct = client.post("/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json")
+        res_correct = client.post(
+            "/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json"
+        )
         assert res_correct.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         data = res_correct.json()
         assert data["error"]["code"] == "ACCOUNT_LOCKED"
@@ -293,17 +323,23 @@ class TestDef001AuthenticationAccountLockout:
 
         # Cause lockout
         for _ in range(5):
-            client.post("/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json")
+            client.post(
+                "/api/v1/auth/login/", {"email": email, "password": "WrongPassword!"}, format="json"
+            )
 
         # Verify locked
-        res_locked = client.post("/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json")
+        res_locked = client.post(
+            "/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json"
+        )
         assert res_locked.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
         # Legitimate administrator / system unlock: reset axes counters for this user
         AccessAttempt.objects.filter(username=email.lower()).delete()
 
         # Attempt login again with correct credentials
-        res_success = client.post("/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json")
+        res_success = client.post(
+            "/api/v1/auth/login/", {"email": email, "password": "Password123!"}, format="json"
+        )
         assert res_success.status_code == status.HTTP_200_OK
         assert res_success.json()["user"]["email"] == email
 
@@ -315,15 +351,25 @@ class TestDef001AuthenticationAccountLockout:
 
         # Lock victim's account from this client
         for _ in range(5):
-            client.post("/api/v1/auth/login/", {"email": victim_email, "password": "WrongPassword!"}, format="json")
+            client.post(
+                "/api/v1/auth/login/",
+                {"email": victim_email, "password": "WrongPassword!"},
+                format="json",
+            )
 
         # Confirm victim is locked
-        res_victim = client.post("/api/v1/auth/login/", {"email": victim_email, "password": "Password123!"}, format="json")
+        res_victim = client.post(
+            "/api/v1/auth/login/",
+            {"email": victim_email, "password": "Password123!"},
+            format="json",
+        )
         assert res_victim.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
         # Colleague on the same client / IP attempts login with correct credentials
         res_colleague = client.post(
-            "/api/v1/auth/login/", {"email": colleague_email, "password": "Password123!"}, format="json"
+            "/api/v1/auth/login/",
+            {"email": colleague_email, "password": "Password123!"},
+            format="json",
         )
         assert res_colleague.status_code == status.HTTP_200_OK
         assert res_colleague.json()["user"]["email"] == colleague_email
@@ -344,9 +390,11 @@ class TestDef001AuthenticationAccountLockout:
         assert res.status_code == status.HTTP_401_UNAUTHORIZED
 
         # Verify audit log recorded client IP
-        latest_audit = AuditLog.objects.filter(
-            target_model="User", action=AuditLog.ACTION_LOGIN_FAILED
-        ).order_by("-timestamp").first()
+        latest_audit = (
+            AuditLog.objects.filter(target_model="User", action=AuditLog.ACTION_LOGIN_FAILED)
+            .order_by("-timestamp")
+            .first()
+        )
         assert latest_audit is not None
         assert latest_audit.ip_address == proxy_client_ip
 
@@ -391,7 +439,9 @@ class TestDef002InvoiceReadPermissions:
         for user in authorized_users:
             api.force_authenticate(user=user)
             res = api.get("/api/v1/invoices/")
-            assert res.status_code == status.HTTP_200_OK, f"Role {user.role_code} was denied HTTP 200 on invoices"
+            assert (
+                res.status_code == status.HTTP_200_OK
+            ), f"Role {user.role_code} was denied HTTP 200 on invoices"
 
         # Vendor User also receives HTTP 200 scoped to their own vendor
         api.force_authenticate(user=phase1_env["vend_a"])
@@ -466,8 +516,14 @@ class TestDef002InvoiceReadPermissions:
         assert invoice.status == SupplierInvoice.STATUS_PAID
 
         # 4. Attempting to modify or delete a PAID invoice is rejected
-        res_patch = api.patch(f"/api/v1/invoices/{new_inv_id}/", data={"notes": "Illegal edit"}, format="json")
+        res_patch = api.patch(
+            f"/api/v1/invoices/{new_inv_id}/", data={"notes": "Illegal edit"}, format="json"
+        )
         assert res_patch.status_code in (status.HTTP_400_BAD_REQUEST, status.HTTP_409_CONFLICT)
 
         res_delete = api.delete(f"/api/v1/invoices/{new_inv_id}/")
-        assert res_delete.status_code in (status.HTTP_400_BAD_REQUEST, status.HTTP_403_FORBIDDEN, status.HTTP_409_CONFLICT)
+        assert res_delete.status_code in (
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_403_FORBIDDEN,
+            status.HTTP_409_CONFLICT,
+        )

@@ -69,7 +69,9 @@ def vendor_role(db):
 
 @pytest.fixture
 def proc_exec_role(db):
-    role, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
+    role, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
     return role
 
 
@@ -181,7 +183,10 @@ def test_onboarding_progress_selector_calculation(vendor_a):
     )
     # Add KYC doc
     from django.core.files.uploadedfile import SimpleUploadedFile
-    test_file = SimpleUploadedFile("cert.pdf", b"%PDF-dummy-content", content_type="application/pdf")
+
+    test_file = SimpleUploadedFile(
+        "cert.pdf", b"%PDF-dummy-content", content_type="application/pdf"
+    )
     VendorDocument.objects.create(
         vendor=vendor_a,
         document_type=VendorDocument.DOC_TYPE_CERT,
@@ -365,12 +370,13 @@ def test_submit_for_review_requires_kyc_document(client, vendor_user_a, vendor_a
 
 
 @pytest.mark.django_db
-def test_changes_required_workflow_end_to_end(
-    client, vendor_user_a, proc_exec_user, vendor_a
-):
+def test_changes_required_workflow_end_to_end(client, vendor_user_a, proc_exec_user, vendor_a):
     # 1. Vendor uploads document and submits for review
     from django.core.files.uploadedfile import SimpleUploadedFile
-    test_file = SimpleUploadedFile("cert.pdf", b"%PDF-dummy-content", content_type="application/pdf")
+
+    test_file = SimpleUploadedFile(
+        "cert.pdf", b"%PDF-dummy-content", content_type="application/pdf"
+    )
     VendorDocument.objects.create(
         vendor=vendor_a,
         document_type=VendorDocument.DOC_TYPE_CERT,
@@ -385,7 +391,9 @@ def test_changes_required_workflow_end_to_end(
     client.force_login(proc_exec_user)
     res_request = client.post(
         f"/vendors/{vendor_a.id}/kyc/request-changes/",
-        {"notes": "Please provide your updated GST registration certificate and correct IFSC code."},
+        {
+            "notes": "Please provide your updated GST registration certificate and correct IFSC code."
+        },
     )
     assert res_request.status_code == 302
     vendor_a.refresh_from_db()
@@ -401,7 +409,10 @@ def test_changes_required_workflow_end_to_end(
     client.force_login(vendor_user_a)
     res_dash = client.get("/vendor/")
     assert res_dash.status_code == 200
-    assert "Corrections" in res_dash.content.decode() or "CHANGES_REQUIRED" in res_dash.content.decode()
+    assert (
+        "Corrections" in res_dash.content.decode()
+        or "CHANGES_REQUIRED" in res_dash.content.decode()
+    )
 
     res_profile = client.get("/vendor/profile/")
     assert res_profile.status_code == 200

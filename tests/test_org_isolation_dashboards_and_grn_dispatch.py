@@ -47,12 +47,8 @@ def two_org_world(db, db_roles):
       - OLDCO: a previously created organization holding real transactional data.
       - NEWCO: a fresh organization whose users must see none of OLDCO's data.
     """
-    old_org = Organization.objects.create(
-        name="OldCo Industries", code="OLDCO", is_active=True
-    )
-    new_org = Organization.objects.create(
-        name="NewCo Enterprises", code="NEWCO", is_active=True
-    )
+    old_org = Organization.objects.create(name="OldCo Industries", code="OLDCO", is_active=True)
+    new_org = Organization.objects.create(name="NewCo Enterprises", code="NEWCO", is_active=True)
 
     def build_org(org, prefix):
         dept = Department.objects.create(
@@ -65,9 +61,7 @@ def two_org_world(db, db_roles):
             code=f"{prefix}-CC-01",
             name=f"{prefix} Main Cost Center",
         )
-        cat = VendorCategory.objects.create(
-            name=f"{prefix} Hardware", code=f"CAT-{prefix}"
-        )
+        cat = VendorCategory.objects.create(name=f"{prefix} Hardware", code=f"CAT-{prefix}")
         vendor = Vendor.objects.create(
             vendor_number=f"VND-{prefix}-001",
             legal_name=f"{prefix} Vendors Ltd",
@@ -103,9 +97,7 @@ def two_org_world(db, db_roles):
         "new_legal": user("new.legal@test.local", Role.LEGAL_MGR, new),
         "new_finance": user("new.finance@test.local", Role.FINANCE_AP, new),
         "new_auditor": user("new.auditor@test.local", Role.AUDITOR, new),
-        "other_stores": user(
-            "other.stores@test.local", Role.STORES_RECEIVER, new
-        ),
+        "other_stores": user("other.stores@test.local", Role.STORES_RECEIVER, new),
     }
 
     old["vendor_user"] = User.objects.create_user(
@@ -228,10 +220,7 @@ def test_new_org_stores_cannot_open_or_dispatch_old_org_grn(client, two_org_worl
     client.force_login(w["new_stores"])
 
     assert client.get(reverse("receipt_detail", args=[old_grn.id])).status_code == 404
-    assert (
-        client.post(reverse("receipt_send_notifications", args=[old_grn.id])).status_code
-        == 404
-    )
+    assert client.post(reverse("receipt_send_notifications", args=[old_grn.id])).status_code == 404
     old_grn.refresh_from_db()
     assert old_grn.finance_dispatched_at is None
 
@@ -330,12 +319,8 @@ def test_grn_dispatch_happens_exactly_once(client, two_org_world):
     assert notifications_after_first > baseline_notifications
 
     # Recipients are scoped to the GRN's organization + the vendor's users
-    dispatch_notification_qs = Notification.objects.filter(
-        title__contains=str(grn.grn_number)
-    )
-    recipient_ids = set(
-        dispatch_notification_qs.values_list("recipient_id", flat=True)
-    )
+    dispatch_notification_qs = Notification.objects.filter(title__contains=str(grn.grn_number))
+    recipient_ids = set(dispatch_notification_qs.values_list("recipient_id", flat=True))
     assert w["new_finance"].id in recipient_ids or w["new_legal"].id in recipient_ids
     assert w["old"]["vendor_user"].id not in recipient_ids
 
@@ -403,9 +388,7 @@ def test_grn_dispatch_is_notified_once_per_recipient_with_notification_type(
     dispatch_grn_to_stakeholders_service(grn=grn, dispatched_by=w["new_stores"])
 
     assert (
-        Notification.objects.filter(
-            notification_type=Notification.TYPE_GOODS_RECEIVED
-        ).count()
+        Notification.objects.filter(notification_type=Notification.TYPE_GOODS_RECEIVED).count()
         == Notification.objects.count()
     )
 

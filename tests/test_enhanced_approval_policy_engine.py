@@ -20,10 +20,16 @@ from apps.organization.models import CostCenter, Department, Organization
 @pytest.fixture
 def enhanced_approval_setup(db):
     role_sa, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
-    role_dept, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    role_dept, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     role_fin, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
-    role_proc, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    role_exec, _ = Role.objects.get_or_create(code="CEO", defaults={"name": "Chief Executive Officer"})
+    role_proc, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    role_exec, _ = Role.objects.get_or_create(
+        code="CEO", defaults={"name": "Chief Executive Officer"}
+    )
 
     superadmin = User.objects.create_superuser(
         email="superadmin.policy@procuresphere.test",
@@ -40,7 +46,9 @@ def enhanced_approval_setup(db):
         is_staff=True,
     )
 
-    dept = Department.objects.create(organization=org, name="Operations & Manufacturing", code="OPS-MFG")
+    dept = Department.objects.create(
+        organization=org, name="Operations & Manufacturing", code="OPS-MFG"
+    )
     cc = CostCenter.objects.create(department=dept, code="CC-PUNE-01", name="Pune Plant Operations")
 
     return {
@@ -78,7 +86,9 @@ def test_policy_priority_matching_and_slabs(enhanced_approval_setup):
         is_active=True,
         status=ApprovalPolicy.STATUS_ACTIVE,
     )
-    ApprovalStep.objects.create(policy=p_org, step_number=1, approver_role=s["role_dept"], description="Org Default Step")
+    ApprovalStep.objects.create(
+        policy=p_org, step_number=1, approver_role=s["role_dept"], description="Org Default Step"
+    )
 
     # Tier 2: Dept specific PR Policy for PR 0 - 50,000
     p_dept = ApprovalPolicy.objects.create(
@@ -92,7 +102,9 @@ def test_policy_priority_matching_and_slabs(enhanced_approval_setup):
         is_active=True,
         status=ApprovalPolicy.STATUS_ACTIVE,
     )
-    ApprovalStep.objects.create(policy=p_dept, step_number=1, approver_role=s["role_dept"], description="Dept Step")
+    ApprovalStep.objects.create(
+        policy=p_dept, step_number=1, approver_role=s["role_dept"], description="Dept Step"
+    )
 
     # Tier 1: Org + Dept + Cost Center specific PR Policy
     p_cc = ApprovalPolicy.objects.create(
@@ -107,7 +119,9 @@ def test_policy_priority_matching_and_slabs(enhanced_approval_setup):
         is_active=True,
         status=ApprovalPolicy.STATUS_ACTIVE,
     )
-    ApprovalStep.objects.create(policy=p_cc, step_number=1, approver_role=s["role_dept"], description="CC Pune Step")
+    ApprovalStep.objects.create(
+        policy=p_cc, step_number=1, approver_role=s["role_dept"], description="CC Pune Step"
+    )
 
     # 1. Matching with Org + Dept + CC matches Tier 1
     chain1 = evaluate_approval_chain(
@@ -121,7 +135,9 @@ def test_policy_priority_matching_and_slabs(enhanced_approval_setup):
     assert chain1[0]["description"] == "CC Pune Step"
 
     # 2. Matching with another cost center falls back to Tier 2 (Dept)
-    cc_other = CostCenter.objects.create(department=s["dept"], code="CC-SANAND-02", name="Sanand Plant")
+    cc_other = CostCenter.objects.create(
+        department=s["dept"], code="CC-SANAND-02", name="Sanand Plant"
+    )
     chain2 = evaluate_approval_chain(
         module=ApprovalPolicy.MODULE_PR,
         amount=Decimal("25000.00"),
@@ -181,8 +197,12 @@ def test_exception_routing_escalation(enhanced_approval_setup):
         exception_routing_behavior=ApprovalPolicy.EXCEPTION_BEHAVIOR_ADDITIONAL,
         exception_reason="High Value CEO Approval Required",
     )
-    ApprovalStep.objects.create(policy=policy, step_number=1, approver_role=s["role_dept"], description="Dept Review")
-    ApprovalStep.objects.create(policy=policy, step_number=2, approver_role=s["role_fin"], description="Finance Review")
+    ApprovalStep.objects.create(
+        policy=policy, step_number=1, approver_role=s["role_dept"], description="Dept Review"
+    )
+    ApprovalStep.objects.create(
+        policy=policy, step_number=2, approver_role=s["role_fin"], description="Finance Review"
+    )
 
     # Transaction below threshold (₹50,000) -> 2 standard steps
     normal_chain = evaluate_approval_chain(
@@ -236,7 +256,9 @@ def test_policy_duplication_service(enhanced_approval_setup):
     assert clone.steps.count() == 2
 
     # Check audit log was written
-    log = AuditLog.objects.filter(target_model="ApprovalPolicy", target_object_id=str(clone.id)).first()
+    log = AuditLog.objects.filter(
+        target_model="ApprovalPolicy", target_object_id=str(clone.id)
+    ).first()
     assert log is not None
     assert log.action == "CREATE"
 

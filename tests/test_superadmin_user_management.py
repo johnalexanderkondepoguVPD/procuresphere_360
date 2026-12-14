@@ -36,7 +36,9 @@ def requester_client(db):
 @pytest.fixture
 def sample_roles_and_departments(db):
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_app, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+    role_app, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
     org = Organization.objects.create(name="Hewlett Packard Enterprise", code="HPE", is_active=True)
     dept_hr = Department.objects.create(name="Human Resources", code="HR-OPS", organization=org)
     return role_req, role_app, dept_hr
@@ -54,7 +56,9 @@ def test_user_list_view_renders_successfully(superadmin_client):
 
 
 @pytest.mark.django_db
-def test_user_create_modal_has_correct_create_action(superadmin_client, sample_roles_and_departments):
+def test_user_create_modal_has_correct_create_action(
+    superadmin_client, sample_roles_and_departments
+):
     client, _ = superadmin_client
     response = client.get(reverse("superadmin:user_create"))
     assert response.status_code == 200
@@ -71,7 +75,9 @@ def test_user_create_modal_has_correct_create_action(superadmin_client, sample_r
 
 
 @pytest.mark.django_db
-def test_successful_user_creation_and_audit_logging(superadmin_client, sample_roles_and_departments):
+def test_successful_user_creation_and_audit_logging(
+    superadmin_client, sample_roles_and_departments
+):
     client, admin_user = superadmin_client
     role_req, _, dept_hr = sample_roles_and_departments
 
@@ -99,7 +105,9 @@ def test_successful_user_creation_and_audit_logging(superadmin_client, sample_ro
     assert new_user.has_usable_password()
 
     # Verify AuditLog creation
-    audit_log = AuditLog.objects.filter(target_model="User", target_object_id=str(new_user.id)).first()
+    audit_log = AuditLog.objects.filter(
+        target_model="User", target_object_id=str(new_user.id)
+    ).first()
     assert audit_log is not None
     assert audit_log.actor == admin_user
     assert audit_log.action == AuditLog.ACTION_CREATE
@@ -185,9 +193,10 @@ def test_non_superadmin_access_denied_for_users(requester_client):
     assert res_post.status_code == 403
 
 
-
 @pytest.mark.django_db
-def test_user_create_modal_auto_credentials_email_and_active_switch(superadmin_client, sample_roles_and_departments):
+def test_user_create_modal_auto_credentials_email_and_active_switch(
+    superadmin_client, sample_roles_and_departments
+):
     client, admin_user = superadmin_client
     role_req, _, dept_hr = sample_roles_and_departments
 
@@ -202,7 +211,10 @@ def test_user_create_modal_auto_credentials_email_and_active_switch(superadmin_c
     assert '<input type="hidden" name="send_welcome_email" value="on">' in content
     assert '<input type="hidden" name="send_welcome_email_present" value="1">' in content
     # Active User Account switch is checked by default
-    assert '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>' in content
+    assert (
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
+        in content
+    )
 
     # 2. Verify POST automatically sends email and creates active user
     post_res = client.post(
@@ -229,7 +241,10 @@ def test_policy_create_modal_active_policy_switch_checked_by_default(superadmin_
     assert res.status_code == 200
     content = res.content.decode("utf-8")
     assert "Active Policy" in content
-    assert '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>' in content
+    assert (
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
+        in content
+    )
 
 
 @pytest.mark.django_db
@@ -264,7 +279,10 @@ def test_user_edit_enabling_and_disabling(superadmin_client, sample_roles_and_de
     assert res_get_disabled.status_code == 200
     content_disabled = res_get_disabled.content.decode("utf-8")
     assert 'id="id_is_active"' in content_disabled
-    assert '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>' not in content_disabled
+    assert (
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
+        not in content_disabled
+    )
 
     # 3. Enable user via POST (with is_active="on")
     res_enable = client.post(
@@ -284,19 +302,27 @@ def test_user_edit_enabling_and_disabling(superadmin_client, sample_roles_and_de
     res_get_enabled = client.get(reverse("superadmin:user_edit", kwargs={"user_id": target.pk}))
     assert res_get_enabled.status_code == 200
     content_enabled = res_get_enabled.content.decode("utf-8")
-    assert '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>' in content_enabled
+    assert (
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
+        in content_enabled
+    )
 
 
 @pytest.mark.django_db
-def test_assigned_roles_removed_from_create_user_except_requester(superadmin_client, sample_roles_and_departments):
+def test_assigned_roles_removed_from_create_user_except_requester(
+    superadmin_client, sample_roles_and_departments
+):
     """
     Verifies that when a role is assigned in an organization, it is removed from Create User dropdown,
     while Requester remains unlimited.
     """
     from apps.organization.models import Organization
+
     client, admin_user = superadmin_client
     role_req, role_app, dept_hr = sample_roles_and_departments
-    role_finance = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance / AP Specialist"})[0]
+    role_finance = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance / AP Specialist"}
+    )[0]
 
     org = Organization.objects.create(name="Acme Corp", code="ACME-TEST")
     admin_user.organization = org

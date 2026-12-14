@@ -26,7 +26,9 @@ def finance_env(db):
         organization=org, code="OPS", defaults={"name": "Global Operations"}
     )
 
-    role_fin, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance & AP"})
+    role_fin, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance & AP"}
+    )
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
     role_vendor, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor"})
 

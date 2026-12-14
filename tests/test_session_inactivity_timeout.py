@@ -141,7 +141,7 @@ def test_passive_60s_htmx_poll_does_not_renew_idle_timer_and_expires_after_5m(cl
     # Dashboard HTML marks background notification polls with X-PS-Background-Poll header
     dash_resp = client.get("/procurement/")
     assert dash_resp.status_code == 200
-    assert 'X-PS-Background-Poll' in dash_resp.content.decode()
+    assert "X-PS-Background-Poll" in dash_resp.content.decode()
 
     stale_ts = time.time() - 240
     session = client.session
@@ -224,4 +224,3 @@ def test_keepalive_api_and_timeout_logout_and_login_banner(client):
     banner_html = banner_resp.content.decode()
     assert 'data-session-expired-banner="true"' in banner_html
     assert "5 minutes of inactivity" in banner_html
-

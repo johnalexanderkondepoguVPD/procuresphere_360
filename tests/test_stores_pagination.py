@@ -71,7 +71,11 @@ def stores_pagination_world(db, db_roles):
         status = (
             PurchaseOrder.STATUS_ISSUED
             if idx % 3 == 1
-            else (PurchaseOrder.STATUS_ACKNOWLEDGED if idx % 3 == 2 else PurchaseOrder.STATUS_PARTIAL_RECEIPT)
+            else (
+                PurchaseOrder.STATUS_ACKNOWLEDGED
+                if idx % 3 == 2
+                else PurchaseOrder.STATUS_PARTIAL_RECEIPT
+            )
         )
         po = PurchaseOrder.objects.create(
             po_number=f"PO-PG-2026-{idx:03d}",
@@ -137,7 +141,9 @@ def stores_pagination_world(db, db_roles):
 
 
 @pytest.mark.django_db
-def test_stores_po_deliveries_pagination_preserves_tab_and_navigates_pages(client, stores_pagination_world):
+def test_stores_po_deliveries_pagination_preserves_tab_and_navigates_pages(
+    client, stores_pagination_world
+):
     receiver = stores_pagination_world["receiver"]
     client.force_login(receiver)
 
@@ -184,7 +190,9 @@ def test_stores_po_deliveries_pagination_preserves_tab_and_navigates_pages(clien
 
 
 @pytest.mark.django_db
-def test_stores_delivery_and_rejection_report_pagination_and_full_export(client, stores_pagination_world):
+def test_stores_delivery_and_rejection_report_pagination_and_full_export(
+    client, stores_pagination_world
+):
     receiver = stores_pagination_world["receiver"]
     requester = stores_pagination_world["requester"]
 
@@ -230,7 +238,9 @@ def test_stores_delivery_and_rejection_report_pagination_and_full_export(client,
     assert "Showing 6 of 6 records" in resp_filtered.content.decode()
 
     # Multi-page filter preservation: vendor_a has 8 POs -> wait, verify filter keeps query params on ?page=2 when > 10 rows match
-    resp_filter_all = client.get("/receipts/reports/delivery-performance/?po_number=PO-PG-2026&page=2")
+    resp_filter_all = client.get(
+        "/receipts/reports/delivery-performance/?po_number=PO-PG-2026&page=2"
+    )
     assert resp_filter_all.status_code == 200
     assert 'href="?po_number=PO-PG-2026&page=1">Previous</a>' in resp_filter_all.content.decode()
 
@@ -244,4 +254,3 @@ def test_stores_delivery_and_rejection_report_pagination_and_full_export(client,
     xlsx_resp = client.get("/receipts/reports/delivery-performance/?export=xlsx")
     assert xlsx_resp.status_code == 200
     assert "spreadsheetml" in xlsx_resp["Content-Type"]
-

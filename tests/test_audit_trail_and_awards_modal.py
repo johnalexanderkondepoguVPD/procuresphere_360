@@ -15,6 +15,7 @@ def test_core_tags_format_audit_action():
     class DummyLog:
         action = "UPDATE"
         new_state = {"event": "credentials_created", "login_id": "harisaikumar06@gmail.com"}
+
         def get_action_display(self):
             return "Update"
 
@@ -56,6 +57,7 @@ def test_core_tags_format_audit_updated_state_transition():
         action = "UPDATE"
         previous_state = {"status": "PUBLISHED"}
         new_state = {"status": "BID_WINDOW", "event_number": "RFQ-2026-00173"}
+
         def get_action_display(self):
             return "Update"
 
@@ -121,4 +123,3 @@ def test_pending_awards_modal_typography_and_buttons():
     assert "getAwardStatusBadge" in content
     assert "cleanErrorString" in base_content
     assert "cleanErrorString" in content
-

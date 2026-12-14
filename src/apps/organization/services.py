@@ -50,7 +50,9 @@ def create_organization_service(
 
     if not _skip_audit:
         effective_actor = actor or (
-            request.user if request and getattr(request, "user", None) and request.user.is_authenticated else None
+            request.user
+            if request and getattr(request, "user", None) and request.user.is_authenticated
+            else None
         )
         create_audit_log_service(
             actor=effective_actor,
@@ -116,7 +118,10 @@ def create_organization_with_admin_service(
         norm_email = validate_org_admin_email(admin_email, is_create=True)
         role, _ = Role.objects.get_or_create(
             code=Role.SUPER_ADMIN,
-            defaults={"name": "Super Admin", "description": "System and Organization Administrator"},
+            defaults={
+                "name": "Super Admin",
+                "description": "System and Organization Administrator",
+            },
         )
 
         admin_user = User.objects.filter(email__iexact=norm_email).first()
@@ -143,12 +148,18 @@ def create_organization_with_admin_service(
             )
             admin_user.set_password(raw_password)
         else:
-            existing_org = getattr(admin_user, "effective_organization", None) or admin_user.organization
+            existing_org = (
+                getattr(admin_user, "effective_organization", None) or admin_user.organization
+            )
             if existing_org and existing_org.id != org.id:
                 raise ValidationError("This user does not belong to this organization.")
             if not admin_user.organization_id and (admin_user.is_superuser or admin_user.is_staff):
                 raise ValidationError("This user does not belong to this organization.")
-            if admin_user.pk and admin_user.organization_id and admin_user.organization_id != org.id:
+            if (
+                admin_user.pk
+                and admin_user.organization_id
+                and admin_user.organization_id != org.id
+            ):
                 raise ValidationError("This user does not belong to this organization.")
 
             if admin_first_name:
@@ -176,7 +187,9 @@ def create_organization_with_admin_service(
 
         # Audit log for user creation
         effective_actor = actor or (
-            request.user if request and getattr(request, "user", None) and request.user.is_authenticated else None
+            request.user
+            if request and getattr(request, "user", None) and request.user.is_authenticated
+            else None
         )
 
         create_audit_log_service(
@@ -210,7 +223,10 @@ def create_organization_with_admin_service(
         norm_pm_email = proc_mgr_email.strip().lower()
         pm_role, _ = Role.objects.get_or_create(
             code=Role.PROC_MGR,
-            defaults={"name": "Procurement Manager", "description": "Dedicated Procurement Manager"},
+            defaults={
+                "name": "Procurement Manager",
+                "description": "Dedicated Procurement Manager",
+            },
         )
         proc_mgr_user = User.objects.filter(email__iexact=norm_pm_email).first()
         if not proc_mgr_user:
@@ -255,7 +271,9 @@ def create_organization_with_admin_service(
         org.save(update_fields=["procurement_manager"])
 
         if send_welcome_email_flag:
-            send_user_welcome_email(user=proc_mgr_user, temporary_password=raw_pm_pwd, request=request)
+            send_user_welcome_email(
+                user=proc_mgr_user, temporary_password=raw_pm_pwd, request=request
+            )
 
     # Provision Dedicated Compliance Auditor (1:1 per Organization)
     auditor_user = None
@@ -308,11 +326,15 @@ def create_organization_with_admin_service(
         org.save(update_fields=["compliance_auditor"])
 
         if send_welcome_email_flag:
-            send_user_welcome_email(user=auditor_user, temporary_password=raw_aud_pwd, request=request)
+            send_user_welcome_email(
+                user=auditor_user, temporary_password=raw_aud_pwd, request=request
+            )
 
     # Audit log for Organization creation
     effective_actor = actor or (
-        request.user if request and getattr(request, "user", None) and request.user.is_authenticated else None
+        request.user
+        if request and getattr(request, "user", None) and request.user.is_authenticated
+        else None
     )
 
     create_audit_log_service(
@@ -386,7 +408,9 @@ def create_fiscal_period_service(
 
 
 @transaction.atomic
-def delete_organization_service(*, organization: Organization, actor=None, request=None) -> Tuple[bool, str]:
+def delete_organization_service(
+    *, organization: Organization, actor=None, request=None
+) -> Tuple[bool, str]:
     """
     Safely deletes an Organization after ensuring:
     1. The actor is not deleting their own active assigned organization.
@@ -399,7 +423,9 @@ def delete_organization_service(*, organization: Organization, actor=None, reque
     from apps.requisitions.models import PurchaseRequisition
 
     effective_actor = actor or (
-        request.user if request and getattr(request, "user", None) and request.user.is_authenticated else None
+        request.user
+        if request and getattr(request, "user", None) and request.user.is_authenticated
+        else None
     )
 
     # Prevent deleting user's own active organization
@@ -446,12 +472,16 @@ def delete_organization_service(*, organization: Organization, actor=None, reque
     try:
         organization.delete()
     except ProtectedError as err:
-        return False, f"Cannot delete organization '{org_name}' due to protected database dependencies: {str(err)}"
+        return (
+            False,
+            f"Cannot delete organization '{org_name}' due to protected database dependencies: {str(err)}",
+        )
 
     return True, f"Organization '{org_name}' ({org_code}) has been deleted successfully."
 
 
 # --- Location Services ---
+
 
 def create_location_service(
     *,

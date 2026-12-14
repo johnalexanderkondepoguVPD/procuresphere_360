@@ -74,7 +74,9 @@ class Contract(TimeStampedModel):
     def clean(self):
         super().clean()
         if self.start_date and self.end_date and self.end_date <= self.start_date:
-            raise ValidationError({"end_date": "Contract end date must be strictly after start date."})
+            raise ValidationError(
+                {"end_date": "Contract end date must be strictly after start date."}
+            )
 
     def __str__(self):
         return f"{self.contract_number} V{self.version} - {self.title} [{self.status}]"

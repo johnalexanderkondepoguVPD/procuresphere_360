@@ -137,6 +137,7 @@ class IsVendorUser(BasePermission):
             and (request.user.role_code == Role.VENDOR_USER or request.user.is_superuser)
         )
 
+
 class IsAuditorOrSuperAdmin(BasePermission):
     """
     Allows read-only access to Auditor and full access to Super Admin.

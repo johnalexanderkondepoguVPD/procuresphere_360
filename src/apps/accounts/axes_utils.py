@@ -20,6 +20,7 @@ def get_axes_username(request, credentials):
                 value = post.get("email") or post.get("username")
         if not value:
             import json
+
             try:
                 body = getattr(request, "body", None)
                 if body:
@@ -43,6 +44,7 @@ def get_axes_client_ip(request):
         return None
     try:
         from apps.core.middleware import get_client_ip
+
         ip = get_client_ip()
         if ip:
             return ip
@@ -72,7 +74,9 @@ def get_axes_lockout_response(request, original_response=None, credentials=None)
         username = (credentials.get("username") if isinstance(credentials, dict) else "") or ""
         if not username and request is not None:
             username = getattr(request, "_axes_failed_username", "") or ""
-        matched_user = User.objects.filter(email__iexact=str(username).strip()).first() if username else None
+        matched_user = (
+            User.objects.filter(email__iexact=str(username).strip()).first() if username else None
+        )
         create_audit_log_service(
             actor=matched_user,
             action=AuditLog.ACTION_LOGIN_FAILED,
@@ -114,5 +118,3 @@ def get_axes_lockout_response(request, original_response=None, credentials=None)
         "username": (credentials.get("username") if isinstance(credentials, dict) else "") or "",
     }
     return render(request, template, context, status=429)
-
-

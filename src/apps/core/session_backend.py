@@ -41,7 +41,10 @@ class SessionStore(CachedDBSessionStore):
         except (TypeError, ValueError):
             last_db_sync = 0.0
 
-        if getattr(self, "_force_db_sync", False) or (now - last_db_sync) >= _DB_SYNC_INTERVAL_SECONDS:
+        if (
+            getattr(self, "_force_db_sync", False)
+            or (now - last_db_sync) >= _DB_SYNC_INTERVAL_SECONDS
+        ):
             session_data["_db_sync_ts"] = now
             self._force_db_sync = False
             return super().save(must_create=False)

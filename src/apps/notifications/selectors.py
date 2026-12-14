@@ -65,9 +65,7 @@ def get_recent_unread_notifications(user, limit: int = 10) -> Iterable[Notificat
     qs = scope_notifications_for_user(
         Notification.objects.filter(recipient=user, is_read=False), user
     )
-    return list(
-        qs.select_related("recipient").order_by("-created_at")[:limit]
-    )
+    return list(qs.select_related("recipient").order_by("-created_at")[:limit])
 
 
 def get_pending_action_notifications(user, limit: int = 5) -> Iterable[Notification]:
@@ -78,9 +76,7 @@ def get_pending_action_notifications(user, limit: int = 5) -> Iterable[Notificat
         ),
         user,
     )
-    return list(
-        qs.select_related("recipient").order_by("-created_at")[:limit]
-    )
+    return list(qs.select_related("recipient").order_by("-created_at")[:limit])
 
 
 def get_unread_count(user) -> int:

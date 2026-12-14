@@ -128,7 +128,9 @@ def test_document_verification_decision_service(test_setup):
     vendor = setup["vendor"]
     legal_mgr = setup["legal_mgr"]
 
-    doc_pdf = SimpleUploadedFile("tax_cert.pdf", b"%PDF-1.4 tax clearance", content_type="application/pdf")
+    doc_pdf = SimpleUploadedFile(
+        "tax_cert.pdf", b"%PDF-1.4 tax clearance", content_type="application/pdf"
+    )
     doc = VendorDocument.objects.create(
         vendor=vendor,
         document_type=VendorDocument.DOC_TYPE_TAX,
@@ -206,7 +208,9 @@ def test_legal_document_decision_rbac_and_view(client, test_setup):
 
     # Authorized Legal Manager
     client.force_login(legal_mgr)
-    resp = client.post(url, {"decision": "VERIFY", "reviewer_notes": "Corporate registry confirmed"})
+    resp = client.post(
+        url, {"decision": "VERIFY", "reviewer_notes": "Corporate registry confirmed"}
+    )
     assert resp.status_code == 302
     doc.refresh_from_db()
     assert doc.status == VendorDocument.STATUS_VERIFIED
@@ -251,7 +255,10 @@ def test_legal_approval_sets_event_eligibility_and_dual_notifications(test_setup
         legal_user=legal_mgr,
         notes="Verified against state database. Approved for event participation.",
     )
-    assert approved_dispatch.legal_verification_status == VendorCredentialDispatch.LEGAL_STATUS_APPROVED
+    assert (
+        approved_dispatch.legal_verification_status
+        == VendorCredentialDispatch.LEGAL_STATUS_APPROVED
+    )
 
     vendor.refresh_from_db()
     assert vendor.status == Vendor.STATUS_ACTIVE
@@ -296,7 +303,10 @@ def test_legal_rejection_revokes_eligibility_and_notifies(test_setup):
         legal_user=legal_mgr,
         notes="Sanctions check flagged incomplete beneficial ownership disclosure.",
     )
-    assert rejected_dispatch.legal_verification_status == VendorCredentialDispatch.LEGAL_STATUS_REJECTED
+    assert (
+        rejected_dispatch.legal_verification_status
+        == VendorCredentialDispatch.LEGAL_STATUS_REJECTED
+    )
 
     vendor.refresh_from_db()
     assert vendor.status == Vendor.STATUS_CHANGES_REQUIRED
@@ -668,17 +678,23 @@ def test_both_document_download_routes_reverse_and_enforce_auth(client, test_set
         vendor=vendor,
         document_type=VendorDocument.DOC_TYPE_CERT,
         title="Incorporation Certificate",
-        file=SimpleUploadedFile("cert.pdf", b"%PDF-1.4 sample content", content_type="application/pdf"),
+        file=SimpleUploadedFile(
+            "cert.pdf", b"%PDF-1.4 sample content", content_type="application/pdf"
+        ),
         status=VendorDocument.STATUS_VERIFIED,
         is_verified=True,
     )
 
     # 1. Internal / Governance download route reverses
-    internal_url = reverse("vendor_document_download", kwargs={"vendor_id": vendor.id, "doc_id": doc.id})
+    internal_url = reverse(
+        "vendor_document_download", kwargs={"vendor_id": vendor.id, "doc_id": doc.id}
+    )
     assert internal_url == f"/vendors/{vendor.id}/documents/{doc.id}/download/"
 
     # 2. Vendor Portal download route reverses
-    portal_url = reverse("vendor_portal_document_download", kwargs={"doc_type": "kyc", "doc_id": doc.id})
+    portal_url = reverse(
+        "vendor_portal_document_download", kwargs={"doc_type": "kyc", "doc_id": doc.id}
+    )
     assert portal_url == f"/vendor/documents/download/kyc/{doc.id}/"
 
     # Internal route requires governance / legal role
@@ -749,7 +765,9 @@ def test_replacement_documents_appear_in_legal_review_queue(test_setup):
 
     # Vendor uploads replacement document
     vendor_user = dispatch.user
-    replacement_file = SimpleUploadedFile("tax_renewed.pdf", b"%PDF-1.4 sample replacement data", content_type="application/pdf")
+    replacement_file = SimpleUploadedFile(
+        "tax_renewed.pdf", b"%PDF-1.4 sample replacement data", content_type="application/pdf"
+    )
     replacement_doc = upload_vendor_document_service(
         vendor=vendor,
         user=vendor_user,
@@ -907,6 +925,7 @@ def test_missing_eligibility_attributes_fail_closed(test_setup):
         legal_name = "Mock Corp"
         status = Vendor.STATUS_ACTIVE
         id = uuid.uuid4()
+
         def get_status_display(self):
             return "Active"
 
@@ -948,7 +967,9 @@ def test_reviewer_notes_preserved_in_every_relevant_audit_record(test_setup):
     assert doc1.reviewer_notes == "Note provided via notes parameter"
     hist1 = VendorDocumentReviewHistory.objects.filter(document=doc1).first()
     assert hist1.notes == "Note provided via notes parameter"
-    log1 = AuditLog.objects.filter(target_model="VendorDocument", target_object_id=str(doc1.id)).first()
+    log1 = AuditLog.objects.filter(
+        target_model="VendorDocument", target_object_id=str(doc1.id)
+    ).first()
     assert log1.new_state["notes"] == "Note provided via notes parameter"
 
     # Caller using 'reviewer_notes' parameter
@@ -962,7 +983,9 @@ def test_reviewer_notes_preserved_in_every_relevant_audit_record(test_setup):
     assert doc2.reviewer_notes == "Note provided via reviewer_notes parameter"
     hist2 = VendorDocumentReviewHistory.objects.filter(document=doc2).first()
     assert hist2.notes == "Note provided via reviewer_notes parameter"
-    log2 = AuditLog.objects.filter(target_model="VendorDocument", target_object_id=str(doc2.id)).first()
+    log2 = AuditLog.objects.filter(
+        target_model="VendorDocument", target_object_id=str(doc2.id)
+    ).first()
     assert log2.new_state["notes"] == "Note provided via reviewer_notes parameter"
 
 
@@ -1043,7 +1066,10 @@ def test_notification_failures_and_repeated_processing_idempotence(test_setup, m
         legal_user=legal_mgr,
         notes="Approval with SMTP down",
     )
-    assert approved_dispatch.legal_verification_status == VendorCredentialDispatch.LEGAL_STATUS_APPROVED
+    assert (
+        approved_dispatch.legal_verification_status
+        == VendorCredentialDispatch.LEGAL_STATUS_APPROVED
+    )
     vendor.refresh_from_db()
     assert vendor.status == Vendor.STATUS_ACTIVE
     assert vendor.is_event_eligible is True
@@ -1071,7 +1097,7 @@ def test_manual_eligibility_restore_when_legal_verifies_docs(test_setup):
     org = setup["org"]
     category = setup["category"]
 
-# Create vendor portal user first so notify_vendor_users can dispatch notifications
+    # Create vendor portal user first so notify_vendor_users can dispatch notifications
     User.objects.create_user(
         email="vendor.portal.user@omnicloud.test",
         password="Password123!",
@@ -1119,7 +1145,10 @@ def test_manual_eligibility_restore_when_legal_verifies_docs(test_setup):
 
     # Legal Manager verifies all 3 mandatory documents via the service
     verify_vendor_document_decision_service(
-        document=doc_cert, reviewer=legal_mgr, decision="VERIFY", notes="Incorporation cert verified"
+        document=doc_cert,
+        reviewer=legal_mgr,
+        decision="VERIFY",
+        notes="Incorporation cert verified",
     )
     verify_vendor_document_decision_service(
         document=doc_tax, reviewer=legal_mgr, decision="VERIFY", notes="Tax clearance verified"
@@ -1130,12 +1159,12 @@ def test_manual_eligibility_restore_when_legal_verifies_docs(test_setup):
 
     # After verifying all mandatory docs, vendor eligibility should be restored
     vendor.refresh_from_db()
-    assert vendor.is_event_eligible is True, (
-        f"Expected is_event_eligible=True after full KYC compliance, got {vendor.is_event_eligible}"
-    )
-    assert vendor.event_eligibility_status == Vendor.ELIGIBILITY_ELIGIBLE, (
-        f"Expected event_eligibility_status=ELIGIBLE, got {vendor.event_eligibility_status}"
-    )
+    assert (
+        vendor.is_event_eligible is True
+    ), f"Expected is_event_eligible=True after full KYC compliance, got {vendor.is_event_eligible}"
+    assert (
+        vendor.event_eligibility_status == Vendor.ELIGIBILITY_ELIGIBLE
+    ), f"Expected event_eligibility_status=ELIGIBLE, got {vendor.event_eligibility_status}"
 
     # AuditLog should record the eligibility restoration
     assert AuditLog.objects.filter(
@@ -1176,7 +1205,7 @@ def test_manual_eligibility_restore_when_legal_verifies_docs(test_setup):
 
     # Verify the vendor appears in the event's invited list (BidInvite created)
     from apps.sourcing.models import BidInvite
+
     vendor_invite = BidInvite.objects.filter(event=event, vendor=vendor).first()
     vendor_bid = VendorBid.objects.filter(event=event, vendor=vendor).first()
     assert vendor_invite is not None, "Vendor was not invited to the sourcing event (no BidInvite)"
-

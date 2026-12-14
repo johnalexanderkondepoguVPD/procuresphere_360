@@ -47,7 +47,9 @@ def ws3_setup(db_roles):
     today = timezone.now().date()
     org = Organization.objects.create(name="Enterprise Global Corp", code="EGC-01")
     dept = Department.objects.create(organization=org, name="Engineering", code="DEPT-ENG")
-    cost_center = CostCenter.objects.create(department=dept, code="CC-ENG-101", name="Cloud Infrastructure")
+    cost_center = CostCenter.objects.create(
+        department=dept, code="CC-ENG-101", name="Cloud Infrastructure"
+    )
 
     fiscal_period = FiscalPeriod.objects.create(
         organization=org,
@@ -256,7 +258,10 @@ def test_scan_overdue_approvals_48h_reminder_and_72h_escalation(ws3_setup):
     )
     submit_purchase_requisition_service(requisition=pr, user=ws3_setup["requester"])
     pr.refresh_from_db()
-    assert pr.status in [PurchaseRequisition.STATUS_SUBMITTED, PurchaseRequisition.STATUS_MANAGER_REVIEW]
+    assert pr.status in [
+        PurchaseRequisition.STATUS_SUBMITTED,
+        PurchaseRequisition.STATUS_MANAGER_REVIEW,
+    ]
 
     # 2. Simulate PR pending for 50 hours (should trigger 48h reminder)
     PurchaseRequisition.objects.filter(id=pr.id).update(
@@ -466,7 +471,11 @@ def test_module_notifications_and_safe_document_numbering(ws3_setup):
         cost_center=ws3_setup["cost_center"],
         created_by_user=ws3_setup["proc_manager"],
         line_items=[
-            {"item_description": "Item A", "quantity": Decimal("1"), "unit_price": Decimal("100.00")}
+            {
+                "item_description": "Item A",
+                "quantity": Decimal("1"),
+                "unit_price": Decimal("100.00"),
+            }
         ],
     )
     po_b = generate_purchase_order_service(
@@ -474,7 +483,11 @@ def test_module_notifications_and_safe_document_numbering(ws3_setup):
         cost_center=ws3_setup["cost_center"],
         created_by_user=ws3_setup["proc_manager"],
         line_items=[
-            {"item_description": "Item B", "quantity": Decimal("1"), "unit_price": Decimal("100.00")}
+            {
+                "item_description": "Item B",
+                "quantity": Decimal("1"),
+                "unit_price": Decimal("100.00"),
+            }
         ],
     )
     po_b_num = po_b.po_number
@@ -486,7 +499,11 @@ def test_module_notifications_and_safe_document_numbering(ws3_setup):
         cost_center=ws3_setup["cost_center"],
         created_by_user=ws3_setup["proc_manager"],
         line_items=[
-            {"item_description": "Item C", "quantity": Decimal("1"), "unit_price": Decimal("100.00")}
+            {
+                "item_description": "Item C",
+                "quantity": Decimal("1"),
+                "unit_price": Decimal("100.00"),
+            }
         ],
     )
     # Old count()+1 would compute 2+1-1 = 2 (colliding with po_b!).

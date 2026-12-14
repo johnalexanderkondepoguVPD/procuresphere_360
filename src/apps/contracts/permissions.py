@@ -131,7 +131,12 @@ class CanViewContract(permissions.BasePermission):
         role_code = getattr(request.user, "role_code", None) or (
             request.user.role.code if getattr(request.user, "role", None) else None
         )
-        if role_code in [Role.REQUESTER, Role.DEPT_APPROVER, Role.STORES_RECEIVER, Role.VENDOR_USER]:
+        if role_code in [
+            Role.REQUESTER,
+            Role.DEPT_APPROVER,
+            Role.STORES_RECEIVER,
+            Role.VENDOR_USER,
+        ]:
             return False
         return role_code in [
             Role.SUPER_ADMIN,

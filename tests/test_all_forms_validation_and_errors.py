@@ -86,11 +86,13 @@ class TestAllFormsValidation:
 
     def test_department_form_numbers_only_rejected(self, org_and_masters):
         org = org_and_masters["org"]
-        form = DepartmentAdminForm(data={
-            "organization": org.id,
-            "name": "12345678",
-            "code": "888888",
-        })
+        form = DepartmentAdminForm(
+            data={
+                "organization": org.id,
+                "name": "12345678",
+                "code": "888888",
+            }
+        )
         assert not form.is_valid()
         assert "name" in form.errors
         assert "code" in form.errors
@@ -124,12 +126,14 @@ class TestAllFormsValidation:
 
     def test_cost_center_form_manager_invalid_email(self, org_and_masters):
         dept = org_and_masters["dept"]
-        form = CostCenterAdminForm(data={
-            "code": "CC-VALID-01",
-            "name": "Cost Center Valid",
-            "department": dept.id,
-            "manager": "not-a-valid-email",
-        })
+        form = CostCenterAdminForm(
+            data={
+                "code": "CC-VALID-01",
+                "name": "Cost Center Valid",
+                "department": dept.id,
+                "manager": "not-a-valid-email",
+            }
+        )
         assert not form.is_valid()
         assert "manager" in form.errors
         assert "Enter a valid email address." in str(form.errors["manager"])
@@ -198,28 +202,32 @@ class TestAllFormsValidation:
     def test_fiscal_period_form_cross_field_end_date_before_start_date(self, org_and_masters):
         org = org_and_masters["org"]
         today = timezone.localdate()
-        form = FiscalPeriodAdminForm(data={
-            "organization": org.id,
-            "name": "FY2026-Test",
-            "year": today.year,
-            "period_number": 2,
-            "start_date": str(today),
-            "end_date": str(today - timezone.timedelta(days=5)),
-        })
+        form = FiscalPeriodAdminForm(
+            data={
+                "organization": org.id,
+                "name": "FY2026-Test",
+                "year": today.year,
+                "period_number": 2,
+                "start_date": str(today),
+                "end_date": str(today - timezone.timedelta(days=5)),
+            }
+        )
         assert not form.is_valid()
         assert "end_date" in form.errors
         assert "End date must be on or after the start date." in str(form.errors["end_date"])
 
     def test_fiscal_period_form_duplicate_period_rejected(self, org_and_masters):
         fp = org_and_masters["fp"]
-        form = FiscalPeriodAdminForm(data={
-            "organization": fp.organization.id,
-            "name": "Duplicate Period",
-            "year": fp.year,
-            "period_number": fp.period_number,
-            "start_date": str(fp.start_date),
-            "end_date": str(fp.end_date),
-        })
+        form = FiscalPeriodAdminForm(
+            data={
+                "organization": fp.organization.id,
+                "name": "Duplicate Period",
+                "year": fp.year,
+                "period_number": fp.period_number,
+                "start_date": str(fp.start_date),
+                "end_date": str(fp.end_date),
+            }
+        )
         assert not form.is_valid()
         assert "period_number" in form.errors
         assert "already exists in this organization" in str(form.errors["period_number"])
@@ -238,11 +246,13 @@ class TestAllFormsValidation:
     def test_budget_form_zero_or_negative_amount_rejected(self, org_and_masters):
         cc = org_and_masters["cc"]
         fp = org_and_masters["fp"]
-        form = BudgetAdminForm(data={
-            "cost_center": cc.id,
-            "fiscal_period": fp.id,
-            "allocated_amount": "0.00",
-        })
+        form = BudgetAdminForm(
+            data={
+                "cost_center": cc.id,
+                "fiscal_period": fp.id,
+                "allocated_amount": "0.00",
+            }
+        )
         assert not form.is_valid()
         assert "allocated_amount" in form.errors
         assert "greater than zero" in str(form.errors["allocated_amount"])
@@ -255,11 +265,13 @@ class TestAllFormsValidation:
             fiscal_period=fp,
             allocated_amount=Decimal("50000.00"),
         )
-        form = BudgetAdminForm(data={
-            "cost_center": cc.id,
-            "fiscal_period": fp.id,
-            "allocated_amount": "75000.00",
-        })
+        form = BudgetAdminForm(
+            data={
+                "cost_center": cc.id,
+                "fiscal_period": fp.id,
+                "allocated_amount": "75000.00",
+            }
+        )
         assert not form.is_valid()
         assert "cost_center" in form.errors
         assert "already exists" in str(form.errors["cost_center"])
@@ -275,21 +287,25 @@ class TestAllFormsValidation:
 
     def test_user_form_invalid_email_format(self, org_and_masters):
         role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-        form = UserAdminForm(data={
-            "email": "invalid-email-address",
-            "role": role.id,
-        })
+        form = UserAdminForm(
+            data={
+                "email": "invalid-email-address",
+                "role": role.id,
+            }
+        )
         assert not form.is_valid()
         assert "email" in form.errors
         assert "Enter a valid email address." in str(form.errors["email"])
 
     def test_user_form_invalid_phone_format(self, org_and_masters):
         role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-        form = UserAdminForm(data={
-            "email": "user@example.com",
-            "role": role.id,
-            "phone_number": "abc-not-a-phone",
-        })
+        form = UserAdminForm(
+            data={
+                "email": "user@example.com",
+                "role": role.id,
+                "phone_number": "abc-not-a-phone",
+            }
+        )
         assert not form.is_valid()
         assert "phone_number" in form.errors
         assert "Enter a valid phone number." in str(form.errors["phone_number"])
@@ -305,13 +321,15 @@ class TestAllFormsValidation:
 
     def test_policy_form_cross_field_min_greater_than_max(self, org_and_masters):
         org = org_and_masters["org"]
-        form = PolicyAdminForm(data={
-            "organization": org.id,
-            "name": "High Value PR Policy",
-            "module": ApprovalPolicy.MODULE_PR,
-            "min_amount": "50000.00",
-            "max_amount": "10000.00",
-        })
+        form = PolicyAdminForm(
+            data={
+                "organization": org.id,
+                "name": "High Value PR Policy",
+                "module": ApprovalPolicy.MODULE_PR,
+                "min_amount": "50000.00",
+                "max_amount": "10000.00",
+            }
+        )
         assert not form.is_valid()
         assert "min_amount" in form.errors
         assert "cannot be greater than maximum amount" in str(form.errors["min_amount"])
@@ -319,42 +337,55 @@ class TestAllFormsValidation:
     def test_policy_form_exception_routing_validation(self, org_and_masters):
         org = org_and_masters["org"]
         # Exception routing enabled without required exception approver role
-        form = PolicyAdminForm(data={
-            "organization": org.id,
-            "name": "Exception PR Policy",
-            "module": ApprovalPolicy.MODULE_PR,
-            "min_amount": "0.00",
-            "has_exception_routing": True,
-            "exception_amount_threshold": "-500.00",
-            "exception_escalation_time_hours": "0",
-        })
+        form = PolicyAdminForm(
+            data={
+                "organization": org.id,
+                "name": "Exception PR Policy",
+                "module": ApprovalPolicy.MODULE_PR,
+                "min_amount": "0.00",
+                "has_exception_routing": True,
+                "exception_amount_threshold": "-500.00",
+                "exception_escalation_time_hours": "0",
+            }
+        )
         assert not form.is_valid()
         assert "exception_approver_role" in form.errors
-        assert "Exception Approver Role is required when exception routing is enabled." in str(form.errors["exception_approver_role"])
+        assert "Exception Approver Role is required when exception routing is enabled." in str(
+            form.errors["exception_approver_role"]
+        )
         assert "exception_amount_threshold" in form.errors
-        assert "Exception Amount Threshold cannot be negative." in str(form.errors["exception_amount_threshold"])
+        assert "Exception Amount Threshold cannot be negative." in str(
+            form.errors["exception_amount_threshold"]
+        )
         assert "exception_escalation_time_hours" in form.errors
-        assert "Escalation Window must be at least 1 hour." in str(form.errors["exception_escalation_time_hours"])
+        assert "Escalation Window must be at least 1 hour." in str(
+            form.errors["exception_escalation_time_hours"]
+        )
 
     def test_policy_form_steps_data_validation(self, org_and_masters):
         import json
+
         org = org_and_masters["org"]
         # Step with missing role, negative limit, and zero escalation hours
-        invalid_steps = json.dumps([
-            {
-                "step_number": 1,
-                "role_id": "",
-                "approval_limit": "-100.00",
-                "escalation_hours": 0,
+        invalid_steps = json.dumps(
+            [
+                {
+                    "step_number": 1,
+                    "role_id": "",
+                    "approval_limit": "-100.00",
+                    "escalation_hours": 0,
+                }
+            ]
+        )
+        form = PolicyAdminForm(
+            data={
+                "organization": org.id,
+                "name": "Steps Validation Policy",
+                "module": ApprovalPolicy.MODULE_PR,
+                "min_amount": "0.00",
+                "steps_data": invalid_steps,
             }
-        ])
-        form = PolicyAdminForm(data={
-            "organization": org.id,
-            "name": "Steps Validation Policy",
-            "module": ApprovalPolicy.MODULE_PR,
-            "min_amount": "0.00",
-            "steps_data": invalid_steps,
-        })
+        )
         assert not form.is_valid()
         assert "steps_data" in form.errors
         err_str = str(form.errors["steps_data"])
@@ -366,6 +397,7 @@ class TestAllFormsValidation:
         import json
 
         from apps.accounts.models import Role
+
         org = org_and_masters["org"]
         role = Role.objects.first()
         policy = ApprovalPolicy.objects.create(
@@ -377,24 +409,29 @@ class TestAllFormsValidation:
             is_active=True,
             status=ApprovalPolicy.STATUS_ACTIVE,
         )
-        valid_steps = json.dumps([
-            {
-                "step_number": 1,
-                "role_id": str(role.id),
-                "approval_limit": "50000.00",
-                "escalation_hours": 24,
-            }
-        ])
-        form = PolicyAdminForm(instance=policy, data={
-            "organization": org.id,
-            "name": "Original Policy Name Updated",
-            "module": ApprovalPolicy.MODULE_PR,
-            "min_amount": "0.00",
-            "max_amount": "100000.00",
-            "is_active": True,
-            "status": ApprovalPolicy.STATUS_ACTIVE,
-            "steps_data": valid_steps,
-        })
+        valid_steps = json.dumps(
+            [
+                {
+                    "step_number": 1,
+                    "role_id": str(role.id),
+                    "approval_limit": "50000.00",
+                    "escalation_hours": 24,
+                }
+            ]
+        )
+        form = PolicyAdminForm(
+            instance=policy,
+            data={
+                "organization": org.id,
+                "name": "Original Policy Name Updated",
+                "module": ApprovalPolicy.MODULE_PR,
+                "min_amount": "0.00",
+                "max_amount": "100000.00",
+                "is_active": True,
+                "status": ApprovalPolicy.STATUS_ACTIVE,
+                "steps_data": valid_steps,
+            },
+        )
         assert form.is_valid(), form.errors
         updated_policy = form.save()
         assert updated_policy.name == "Original Policy Name Updated"

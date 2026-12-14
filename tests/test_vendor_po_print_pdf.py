@@ -244,4 +244,3 @@ def test_bug_036_idor_protection_preserved(client, po_test_env):
     url = reverse("vendor_purchase_order_detail", kwargs={"po_id": po.id})
     resp = client.get(url)
     assert resp.status_code == 403
-

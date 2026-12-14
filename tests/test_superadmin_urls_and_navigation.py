@@ -82,4 +82,3 @@ class TestSuperadminURLsAndNavigation:
         assert 'href="/vendors/"' not in content
         assert 'href="/reports/hub/"' not in content
         assert 'href="/invoices/settings/tolerances/"' not in content
-

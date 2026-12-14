@@ -32,19 +32,16 @@ class CachedModelBackend(ModelBackend):
                 return cached_user if self.user_can_authenticate(cached_user) else None
 
         try:
-            user = (
-                UserModel._default_manager.select_related(
-                    "role",
-                    "organization",
-                    "department",
-                    "department__organization",
-                    "cost_center",
-                    "cost_center__department",
-                    "cost_center__department__organization",
-                    "vendor",
-                )
-                .get(pk=user_id)
-            )
+            user = UserModel._default_manager.select_related(
+                "role",
+                "organization",
+                "department",
+                "department__organization",
+                "cost_center",
+                "cost_center__department",
+                "cost_center__department__organization",
+                "vendor",
+            ).get(pk=user_id)
         except UserModel.DoesNotExist:
             return None
 

@@ -24,12 +24,8 @@ from apps.vendors.models import Vendor, VendorCategory
 @pytest.fixture
 def amendment_workflow_env(db):
     org = Organization.objects.create(name="Enterprise Global", code="ENT-GLB")
-    dept = Department.objects.create(
-        organization=org, name="IT Operations", code="IT-OPS"
-    )
-    cc = CostCenter.objects.create(
-        department=dept, code="CC-IT-900", name="Infrastructure"
-    )
+    dept = Department.objects.create(organization=org, name="IT Operations", code="IT-OPS")
+    cc = CostCenter.objects.create(department=dept, code="CC-IT-900", name="Infrastructure")
 
     now = timezone.now().date()
     period = FiscalPeriod.objects.create(
@@ -178,9 +174,7 @@ def test_request_po_amendment_sets_pending_and_notifies_managers(
     assert po.version == 1
 
     # AuditLog must record pending amendment request (AuditLog orders by -timestamp, so first() is newest)
-    log = AuditLog.objects.filter(
-        target_model="PurchaseOrder", target_object_id=str(po.id)
-    ).first()
+    log = AuditLog.objects.filter(target_model="PurchaseOrder", target_object_id=str(po.id)).first()
     assert log is not None
     assert log.new_state["status"] == PurchaseOrder.STATUS_AMENDMENT_PENDING
 
@@ -349,8 +343,7 @@ def test_po_amendment_rejection_reverts_po_status(amendment_workflow_env):
 
     assert amendment.status == POAmendment.STATUS_REJECTED
     assert (
-        amendment.rejection_reason
-        == "Budget freeze: Q4 expansion rejected by finance committee."
+        amendment.rejection_reason == "Budget freeze: Q4 expansion rejected by finance committee."
     )
     assert amendment.approved_by == env["manager1"]
 

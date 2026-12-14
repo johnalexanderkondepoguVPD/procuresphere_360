@@ -39,16 +39,34 @@ def world(db):
 
     cc1 = CostCenter.objects.create(name="IT Ops", code="CC-IT-01", department=dept1)
 
-    role_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
-    role_requester, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_dept_approver, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"})
-    role_procexec, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    role_procmgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    role_finance, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
-    role_receiver, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"})
-    role_legal, _ = Role.objects.get_or_create(code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"})
+    role_admin, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
+    role_requester, _ = Role.objects.get_or_create(
+        code=Role.REQUESTER, defaults={"name": "Requester"}
+    )
+    role_dept_approver, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Dept Approver"}
+    )
+    role_procexec, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    role_procmgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    role_finance, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance AP"}
+    )
+    role_receiver, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"}
+    )
+    role_legal, _ = Role.objects.get_or_create(
+        code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"}
+    )
     role_auditor, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
-    role_vendor, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    role_vendor, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
 
     admin_user = User.objects.create_user(
         email="admin@hpe.com",
@@ -181,15 +199,20 @@ def test_def_001_mark_invoice_paid_strictly_requires_ready_for_payment(world):
         status=SupplierInvoice.STATUS_APPROVAL,
     )
     with pytest.raises(ValidationError) as exc:
-        mark_invoice_paid_service(invoice=invoice, user=world["finance"], payment_reference="PAY-001")
+        mark_invoice_paid_service(
+            invoice=invoice, user=world["finance"], payment_reference="PAY-001"
+        )
     assert "READY_FOR_PAYMENT" in str(exc.value)
 
     # Transition to READY_FOR_PAYMENT -> payment succeeds
     invoice.status = SupplierInvoice.STATUS_READY_FOR_PAYMENT
     invoice.save(update_fields=["status"])
-    paid_inv = mark_invoice_paid_service(invoice=invoice, user=world["finance"], payment_reference="PAY-001")
+    paid_inv = mark_invoice_paid_service(
+        invoice=invoice, user=world["finance"], payment_reference="PAY-001"
+    )
     assert paid_inv.status == SupplierInvoice.STATUS_PAID
     from apps.invoices.models import PaymentStatus
+
     assert PaymentStatus.objects.filter(invoice=paid_inv, payment_reference="PAY-001").exists()
 
 
@@ -243,12 +266,16 @@ def test_def_004_finance_cannot_reject_pr_during_manager_review(world):
 
     client = APIClient()
     client.force_authenticate(user=world["finance"])
-    res = client.post(f"/api/v1/requisitions/{pr.id}/reject/", {"reason": "Not approved by finance"})
+    res = client.post(
+        f"/api/v1/requisitions/{pr.id}/reject/", {"reason": "Not approved by finance"}
+    )
     assert res.status_code == status.HTTP_403_FORBIDDEN
 
     # Dept approver CAN reject during manager review
     client.force_authenticate(user=world["dept_approver"])
-    res = client.post(f"/api/v1/requisitions/{pr.id}/reject/", {"reason": "Over budget for department"})
+    res = client.post(
+        f"/api/v1/requisitions/{pr.id}/reject/", {"reason": "Over budget for department"}
+    )
     assert res.status_code == status.HTTP_200_OK
     pr.refresh_from_db()
     assert pr.status == PurchaseRequisition.STATUS_REJECTED
@@ -297,12 +324,20 @@ def test_def_005_multi_level_pr_approval_sequence_enforced(world):
     assert "step 1" in str(exc.value).lower()
 
     # Dept Approver approves Step 1 -> advances
-    pr_after_step1 = approve_purchase_requisition_service(requisition=pr, approver=world["dept_approver"])
-    assert pr_after_step1.status in [PurchaseRequisition.STATUS_MANAGER_REVIEW, PurchaseRequisition.STATUS_BUDGET_REVIEW]
+    pr_after_step1 = approve_purchase_requisition_service(
+        requisition=pr, approver=world["dept_approver"]
+    )
+    assert pr_after_step1.status in [
+        PurchaseRequisition.STATUS_MANAGER_REVIEW,
+        PurchaseRequisition.STATUS_BUDGET_REVIEW,
+    ]
 
     # Step 2: Proc Mgr can now approve
     pr_after_step2 = approve_purchase_requisition_service(requisition=pr, approver=world["procmgr"])
-    assert pr_after_step2.status in [PurchaseRequisition.STATUS_APPROVED, PurchaseRequisition.STATUS_BUDGET_REVIEW]
+    assert pr_after_step2.status in [
+        PurchaseRequisition.STATUS_APPROVED,
+        PurchaseRequisition.STATUS_BUDGET_REVIEW,
+    ]
 
 
 # =========================================================================
@@ -392,7 +427,9 @@ def test_def_008_vendor_risk_safe_read_for_finance_and_legal(world):
 def test_def_009_trailing_whitespace_in_password_preserved():
     from apps.accounts.serializers import LoginRequestSerializer
 
-    serializer = LoginRequestSerializer(data={"email": "test@hpe.com", "password": "Password123!   "})
+    serializer = LoginRequestSerializer(
+        data={"email": "test@hpe.com", "password": "Password123!   "}
+    )
     assert serializer.is_valid()
     assert serializer.validated_data["password"] == "Password123!   "
 
@@ -670,7 +707,9 @@ def test_def_030_root_superadmin_can_open_org_create(world):
 # DEF-034 (Low): Error message unwraps Python list repr into plain text
 # =========================================================================
 def test_def_034_clean_error_message_helper():
-    err_list = ValidationError(["Invalid file content for .docx. The file does not have a valid ZIP/OpenXML container."])
+    err_list = ValidationError(
+        ["Invalid file content for .docx. The file does not have a valid ZIP/OpenXML container."]
+    )
     cleaned = _clean_error_message(err_list)
     assert not cleaned.startswith("['")
     assert not cleaned.endswith("']")

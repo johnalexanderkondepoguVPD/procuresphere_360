@@ -122,7 +122,10 @@ class TestVendorScorecardIntegration:
         html = resp.content.decode("utf-8")
 
         # Scorecard section elements
-        assert "Supplier Performance &amp; Scorecard" in html or "Supplier Performance & Scorecard" in html
+        assert (
+            "Supplier Performance &amp; Scorecard" in html
+            or "Supplier Performance & Scorecard" in html
+        )
         assert "2026-Q3" in html
         assert "93.9" in html
         assert "Tier 1 / Preferred" in html
@@ -140,7 +143,10 @@ class TestVendorScorecardIntegration:
         assert resp.status_code == 200
         html = resp.content.decode("utf-8")
 
-        assert "Supplier Performance &amp; Scorecard" in html or "Supplier Performance & Scorecard" in html
+        assert (
+            "Supplier Performance &amp; Scorecard" in html
+            or "Supplier Performance & Scorecard" in html
+        )
         assert "No published scorecard evaluation yet" in html
 
     def test_vendor_performance_history_view(self, vendor_scorecard_setup):
@@ -163,7 +169,10 @@ class TestVendorScorecardIntegration:
         assert "Outstanding fulfillment and SLA compliance throughout Q3." in html
 
         # SLA Snapshot
-        assert "Contract SLA Fulfillment &amp; Compliance Snapshots" in html or "Contract SLA Fulfillment & Compliance Snapshots" in html
+        assert (
+            "Contract SLA Fulfillment &amp; Compliance Snapshots" in html
+            or "Contract SLA Fulfillment & Compliance Snapshots" in html
+        )
         assert "OVERALL" in html
         assert "0 Breaches" in html
 

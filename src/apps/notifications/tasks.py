@@ -23,7 +23,9 @@ def test_celery_beat_task():
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
-def send_user_welcome_email_task(self, user_id: str, temporary_password: str, login_url: str = None):
+def send_user_welcome_email_task(
+    self, user_id: str, temporary_password: str, login_url: str = None
+):
     """
     Celery task to asynchronously send the user welcome email.
     """
@@ -46,6 +48,7 @@ def send_user_welcome_email_task(self, user_id: str, temporary_password: str, lo
         return "FAILED"
     except Exception as exc:
         from celery.exceptions import Retry
+
         if isinstance(exc, Retry):
             raise
         logger.error("Unexpected error in send_user_welcome_email_task: %s", exc)
@@ -69,4 +72,3 @@ def scan_overdue_approvals_and_escalate():
 def scan_overdue_approvals_and_escalate_alias():
     """Alias for Celery Beat schedule compatibility."""
     return scan_overdue_approvals_and_escalate()
-

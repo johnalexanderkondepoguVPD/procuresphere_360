@@ -19,12 +19,13 @@ from apps.vendors.services import issue_vendor_credentials_service
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.regression]
 
-import django.db.backends.postgresql.base as _pg_check
-import django.db.backends.sqlite3.base as _sqlite_check
+import django.db.backends.postgresql.base as _pg_check  # noqa: E402
+import django.db.backends.sqlite3.base as _sqlite_check  # noqa: E402
 
 
 def _is_sqlite():
     from django.db import connection
+
     return "sqlite" in connection.vendor
 
 
@@ -105,7 +106,9 @@ def test_migration_fixes_issue_credentials_and_keeps_column_and_data(procurement
                 [str(w["vendor_a"].id)],
             )
         with connection.cursor() as cur:
-            cur.execute("SET CONSTRAINTS ALL IMMEDIATE")  # flush deferred FK checks of the raw insert
+            cur.execute(
+                "SET CONSTRAINTS ALL IMMEDIATE"
+            )  # flush deferred FK checks of the raw insert
         _run_migration()
         assert _column_nullable("legacy_drift_notes") is True  # constraint relaxed, column retained
 

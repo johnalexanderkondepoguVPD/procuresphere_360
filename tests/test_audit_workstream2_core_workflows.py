@@ -258,7 +258,9 @@ def test_pr_08_fail_closed_on_missing_policy(base_org_and_users):
 
 
 @pytest.mark.django_db
-def test_smk_pr_050_multi_step_approval_and_smk_ap_005_role_validation(base_org_and_users, db_roles):
+def test_smk_pr_050_multi_step_approval_and_smk_ap_005_role_validation(
+    base_org_and_users, db_roles
+):
     """
     SMK-PR-050: Multi-step approval chain: Step 1 approval keeps PR in MANAGER_REVIEW;
     final step transitions to APPROVED.

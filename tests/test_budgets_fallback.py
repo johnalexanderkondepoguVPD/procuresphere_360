@@ -36,7 +36,9 @@ def test_budget_fallback_when_fiscal_period_exists_but_no_budget():
     assert not Budget.objects.filter(cost_center=cc).exists()
 
     # 1. Test validate_budget_availability_service
-    budget = validate_budget_availability_service(cost_center=cc, amount=Decimal("150.00"), today=today)
+    budget = validate_budget_availability_service(
+        cost_center=cc, amount=Decimal("150.00"), today=today
+    )
     assert budget is not None
     assert budget.fiscal_period == fp
     assert budget.allocated_amount == Decimal("1000000.00")
@@ -46,7 +48,9 @@ def test_budget_fallback_when_fiscal_period_exists_but_no_budget():
     Budget.objects.filter(cost_center=cc).delete()
 
     role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    user = User.objects.create_user(email="budget_tester@test.com", password="Password123!", role=role, organization=org)
+    user = User.objects.create_user(
+        email="budget_tester@test.com", password="Password123!", role=role, organization=org
+    )
     pr = PurchaseRequisition.objects.create(
         requester=user,
         department=dept,

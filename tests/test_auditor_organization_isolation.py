@@ -49,12 +49,20 @@ def multi_org_audit_setup(db):
     cc_b = CostCenter.objects.create(code="CC-FIN-01", name="Finance Infra", department=dept_b)
 
     role_auditor, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
-    role_super, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
-    role_mgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    role_super, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
+    role_mgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     role_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    role_finance, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
+    role_finance, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance AP"}
+    )
     role_vendor, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor"})
-    role_stores, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"})
+    role_stores, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"}
+    )
 
     auditor_a = User.objects.create_user(
         email="auditor.a@hpe.com",
@@ -277,14 +285,19 @@ class TestAuditorRoleAccessEnforcement:
         res = client.get(reverse("auditor_dashboard"))
         assert res.status_code == 200
 
-    @pytest.mark.parametrize("role_key", [
-        "finance_a",
-        "manager_a",
-        "requester_a",
-        "vendor_user",
-        "stores_user",
-    ])
-    def test_unauthorized_roles_denied_dashboard_access(self, client, multi_org_audit_setup, role_key):
+    @pytest.mark.parametrize(
+        "role_key",
+        [
+            "finance_a",
+            "manager_a",
+            "requester_a",
+            "vendor_user",
+            "stores_user",
+        ],
+    )
+    def test_unauthorized_roles_denied_dashboard_access(
+        self, client, multi_org_audit_setup, role_key
+    ):
         user = multi_org_audit_setup[role_key]
         client.force_login(user)
 
@@ -308,11 +321,19 @@ class TestAuditorOrganizationDataIsolation:
 
         logs_a = get_audit_logs(organization=org_a)
         assert logs_a["total_count"] == 2
-        assert all(str(log.target_object_id) in [str(multi_org_audit_setup["pr_a"].id), str(multi_org_audit_setup["po_a"].id)] for log in logs_a["logs"])
+        assert all(
+            str(log.target_object_id)
+            in [str(multi_org_audit_setup["pr_a"].id), str(multi_org_audit_setup["po_a"].id)]
+            for log in logs_a["logs"]
+        )
 
         logs_b = get_audit_logs(organization=org_b)
         assert logs_b["total_count"] == 2
-        assert all(str(log.target_object_id) in [str(multi_org_audit_setup["pr_b"].id), str(multi_org_audit_setup["vendor_b"].id)] for log in logs_b["logs"])
+        assert all(
+            str(log.target_object_id)
+            in [str(multi_org_audit_setup["pr_b"].id), str(multi_org_audit_setup["vendor_b"].id)]
+            for log in logs_b["logs"]
+        )
 
     def test_auditor_cannot_see_other_org_logs_via_api(self, client, multi_org_audit_setup):
         auditor_a = multi_org_audit_setup["auditor_a"]
@@ -346,7 +367,11 @@ class TestAuditorOrganizationDataIsolation:
             f"/api/v1/audit/logs/lifecycle/?entity_type=PurchaseRequisition&identifier={multi_org_audit_setup['pr_b'].id}"
         )
         assert res_cross.status_code == 403
-        assert "access to cross-organization" in res_cross.json().get("error", {}).get("message", "").lower() or "forbidden" in str(res_cross.json()).lower()
+        assert (
+            "access to cross-organization"
+            in res_cross.json().get("error", {}).get("message", "").lower()
+            or "forbidden" in str(res_cross.json()).lower()
+        )
 
     def test_auditor_cross_organization_entity_trail_denied(self, client, multi_org_audit_setup):
         auditor_a = multi_org_audit_setup["auditor_a"]
