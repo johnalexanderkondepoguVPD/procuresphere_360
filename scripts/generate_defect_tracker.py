@@ -920,9 +920,9 @@ for ws in wb.worksheets:
         for cell in col:
             val_str = str(cell.value or "")
             lines = val_str.split("\n")
-            for l in lines:
-                if len(l) > max_len:
-                    max_len = len(l)
+            for line in lines:
+                if len(line) > max_len:
+                    max_len = len(line)
         ws.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 48)
 
 # Specific custom widths for readability

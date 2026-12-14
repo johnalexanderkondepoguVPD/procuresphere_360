@@ -6,12 +6,12 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 import django
 
 django.setup()
-import re
+import re  # noqa: E402
 
-from django.test import RequestFactory
+from django.test import RequestFactory  # noqa: E402
 
-from apps.accounts.models import User
-from apps.audit.views import (
+from apps.accounts.models import User  # noqa: E402
+from apps.audit.views import (  # noqa: E402
     _get_auditor_org,
     audit_approvals_view,
     audit_contract_changes_view,

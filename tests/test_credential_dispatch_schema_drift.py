@@ -19,8 +19,8 @@ from apps.vendors.services import issue_vendor_credentials_service
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.regression]
 
-import django.db.backends.postgresql.base as _pg_check
-import django.db.backends.sqlite3.base as _sqlite_check
+import django.db.backends.postgresql.base as _pg_check  # noqa: E402
+import django.db.backends.sqlite3.base as _sqlite_check  # noqa: E402
 
 
 def _is_sqlite():
