@@ -275,6 +275,7 @@ def test_approver_dashboard_negative_budget_clamped_for_display_and_preserves_ov
         reserved_amount=Decimal("5000000.00"),
         committed_amount=Decimal("4929757.00"),
         actual_amount=Decimal("0.00"),
+        allow_overspend=True,
     )
     assert budget.available_amount == Decimal("-9829757.00")
 

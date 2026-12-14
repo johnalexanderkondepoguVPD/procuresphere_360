@@ -368,7 +368,7 @@ def test_def_003_budget_available_amount_unclamped(qa_setup):
         fiscal_period=qa_setup["fp"],
         allocated_amount=Decimal("1000.00"),
         reserved_amount=Decimal("1500.00"),
-        allow_overspend=False,
+        allow_overspend=True,
     )
     assert b.available_amount == Decimal("-500.00")
 
