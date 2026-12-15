@@ -3,6 +3,7 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.models import Role
+from apps.core.validators import validate_no_html_or_script
 
 from .models import CostCenter, Department, Organization
 
@@ -29,6 +30,12 @@ class DepartmentSerializer(serializers.ModelSerializer):
         model = Department
         fields = "__all__"
 
+    def validate_name(self, value):
+        return validate_no_html_or_script(value, "Department name")
+
+    def validate_description(self, value):
+        return validate_no_html_or_script(value, "Department description")
+
     def validate(self, attrs):
         code = attrs.get("code", getattr(self.instance, "code", None))
         org = attrs.get("organization", getattr(self.instance, "organization", None))
@@ -48,6 +55,12 @@ class CostCenterSerializer(serializers.ModelSerializer):
     class Meta:
         model = CostCenter
         fields = "__all__"
+
+    def validate_name(self, value):
+        return validate_no_html_or_script(value, "Department name")
+
+    def validate_description(self, value):
+        return validate_no_html_or_script(value, "Department description")
 
     def validate(self, attrs):
         code = attrs.get("code", getattr(self.instance, "code", None))

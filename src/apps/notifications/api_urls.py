@@ -4,6 +4,8 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
+
+from apps.audit.permissions import AuditorReadOnlyPermission
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 
@@ -130,7 +132,7 @@ class NotificationSerializer(serializers.ModelSerializer):
 class NotificationViewSet(viewsets.ModelViewSet):
     queryset = Notification.objects.select_related("recipient").all()
     serializer_class = NotificationSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AuditorReadOnlyPermission]
     search_fields = ["title", "message"]
     ordering_fields = ["created_at", "is_read", "notification_type"]
 

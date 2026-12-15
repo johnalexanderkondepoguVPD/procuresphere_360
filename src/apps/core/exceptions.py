@@ -169,6 +169,7 @@ def custom_exception_handler(exc, context):
             status.HTTP_403_FORBIDDEN,
         ):
             error_code = "NOT_AUTHENTICATED"
+            response.status_code = status.HTTP_401_UNAUTHORIZED
         elif isinstance(exc, PermissionDenied) or status_code == status.HTTP_403_FORBIDDEN:
             error_code = "PERMISSION_DENIED"
         elif (

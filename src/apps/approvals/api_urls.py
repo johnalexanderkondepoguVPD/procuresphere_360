@@ -248,8 +248,8 @@ class ApprovalStepViewSet(viewsets.ModelViewSet):
             )
 
     def destroy(self, request, *args, **kwargs):
+        self.get_object()
         # Controlled transition: Preserve step history for governance/audit (Rule 5)
-        # HTTP 204 returned without hard-deleting the underlying step record
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -592,7 +592,7 @@ class ApprovalActionViewSet(viewsets.ReadOnlyModelViewSet):
             return denied_response
 
         action_obj = self.get_object()
-        comment_text = str(request.data.get("comment", "")).strip()
+        comment_text = str(request.data.get("comments") or request.data.get("comment") or "").strip()
         if not comment_text:
             return Response(
                 {"error": {"code": "VALIDATION_ERROR", "message": "Comment text cannot be empty."}},

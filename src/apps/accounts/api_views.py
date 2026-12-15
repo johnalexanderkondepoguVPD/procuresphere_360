@@ -575,6 +575,7 @@ class UserViewSet(viewsets.ModelViewSet):
 class RoleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     queryset = Role.objects.all()
     serializer_class = RoleSerializer
+    search_fields = ["code", "name", "description"]
 
     def get_permissions(self):
         from .permissions import IsNotVendorUser
