@@ -6,8 +6,6 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-logger = logging.getLogger(__name__)
-
 from apps.accounts.models import User
 from apps.approvals.models import ApprovalAction, ApprovalPolicy
 from apps.approvals.services import evaluate_approval_chain, record_approval_action_service
@@ -23,6 +21,8 @@ from apps.notifications.models import Notification
 from apps.organization.models import CostCenter, Department
 
 from .models import PRAttachment, PRLine, PurchaseRequisition
+
+logger = logging.getLogger(__name__)
 
 
 @transaction.atomic

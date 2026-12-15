@@ -592,7 +592,9 @@ class ApprovalActionViewSet(viewsets.ReadOnlyModelViewSet):
             return denied_response
 
         action_obj = self.get_object()
-        comment_text = str(request.data.get("comments") or request.data.get("comment") or "").strip()
+        comment_text = str(
+            request.data.get("comments") or request.data.get("comment") or ""
+        ).strip()
         if not comment_text:
             return Response(
                 {"error": {"code": "VALIDATION_ERROR", "message": "Comment text cannot be empty."}},
