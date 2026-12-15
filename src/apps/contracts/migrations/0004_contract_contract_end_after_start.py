@@ -8,17 +8,14 @@ def _flag_invalid_contract_dates(apps, schema_editor):
     if schema_editor.connection.vendor != "postgresql":
         return
     with schema_editor.connection.cursor() as cur:
-        cur.execute(
-            """
+        cur.execute("""
             UPDATE contracts_contract
             SET end_date = start_date + 1,
                 updated_at = now()
             WHERE end_date <= start_date
               AND status = 'DRAFT';
-            """
-        )
-        cur.execute(
-            """
+            """)
+        cur.execute("""
             UPDATE contracts_contractversion cv
             SET end_date = cv.start_date + 1,
                 updated_at = now()
@@ -26,8 +23,7 @@ def _flag_invalid_contract_dates(apps, schema_editor):
             WHERE cv.contract_id = c.id
               AND c.status = 'DRAFT'
               AND cv.end_date <= cv.start_date;
-            """
-        )
+            """)
         cur.execute(
             "SELECT contract_number, start_date, end_date FROM contracts_contract WHERE end_date <= start_date;"
         )
@@ -54,7 +50,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="contract",
             constraint=models.CheckConstraint(
-                condition=models.Q(("end_date__gt", models.F("start_date"))),
+                check=models.Q(("end_date__gt", models.F("start_date"))),
                 name="contract_end_after_start",
             ),
         ),

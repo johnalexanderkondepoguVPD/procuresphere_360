@@ -52,7 +52,9 @@ def get_axes_client_ip(request):
         pass
     x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+        first_ip = x_forwarded_for.split(",")[0].strip()
+        if first_ip:
+            return first_ip
     return request.META.get("REMOTE_ADDR")
 
 

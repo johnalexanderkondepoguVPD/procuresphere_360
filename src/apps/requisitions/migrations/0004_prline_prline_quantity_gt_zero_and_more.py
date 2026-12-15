@@ -8,8 +8,7 @@ def _guard_invalid_prline_values(apps, schema_editor):
     if schema_editor.connection.vendor != "postgresql":
         return
     with schema_editor.connection.cursor() as cur:
-        cur.execute(
-            """
+        cur.execute("""
             DELETE FROM requisitions_prline pl
             USING requisitions_purchaserequisition pr
             WHERE pl.requisition_id = pr.id
@@ -17,8 +16,7 @@ def _guard_invalid_prline_values(apps, schema_editor):
               AND pr.total_amount = 0
               AND (pl.quantity <= 0 OR pl.estimated_unit_price <= 0)
               AND NOT EXISTS (SELECT 1 FROM orders_purchaseorder po WHERE po.requisition_id = pr.id);
-            """
-        )
+            """)
         cur.execute(
             "SELECT pr.pr_number, pl.id FROM requisitions_prline pl "
             "JOIN requisitions_purchaserequisition pr ON pr.id = pl.requisition_id "
@@ -45,13 +43,13 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="prline",
             constraint=models.CheckConstraint(
-                condition=models.Q(("quantity__gt", 0)), name="prline_quantity_gt_zero"
+                check=models.Q(("quantity__gt", 0)), name="prline_quantity_gt_zero"
             ),
         ),
         migrations.AddConstraint(
             model_name="prline",
             constraint=models.CheckConstraint(
-                condition=models.Q(("estimated_unit_price__gt", 0)),
+                check=models.Q(("estimated_unit_price__gt", 0)),
                 name="prline_unit_price_gt_zero",
             ),
         ),
