@@ -143,20 +143,20 @@
     <div class="card border-0 shadow-sm rounded-3 bg-white mb-4 p-3">
         <div class="row g-2 align-items-center">
             <div class="col-12 col-md-3">
-                <label class="form-label small text-muted mb-1 fw-semibold">Search Supplier</label>
+                <label for="filterSearch" class="form-label small text-muted mb-1 fw-semibold">Search Supplier</label>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
                     <input type="text" id="filterSearch" class="form-control form-control-sm border-start-0" placeholder="Vendor name or number..." onkeyup="if(event.key==='Enter') loadPerformanceData(1)">
                 </div>
             </div>
             <div class="col-12 col-md-3">
-                <label class="form-label small text-muted mb-1 fw-semibold">Evaluation Period</label>
+                <label for="filterPeriod" class="form-label small text-muted mb-1 fw-semibold">Evaluation Period</label>
                 <select id="filterPeriod" class="form-select form-select-sm rounded-3" onchange="loadPerformanceData(1)">
                     <option value="">All Periods</option>
                 </select>
             </div>
             <div class="col-12 col-md-2">
-                <label class="form-label small text-muted mb-1 fw-semibold">Performance Status</label>
+                <label for="filterStatus" class="form-label small text-muted mb-1 fw-semibold">Performance Status</label>
                 <select id="filterStatus" class="form-select form-select-sm rounded-3" onchange="loadPerformanceData(1)">
                     <option value="">All Statuses</option>
                     <option value="EXCELLENT">Excellent (&ge; 85)</option>
@@ -165,7 +165,7 @@
                 </select>
             </div>
             <div class="col-12 col-md-2">
-                <label class="form-label small text-muted mb-1 fw-semibold">Category</label>
+                <label for="filterCategory" class="form-label small text-muted mb-1 fw-semibold">Category</label>
                 <select id="filterCategory" class="form-select form-select-sm rounded-3" onchange="loadPerformanceData(1)">
                     <option value="">All Categories</option>
                 </select>
@@ -271,11 +271,11 @@
                 <!-- Selectors -->
                 <div class="row g-3 mb-4 align-items-end">
                     <div class="col-md-5">
-                        <label class="form-label small fw-bold text-muted">Supplier A</label>
+                        <label for="compareVendorA" class="form-label small fw-bold text-muted">Supplier A</label>
                         <select id="compareVendorA" class="form-select form-select-sm rounded-3"></select>
                     </div>
                     <div class="col-md-5">
-                        <label class="form-label small fw-bold text-muted">Supplier B</label>
+                        <label for="compareVendorB" class="form-label small fw-bold text-muted">Supplier B</label>
                         <select id="compareVendorB" class="form-select form-select-sm rounded-3"></select>
                     </div>
                     <div class="col-md-2">

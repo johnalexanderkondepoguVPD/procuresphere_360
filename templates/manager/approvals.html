@@ -113,7 +113,7 @@
                     
                     <!-- Type Selector -->
                     <div style="min-width: 170px;">
-                        <select class="form-select form-select-sm rounded-pill" id="approvalTypeSelect" onchange="filterApprovals()">
+                        <select class="form-select form-select-sm rounded-pill" id="approvalTypeSelect" onchange="filterApprovals()" aria-label="Filter by transaction type">
                             <option value="all">All Transaction Types</option>
                             <option value="pr">Purchase Requisitions (PR)</option>
                             <option value="po_approval">Purchase Orders (PO)</option>
@@ -126,11 +126,11 @@
                         <span class="input-group-text bg-light border-end-0 rounded-start-pill text-muted">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
-                        <input type="text" class="form-control bg-light border-start-0 rounded-end-pill" id="approvalSearchInput" placeholder="Search ref, title, dept, vendor..." oninput="filterApprovals()">
+                        <input type="text" class="form-control bg-light border-start-0 rounded-end-pill" id="approvalSearchInput" placeholder="Search ref, title, dept, vendor..." oninput="filterApprovals()" aria-label="Search approvals">
                     </div>
 
                     <!-- Clear Filters -->
-                    <button class="btn btn-outline-secondary btn-sm rounded-pill px-2" onclick="resetFilters()" title="Reset Filters">
+                    <button class="btn btn-outline-secondary btn-sm rounded-pill px-2" onclick="resetFilters()" title="Reset Filters" aria-label="Reset Filters">
                         <i class="fa-solid fa-filter-circle-xmark"></i>
                     </button>
                 </div>

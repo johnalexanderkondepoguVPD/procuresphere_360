@@ -25,6 +25,8 @@
         rel="stylesheet">
 
     <!-- Font Awesome (self-hosted) -->
+    <link rel="preload" href="{% static 'vendor/fontawesome/webfonts/fa-solid-900.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% static 'vendor/fontawesome/webfonts/fa-regular-400.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
 
     <style>
@@ -914,6 +916,17 @@
             const modal = document.getElementById('legal-modal');
             const closeBtn = document.getElementById('legal-close-btn');
             const tabs = document.querySelectorAll('.legal-tab');
+            const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+            let lastFocusedEl = null;
+
+            function getVisibleFocusable() {
+                if (!modal) return [];
+                return Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(function (el) {
+                    const tabPanel = el.closest('.legal-tab-content');
+                    if (tabPanel && !tabPanel.classList.contains('active')) return false;
+                    return el.offsetParent !== null || window.getComputedStyle(el).position === 'fixed';
+                });
+            }
 
             function switchLegalTab(tabName) {
                 document.querySelectorAll('.legal-tab-content').forEach(function (c) { c.classList.remove('active'); });
@@ -922,14 +935,27 @@
                 const tabBtn = document.getElementById(tabName + '-tab');
                 if (content) content.classList.add('active');
                 if (tabBtn) tabBtn.classList.add('active');
+                if (modal) {
+                    modal.setAttribute('aria-label', tabName === 'terms' ? 'Terms & Conditions' : 'Privacy Policy');
+                }
             }
 
             function openLegal(tab) {
                 if (!modal) return;
+                lastFocusedEl = document.activeElement && document.activeElement !== document.body
+                    ? document.activeElement
+                    : null;
                 modal.classList.add('is-open');
                 modal.setAttribute('aria-hidden', 'false');
                 document.body.style.overflow = 'hidden';
                 if (tab) switchLegalTab(tab);
+                window.requestAnimationFrame(function () {
+                    const activeTab = modal.querySelector('.legal-tab.active');
+                    const focusTarget = activeTab || closeBtn || getVisibleFocusable()[0];
+                    if (focusTarget && typeof focusTarget.focus === 'function') {
+                        focusTarget.focus();
+                    }
+                });
             }
 
             function closeLegal() {
@@ -937,6 +963,10 @@
                 modal.classList.remove('is-open');
                 modal.setAttribute('aria-hidden', 'true');
                 document.body.style.overflow = '';
+                if (lastFocusedEl && typeof lastFocusedEl.focus === 'function' && document.contains(lastFocusedEl)) {
+                    lastFocusedEl.focus();
+                }
+                lastFocusedEl = null;
             }
 
             tabs.forEach(function (tab) {
@@ -955,7 +985,33 @@
                 });
             }
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && modal && modal.classList.contains('is-open')) closeLegal();
+                if (!modal || !modal.classList.contains('is-open')) return;
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeLegal();
+                    return;
+                }
+                if (e.key === 'Tab') {
+                    const focusables = getVisibleFocusable();
+                    if (!focusables.length) {
+                        e.preventDefault();
+                        return;
+                    }
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (!modal.contains(document.activeElement)) {
+                        e.preventDefault();
+                        (e.shiftKey ? last : first).focus();
+                        return;
+                    }
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
             });
         })();
     </script>

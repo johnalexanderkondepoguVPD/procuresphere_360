@@ -53,11 +53,11 @@
             <div class="col-md-4">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" name="search" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search PO #, vendor, buyer, check...">
+                    <input type="text" name="search" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search PO #, vendor, buyer, check..." aria-label="Search PO changes">
                 </div>
             </div>
             <div class="col-md-2">
-                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by PO status">
                     <option value="">-- All Statuses --</option>
                     <option value="ISSUED" {% if status_filter == 'ISSUED' %}selected{% endif %}>ISSUED</option>
                     <option value="ACKNOWLEDGED" {% if status_filter == 'ACKNOWLEDGED' %}selected{% endif %}>ACKNOWLEDGED</option>
@@ -69,14 +69,14 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <select name="version" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="version" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by PO version">
                     <option value="">-- All Versions --</option>
                     <option value="amended" {% if version_filter == 'amended' or version_filter == '>1' %}selected{% endif %}>Amended (v > 1)</option>
                     <option value="1" {% if version_filter == '1' or version_filter == 'original' %}selected{% endif %}>Original (v = 1)</option>
                 </select>
             </div>
             <div class="col-md-2">
-                <select name="compliance" class="form-select form-select-sm" onchange="this.form.submit()">
+                <select name="compliance" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by compliance status">
                     <option value="">-- All Compliance --</option>
                     <option value="AMENDMENT AUDITED" {% if compliance_filter == 'AMENDMENT AUDITED' %}selected{% endif %}>AMENDMENT AUDITED</option>
                 </select>

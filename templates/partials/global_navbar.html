@@ -24,22 +24,24 @@
         <!-- 2. RIGHT SECTION: [ Notification Bell ] [ Profile Icon ] -->
         <div class="d-flex align-items-center gap-2 gap-sm-3 flex-shrink-0 ms-auto global-navbar-right-actions">
             <!-- Notifications Icon with Dynamic Unread Badge -->
-            <a href="{{ notification_url|default:'/notifications/' }}"
-               class="btn global-nav-action-btn sa-nav-action-btn position-relative d-flex align-items-center justify-content-center p-0"
-               title="Notifications"
-               aria-label="Notifications"
-               style="width: 38px; height: 38px; border-radius: 9px; background: #DCE8FA !important; border: 1px solid #B6C9E8 !important; color: #183153 !important;">
-                <i class="fa-solid fa-bell fs-5"></i>
+            <div class="position-relative d-inline-block flex-shrink-0">
+                <a href="{{ notification_url|default:'/notifications/' }}"
+                   class="btn global-nav-action-btn sa-nav-action-btn d-flex align-items-center justify-content-center p-0"
+                   title="Notifications"
+                   aria-label="Notifications{% if unread_notifications_count and unread_notifications_count > 0 %} ({{ unread_notifications_count }} unread){% elif metrics and metrics.unread_notifications and metrics.unread_notifications > 0 %} ({{ metrics.unread_notifications }} unread){% endif %}"
+                   style="width: 38px; height: 38px; border-radius: 9px; background: #DCE8FA !important; border: 1px solid #B6C9E8 !important; color: #183153 !important;">
+                    <i class="fa-solid fa-bell fs-5" aria-hidden="true"></i>
+                </a>
                 {% if unread_notifications_count and unread_notifications_count > 0 %}
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem; min-width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; transform: translate(-45%, -25%) !important;">
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger pe-none" style="font-size: 0.65rem; min-width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; transform: translate(-45%, -25%) !important;" aria-hidden="true">
                     {{ unread_notifications_count }}
                 </span>
                 {% elif metrics and metrics.unread_notifications and metrics.unread_notifications > 0 %}
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem; min-width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; transform: translate(-45%, -25%) !important;">
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger pe-none" style="font-size: 0.65rem; min-width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; transform: translate(-45%, -25%) !important;" aria-hidden="true">
                     {{ metrics.unread_notifications }}
                 </span>
                 {% endif %}
-            </a>
+            </div>
 
             <!-- User Profile Button with Minimal 2-Item Dropdown -->
             {% if user.is_authenticated or request.user.is_authenticated %}

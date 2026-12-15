@@ -402,7 +402,16 @@
                 </tr>
             `).join('');
         } catch (e) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">Failed to load PR oversight queue.</td></tr>`;
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-danger">
+                        <div class="mb-2"><i class="fa-solid fa-triangle-exclamation me-1"></i> Failed to load PR oversight queue.</div>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="loadDashboardPrApprovals()">
+                            <i class="fa-solid fa-rotate-right me-1"></i> Retry
+                        </button>
+                    </td>
+                </tr>
+            `;
         }
     }
 
@@ -565,7 +574,10 @@
             tbody.innerHTML = `
                 <tr>
                     <td colspan="6" class="text-center py-4 text-danger">
-                        <i class="fa-solid fa-triangle-exclamation me-1"></i> Failed to load supplier governance watchlist.
+                        <div class="mb-2"><i class="fa-solid fa-triangle-exclamation me-1"></i> Failed to load supplier governance watchlist.</div>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="loadDashboardWatchlist()">
+                            <i class="fa-solid fa-rotate-right me-1"></i> Retry
+                        </button>
                     </td>
                 </tr>
             `;

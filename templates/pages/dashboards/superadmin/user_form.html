@@ -74,10 +74,10 @@
 
             <!-- Row 3: Password (Optional — auto-generated if blank) with Generator and Copy -->
             <div class="col-12">
-                <label class="form-label fw-semibold text-secondary small">Password <span class="text-muted fw-normal">{% if is_edit %}(Optional — leave blank to keep existing password){% else %}(Optional — auto-generated if blank){% endif %}</span></label>
+                <label for="id_password" class="form-label fw-semibold text-secondary small">Password <span class="text-muted fw-normal">{% if is_edit %}(Optional — leave blank to keep existing password){% else %}(Optional — auto-generated if blank){% endif %}</span></label>
                 <div class="input-group">
                     <input type="password" name="password" class="form-control" id="id_password" placeholder="Enter password or leave blank to auto-generate" autocomplete="new-password">
-                    <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn" title="Show / Hide Password">
+                    <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn" title="Show / Hide Password" aria-label="Show or hide password">
                         <i class="fa-solid fa-eye" id="togglePasswordIcon"></i>
                     </button>
                     <button class="btn btn-outline-primary" type="button" id="generatePasswordBtn" title="Generate Secure Password">
@@ -102,20 +102,20 @@
 
             <!-- Active User Account Switch with Dynamic Status Indicator -->
             <div class="col-12">
-                <label class="form-label fw-semibold text-secondary small">Account Status (Active / Disabled)</label>
+                <label for="id_is_active" class="form-label fw-semibold text-secondary small">Account Status (Active / Disabled)</label>
                 <div class="d-flex align-items-center gap-2 mt-1">
                     <div class="form-check form-switch m-0">
                         {% if is_edit %}
                             {% if form.is_bound %}
-                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" {% if form.is_active.value %}checked{% endif %}>
+                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" {% if form.is_active.value %}checked{% endif %}>
                             {% else %}
-                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" {% if user_obj.is_active %}checked{% endif %}>
+                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" {% if user_obj.is_active %}checked{% endif %}>
                             {% endif %}
                         {% else %}
                             {% if form.is_bound %}
-                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" {% if form.is_active.value %}checked{% endif %}>
+                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" {% if form.is_active.value %}checked{% endif %}>
                             {% else %}
-                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>
+                                <input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" checked>
                             {% endif %}
                         {% endif %}
                     </div>

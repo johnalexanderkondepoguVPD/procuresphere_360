@@ -88,13 +88,13 @@
             <div class="col-12 col-md-3">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-slate-50 border"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" id="poSearchInput" class="form-control" placeholder="Search PO #, vendor, items..." oninput="onPOSearchInput()">
+                    <input type="text" id="poSearchInput" class="form-control" placeholder="Search PO #, vendor, items..." oninput="onPOSearchInput()" aria-label="Search purchase orders">
                 </div>
             </div>
 
             <!-- Status Filter -->
             <div class="col-6 col-md-2">
-                <select id="poStatusFilter" class="form-select form-select-sm" onchange="onPOFilterChange()">
+                <select id="poStatusFilter" class="form-select form-select-sm" onchange="onPOFilterChange()" aria-label="Filter by purchase order status">
                     <option value="">All Order Statuses</option>
                     <option value="ISSUED">Issued</option>
                     <option value="ACKNOWLEDGED">Acknowledged</option>
@@ -108,7 +108,7 @@
 
             <!-- Acknowledgement Filter -->
             <div class="col-6 col-md-2">
-                <select id="poAckFilter" class="form-select form-select-sm" onchange="onPOFilterChange()">
+                <select id="poAckFilter" class="form-select form-select-sm" onchange="onPOFilterChange()" aria-label="Filter by vendor acknowledgement">
                     <option value="">All Acknowledgements</option>
                     <option value="acknowledged">Acknowledged by Vendor</option>
                     <option value="pending">Pending Vendor Ack</option>
@@ -117,7 +117,7 @@
 
             <!-- Amendments Filter -->
             <div class="col-6 col-md-2">
-                <select id="poAmendmentFilter" class="form-select form-select-sm" onchange="onPOFilterChange()">
+                <select id="poAmendmentFilter" class="form-select form-select-sm" onchange="onPOFilterChange()" aria-label="Filter by order amendment version">
                     <option value="">All Versions</option>
                     <option value="true">Amended Orders (V2+)</option>
                     <option value="false">Original Version (V1)</option>
@@ -126,7 +126,7 @@
 
             <!-- Sort Filter -->
             <div class="col-6 col-md-3">
-                <select id="poSortFilter" class="form-select form-select-sm" onchange="onPOFilterChange()">
+                <select id="poSortFilter" class="form-select form-select-sm" onchange="onPOFilterChange()" aria-label="Sort purchase orders">
                     <option value="-created_at">Sort: Newest First</option>
                     <option value="created_at">Sort: Oldest First</option>
                     <option value="-total_amount">Sort: Highest Value</option>
