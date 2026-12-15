@@ -52,7 +52,9 @@ def _require_manage(request):
 
 def _require_publish(request):
     if not can_publish_events(request.user):
-        raise PermissionDenied("Only procurement executives can publish sourcing events.")
+        raise PermissionDenied(
+            "Only procurement executives, procurement managers, or super admins can publish sourcing events."
+        )
 
 
 class SourcingPagination(StandardResultsSetPagination):

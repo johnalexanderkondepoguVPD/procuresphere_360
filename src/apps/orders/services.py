@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -593,7 +593,7 @@ def approve_po_amendment_service(
     if not (
         getattr(approver, "is_superuser", False) or role_code in (Role.PROC_MGR, Role.SUPER_ADMIN)
     ):
-        raise ValidationError(
+        raise PermissionDenied(
             "Permission Denied: Only Procurement Managers or Super Admin can approve PO amendments."
         )
 
@@ -832,7 +832,7 @@ def reject_po_amendment_service(
     if not (
         getattr(rejector, "is_superuser", False) or role_code in (Role.PROC_MGR, Role.SUPER_ADMIN)
     ):
-        raise ValidationError(
+        raise PermissionDenied(
             "Permission Denied: Only Procurement Managers or Super Admin can reject PO amendments."
         )
 
@@ -1355,6 +1355,17 @@ def issue_purchase_order_service(*, po: PurchaseOrder, actor: User) -> PurchaseO
     return po
 
 
+def _require_po_reviewer_role(actor: User, message: str) -> None:
+    """Enforce that only Procurement Managers or Super Admin can review/reject a PO."""
+    role_code = getattr(actor, "role_code", None) or (
+        actor.role.code if getattr(actor, "role", None) else None
+    )
+    if not (
+        getattr(actor, "is_superuser", False) or role_code in (Role.PROC_MGR, Role.SUPER_ADMIN)
+    ):
+        raise PermissionDenied(message)
+
+
 @transaction.atomic
 def request_changes_purchase_order_service(
     *, po: PurchaseOrder, reviewer: User, note: str
@@ -1364,6 +1375,10 @@ def request_changes_purchase_order_service(
     Transitions APPROVAL -> DRAFT with a mandatory note; the Procurement
     Executive must edit and resubmit.
     """
+    _require_po_reviewer_role(
+        reviewer,
+        "Permission Denied: Only Procurement Managers or Super Admin can request changes on purchase orders.",
+    )
     if not note or not str(note).strip():
         raise ValidationError("A change-request note is required.")
 
@@ -1412,6 +1427,10 @@ def reject_purchase_order_service(
     """
     Rejects a PO in approval, returning it to DRAFT state.
     """
+    _require_po_reviewer_role(
+        approver,
+        "Permission Denied: Only Procurement Managers or Super Admin can reject purchase orders.",
+    )
     if not reason or not str(reason).strip():
         raise ValidationError("Rejection reason is required.")
 

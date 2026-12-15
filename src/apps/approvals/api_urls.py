@@ -16,9 +16,8 @@ from .services import process_approval_action_service, record_approval_action_se
 
 class CanManageApprovalPolicy(BasePermission):
     """
-    Super Admin and Procurement Manager can manage approval policies.
-    Internal staff can view them.
-    External vendor users and requesters/auditors cannot mutate policies.
+    Only Super Admin can create/update/delete approval policies and steps (docs/rbac_matrix.md).
+    Authorized internal staff (excluding Stores Receiver, Legal Mgr, and Vendor User) can view them.
     """
 
     def has_permission(self, request, view):
@@ -41,7 +40,7 @@ class CanManageApprovalPolicy(BasePermission):
                 return False
             return True
 
-        return request.user.is_superuser or role_code in [Role.SUPER_ADMIN, Role.PROC_MGR]
+        return bool(request.user.is_superuser or role_code == Role.SUPER_ADMIN)
 
 
 class ApprovalPolicySerializer(serializers.ModelSerializer):
@@ -248,8 +247,25 @@ class ApprovalStepViewSet(viewsets.ModelViewSet):
             )
 
     def destroy(self, request, *args, **kwargs):
+        # Controlled transition: Preserve step uniqueness & history while soft-deactivating (DEF-RBAC-D17)
         instance = self.get_object()
-        instance.delete()
+        prev_mandatory = instance.is_mandatory
+        prev_desc = instance.description
+        instance.is_mandatory = False
+        if "[ARCHIVED]" not in (instance.description or ""):
+            instance.description = f"[ARCHIVED] {instance.description or ''}".strip()[:255]
+        instance.save(update_fields=["is_mandatory", "description", "updated_at"])
+
+        from apps.audit.models import AuditLog
+
+        AuditLog.objects.create(
+            actor=request.user,
+            action=AuditLog.ACTION_DELETE,
+            target_model="ApprovalStep",
+            target_object_id=str(instance.id),
+            previous_state={"is_mandatory": prev_mandatory, "description": prev_desc},
+            new_state={"is_mandatory": instance.is_mandatory, "description": instance.description},
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

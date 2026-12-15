@@ -89,19 +89,15 @@ class CanManageSupplierInvoice(BasePermission):
         if getattr(view, "action", None) in ["run_match", "run_3_way_match"]:
             return role_code in [Role.SUPER_ADMIN, Role.FINANCE_AP, "SUPER_ADMIN", "FINANCE_AP"]
 
-        # DEF-004 & DEF-005: Procurement Executives and Procurement Managers are permitted to create invoices
-        # (POST /api/v1/invoices/) and perform safe reads, while payment and exception resolution remain restricted.
+        # Procurement Executives and Procurement Managers have read-only access to invoices
+        # and match exceptions per docs/rbac_matrix.md (DEF-RBAC-D04).
         if role_code in [
             Role.PROC_EXEC,
             Role.PROC_MGR,
             "PROC_EXEC",
             "PROC_MGR",
         ]:
-            if request.method in SAFE_METHODS:
-                return True
-            if request.method == "POST" and getattr(view, "action", None) in ["create", None]:
-                return True
-            return False
+            return request.method in SAFE_METHODS
 
         # Internal read-only roles on invoices per RBAC matrix (Stores Receiver, Auditor)
         if role_code in [
@@ -155,11 +151,7 @@ class CanManageSupplierInvoice(BasePermission):
             "PROC_EXEC",
             "PROC_MGR",
         ]:
-            if request.method in SAFE_METHODS:
-                return True
-            if request.method == "POST":
-                return True
-            return False
+            return request.method in SAFE_METHODS
 
         if role_code in [
             Role.STORES_RECEIVER,
@@ -578,11 +570,17 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
             )
         except ValidationError as e:
             msg = e.messages if hasattr(e, "messages") else [str(e)]
+            first_msg = msg[0] if isinstance(msg, list) else str(e)
+            if "permission denied" in first_msg.lower():
+                return Response(
+                    {"error": {"code": "PERMISSION_DENIED", "message": first_msg}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return Response(
                 {
                     "error": {
                         "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
+                        "message": first_msg,
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -621,11 +619,17 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
             return Response(SupplierInvoiceSerializer(paid_invoice).data, status=status.HTTP_200_OK)
         except ValidationError as e:
             msg = e.messages if hasattr(e, "messages") else [str(e)]
+            first_msg = msg[0] if isinstance(msg, list) else str(e)
+            if "permission denied" in first_msg.lower():
+                return Response(
+                    {"error": {"code": "PERMISSION_DENIED", "message": first_msg}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return Response(
                 {
                     "error": {
                         "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
+                        "message": first_msg,
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -754,11 +758,17 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
             return Response(MatchExceptionSerializer(resolved).data, status=status.HTTP_200_OK)
         except ValidationError as e:
             msg = e.messages if hasattr(e, "messages") else [str(e)]
+            first_msg = msg[0] if isinstance(msg, list) else str(e)
+            if "permission denied" in first_msg.lower():
+                return Response(
+                    {"error": {"code": "PERMISSION_DENIED", "message": first_msg}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return Response(
                 {
                     "error": {
                         "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
+                        "message": first_msg,
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,

@@ -70,6 +70,17 @@ class CanManagePurchaseOrder(BasePermission):
         if request.method in SAFE_METHODS:
             return True
 
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return bool(request.user.is_superuser or role_code == Role.SUPER_ADMIN)
+
+        if getattr(view, "action", None) in (
+            "reject",
+            "request_changes",
+            "approve_amendment",
+            "reject_amendment",
+        ):
+            return bool(request.user.is_superuser or role_code in (Role.SUPER_ADMIN, Role.PROC_MGR))
+
         return request.user.is_superuser or request.user.role_code in [
             Role.SUPER_ADMIN,
             Role.PROC_MGR,
@@ -311,9 +322,17 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
                 }
             )
 
-        # A PO can only be created from an APPROVED requisition
+        # A PO can only be created from an APPROVED requisition (on create, or if requisition is reassigned)
         requisition = attrs.get("requisition", getattr(self.instance, "requisition", None))
-        if requisition and requisition.status not in ("APPROVED", "SOURCING"):
+        is_new_or_changed_req = self.instance is None or (
+            "requisition" in attrs
+            and attrs["requisition"] != getattr(self.instance, "requisition", None)
+        )
+        if (
+            is_new_or_changed_req
+            and requisition
+            and requisition.status not in ("APPROVED", "SOURCING")
+        ):
             raise serializers.ValidationError(
                 {
                     "requisition": [
@@ -826,22 +845,8 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_200_OK,
             )
-        except ValidationError as e:
-            msg = e.messages if hasattr(e, "messages") else [str(e)]
-            return Response(
-                {
-                    "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         except Exception as e:
-            return Response(
-                {"error": {"code": "VALIDATION_ERROR", "message": str(e)}},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return self._po_service_error_response(e)
 
     def perform_update(self, serializer):
         instance = self.get_object()
@@ -915,13 +920,11 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             )
         return Response(self.get_serializer(po).data, status=status.HTTP_201_CREATED)
 
-    def _run_lifecycle_action(self, fn, *args, **kwargs):
+    def _po_service_error_response(self, e):
         from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
         from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 
-        try:
-            po = fn(*args, **kwargs)
-        except (DjangoPermissionDenied, DRFPermissionDenied) as e:
+        if isinstance(e, (DjangoPermissionDenied, DRFPermissionDenied)):
             return Response(
                 {
                     "error": {
@@ -932,7 +935,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
-        except ValidationError as e:
+        if isinstance(e, ValidationError):
             msg = e.messages if hasattr(e, "messages") else [str(e)]
             first_msg = msg[0] if isinstance(msg, list) else str(e)
             if "permission denied" in first_msg.lower():
@@ -956,6 +959,13 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        raise e
+
+    def _run_lifecycle_action(self, fn, *args, **kwargs):
+        try:
+            po = fn(*args, **kwargs)
+        except Exception as e:
+            return self._po_service_error_response(e)
         return Response(self.get_serializer(po).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"], url_path="submit")
@@ -1135,17 +1145,8 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 po=po, vendor_user=request.user, acknowledgement_notes=notes
             )
             return Response(self.get_serializer(updated_po).data, status=status.HTTP_200_OK)
-        except ValidationError as e:
-            msg = e.messages if hasattr(e, "messages") else [str(e)]
-            return Response(
-                {
-                    "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        except Exception as e:
+            return self._po_service_error_response(e)
 
     @action(detail=True, methods=["post"], url_path="amend")
     def amend(self, request, pk=None):
@@ -1277,17 +1278,8 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_200_OK,
             )
-        except ValidationError as e:
-            msg = e.messages if hasattr(e, "messages") else [str(e)]
-            return Response(
-                {
-                    "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        except Exception as e:
+            return self._po_service_error_response(e)
 
     @action(detail=True, methods=["post"], url_path="approve-amendment")
     def approve_amendment(self, request, pk=None):
@@ -1322,17 +1314,8 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_200_OK,
             )
-        except ValidationError as e:
-            msg = e.messages if hasattr(e, "messages") else [str(e)]
-            return Response(
-                {
-                    "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        except Exception as e:
+            return self._po_service_error_response(e)
 
     @action(detail=True, methods=["post"], url_path="reject-amendment")
     def reject_amendment(self, request, pk=None):
@@ -1378,17 +1361,8 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_200_OK,
             )
-        except ValidationError as e:
-            msg = e.messages if hasattr(e, "messages") else [str(e)]
-            return Response(
-                {
-                    "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        except Exception as e:
+            return self._po_service_error_response(e)
 
 
 router = DefaultRouter()

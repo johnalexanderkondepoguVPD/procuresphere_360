@@ -85,6 +85,8 @@ class VendorAccessPermission(BasePermission):
             return request.method in SAFE_METHODS
         if request.method in SAFE_METHODS:
             return can_view_governance(user)
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return _role(user) == Role.SUPER_ADMIN
         return can_operate_governance(user)
 
 

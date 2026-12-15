@@ -480,7 +480,7 @@ class UserViewSet(viewsets.ModelViewSet):
         role_code = getattr(user, "role_code", None) or (
             user.role.code if getattr(user, "role", None) else None
         )
-        if user.is_superuser or role_code == Role.SUPER_ADMIN:
+        if user.is_superuser or role_code in (Role.SUPER_ADMIN, Role.AUDITOR):
             return get_all_users().order_by("email", "id")
         return User.objects.filter(id=user.id).order_by("id")
 
@@ -578,9 +578,9 @@ class RoleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     search_fields = ["code", "name", "description"]
 
     def get_permissions(self):
-        from .permissions import IsNotVendorUser
+        from .permissions import IsAuditorOrSuperAdmin
 
-        return [IsAuthenticated(), IsNotVendorUser()]
+        return [IsAuthenticated(), IsAuditorOrSuperAdmin()]
 
     def get_queryset(self):
         return get_all_roles()
