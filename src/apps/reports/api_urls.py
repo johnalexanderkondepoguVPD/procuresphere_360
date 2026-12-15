@@ -148,6 +148,7 @@ class ExportJobViewSet(viewsets.ModelViewSet):
     queryset = ExportJob.objects.select_related("requested_by").order_by("-created_at")
     serializer_class = ExportJobSerializer
     permission_classes = [IsAuthenticated, CanCreateExportJob]
+    search_fields = ["report_type", "export_format", "status"]
 
     def get_queryset(self):
         user = self.request.user

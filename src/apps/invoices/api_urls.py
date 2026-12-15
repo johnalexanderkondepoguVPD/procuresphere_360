@@ -372,6 +372,7 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
     search_fields = ["invoice_number", "vendor__legal_name", "po__po_number"]
     serializer_class = SupplierInvoiceSerializer
     permission_classes = [IsAuthenticated, CanManageSupplierInvoice]
+    search_fields = ["invoice__invoice_number", "exception_type", "status"]
 
     def get_queryset(self):
         user = self.request.user
@@ -635,6 +636,7 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
     queryset = MatchException.objects.select_related("invoice", "resolved_by").all()
     serializer_class = MatchExceptionSerializer
     permission_classes = [IsAuthenticated, CanManageSupplierInvoice]
+    search_fields = ["invoice__invoice_number", "exception_type", "status"]
 
     def perform_create(self, serializer):
         serializer.save(status=MatchException.STATUS_OPEN)
