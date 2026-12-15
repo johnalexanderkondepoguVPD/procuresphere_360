@@ -384,10 +384,6 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
         "schedule": 3600.0,  # every hour
     },
-    "scan-contract-expirations-and-milestones": {
-        "task": "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
-        "schedule": 86400.0,  # daily scan for upcoming renewal/milestones
-    },
     "scan-overdue-approvals-and-escalate": {
         "task": "apps.notifications.tasks.scan_overdue_approvals_and_escalate",
         "schedule": 3600.0,  # hourly scan for approvals exceeding SLA turnaround

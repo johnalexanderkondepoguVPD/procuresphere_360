@@ -902,7 +902,7 @@ class VendorViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(vendor)
 
         pos = (
-            vendor.purchase_orders.defer(None)
+            PurchaseOrder.objects.filter(vendor=vendor)
             .select_related("cost_center")
             .order_by("-created_at")[:10]
         )
