@@ -19,8 +19,8 @@
 
 <form method="get" class="card border-0 shadow-sm mb-3">
   <div class="card-body d-flex flex-wrap gap-2">
-    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Search PO number, vendor...">
-    <select name="status" class="form-select form-select-sm" style="max-width: 200px;">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Search PO number, vendor..." aria-label="Search purchase orders">
+    <select name="status" class="form-select form-select-sm" style="max-width: 200px;" aria-label="Filter by PO status">
       <option value="">All statuses</option>
       {% for s in statuses %}<option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s|status_label }}</option>{% endfor %}
     </select>

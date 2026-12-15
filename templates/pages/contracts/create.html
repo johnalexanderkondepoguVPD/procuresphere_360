@@ -38,19 +38,19 @@
 
                 <div class="row g-3 mb-4">
                     <div class="col-12">
-                        <label class="form-label fw-bold text-dark">Contract Title & Description <span class="text-danger">*</span></label>
+                        <label for="{{ form.title.id_for_label }}" class="form-label fw-bold text-dark">Contract Title & Description <span class="text-danger">*</span></label>
                         {{ form.title }}
                         {% if form.title.errors %}<div class="invalid-feedback d-block">{{ form.title.errors.0 }}</div>{% endif %}
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-bold text-dark">Vendor / Supplier <span class="text-danger">*</span></label>
+                        <label for="{{ form.vendor.id_for_label }}" class="form-label fw-bold text-dark">Vendor / Supplier <span class="text-danger">*</span></label>
                         {{ form.vendor }}
                         {% if form.vendor.errors %}<div class="invalid-feedback d-block">{{ form.vendor.errors.0 }}</div>{% endif %}
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-bold text-dark">Contract Value (₹) <span class="text-danger">*</span></label>
+                        <label for="{{ form.contract_value.id_for_label }}" class="form-label fw-bold text-dark">Contract Value (₹) <span class="text-danger">*</span></label>
                         {{ form.contract_value }}
                         {% if form.contract_value.errors %}
                             <div class="invalid-feedback d-block">{{ form.contract_value.errors.0 }}</div>
@@ -60,32 +60,32 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-bold text-dark">Start Date <span class="text-danger">*</span></label>
+                        <label for="{{ form.start_date.id_for_label }}" class="form-label fw-bold text-dark">Start Date <span class="text-danger">*</span></label>
                         {{ form.start_date }}
                         {% if form.start_date.errors %}<div class="invalid-feedback d-block">{{ form.start_date.errors.0 }}</div>{% endif %}
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-bold text-dark">End Date <span class="text-danger">*</span></label>
+                        <label for="{{ form.end_date.id_for_label }}" class="form-label fw-bold text-dark">End Date <span class="text-danger">*</span></label>
                         {{ form.end_date }}
                         {% if form.end_date.errors %}<div class="invalid-feedback d-block">{{ form.end_date.errors.0 }}</div>{% endif %}
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label fw-bold text-dark">Renewal Notice Window (Days)</label>
+                        <label for="{{ form.renewal_notice_days.id_for_label }}" class="form-label fw-bold text-dark">Renewal Notice Window (Days)</label>
                         {{ form.renewal_notice_days }}
                         {% if form.renewal_notice_days.errors %}<div class="invalid-feedback d-block">{{ form.renewal_notice_days.errors.0 }}</div>{% endif %}
                         <div class="form-text">Days before expiry to trigger automated renewal alert.</div>
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label fw-bold text-dark">Linked Sourcing Event (Optional)</label>
+                        <label for="{{ form.sourcing_event.id_for_label }}" class="form-label fw-bold text-dark">Linked Sourcing Event (Optional)</label>
                         {{ form.sourcing_event }}
                         {% if form.sourcing_event.errors %}<div class="invalid-feedback d-block">{{ form.sourcing_event.errors.0 }}</div>{% endif %}
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label fw-bold text-dark">Linked Purchase Order (Optional)</label>
+                        <label for="{{ form.po.id_for_label }}" class="form-label fw-bold text-dark">Linked Purchase Order (Optional)</label>
                         {{ form.po }}
                         {% if form.po.errors %}<div class="invalid-feedback d-block">{{ form.po.errors.0 }}</div>{% endif %}
                     </div>

@@ -15,6 +15,8 @@
     <!-- Bootstrap 5 CSS (self-hosted) -->
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <!-- Font Awesome (self-hosted) -->
+    <link rel="preload" href="{% static 'vendor/fontawesome/webfonts/fa-solid-900.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% static 'vendor/fontawesome/webfonts/fa-regular-400.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
     <!-- Bootstrap Icons (self-hosted) -->
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
@@ -53,11 +55,32 @@
         /* ========================================================================= */
         .pagination {
             display: inline-flex !important;
+            flex-wrap: wrap !important;
+            justify-content: center !important;
             align-items: center !important;
             gap: 5px !important;
+            max-width: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
             list-style: none !important;
+        }
+        nav[aria-label*="agination"],
+        nav[aria-label*="navigation"],
+        .card-footer nav {
+            max-width: 100% !important;
+        }
+        @media (max-width: 575.98px) {
+            .pagination {
+                gap: 4px !important;
+            }
+            .pagination .page-link {
+                padding: 0.25rem 0.5rem !important;
+                font-size: 0.78rem !important;
+            }
+            .card-footer:has(.pagination) {
+                padding-left: 0.875rem !important;
+                padding-right: 0.875rem !important;
+            }
         }
 
         .pagination .page-item {
@@ -1501,7 +1524,7 @@
     {% endblock layout %}
 
     <!-- HTMX Modal Container -->
-    <div id="modal-container" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div id="modal-container" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content glass-card" id="modal-content-body">
                 <div class="modal-header border-bottom-0 pb-0">
@@ -1685,8 +1708,74 @@
 
         var globalModalEl = document.getElementById('modal-container');
         if (globalModalEl) {
+            var lastModalTriggerEl = null;
+            var MODAL_FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+            function getModalFocusables() {
+                return Array.from(globalModalEl.querySelectorAll(MODAL_FOCUSABLE_SELECTOR)).filter(function(el) {
+                    return el.offsetParent !== null && !el.closest('[aria-hidden="true"]');
+                });
+            }
+
+            function focusFirstInModal() {
+                if (!globalModalEl.classList.contains('show')) return;
+                var focusables = getModalFocusables();
+                var target = focusables.find(function(el) { return el.hasAttribute('autofocus'); }) || focusables[0] || globalModalEl;
+                if (target && typeof target.focus === 'function') {
+                    target.focus({ preventScroll: true });
+                }
+            }
+
+            globalModalEl.addEventListener('show.bs.modal', function(evt) {
+                lastModalTriggerEl = (evt && evt.relatedTarget) || document.activeElement || null;
+            });
+
+            globalModalEl.addEventListener('shown.bs.modal', function() {
+                focusFirstInModal();
+            });
+
+            document.body.addEventListener('htmx:afterSwap', function(evt) {
+                if (evt && evt.detail && evt.detail.target && evt.detail.target.id === 'modal-content-body') {
+                    if (globalModalEl.classList.contains('show')) {
+                        var modalInstance = bootstrap.Modal.getInstance(globalModalEl);
+                        if (modalInstance && modalInstance._focustrap) {
+                            modalInstance._focustrap.activate();
+                        }
+                        window.requestAnimationFrame(focusFirstInModal);
+                    }
+                }
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key !== 'Tab' || !globalModalEl.classList.contains('show')) return;
+                var focusables = getModalFocusables();
+                if (!focusables.length) {
+                    e.preventDefault();
+                    globalModalEl.focus();
+                    return;
+                }
+                var first = focusables[0];
+                var last = focusables[focusables.length - 1];
+                if (!globalModalEl.contains(document.activeElement) || document.activeElement === globalModalEl) {
+                    e.preventDefault();
+                    (e.shiftKey ? last : first).focus();
+                    return;
+                }
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }, true);
+
             globalModalEl.addEventListener('hidden.bs.modal', function() {
                 renderModalFallbackState('Loading...', 'Loading dialog content...', false);
+                if (lastModalTriggerEl && typeof lastModalTriggerEl.focus === 'function' && document.contains(lastModalTriggerEl)) {
+                    lastModalTriggerEl.focus();
+                }
+                lastModalTriggerEl = null;
             });
         }
 

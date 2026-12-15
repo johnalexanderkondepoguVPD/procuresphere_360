@@ -44,19 +44,20 @@
             <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-clock-rotate-left text-danger me-2"></i> Immutable Audit Logs</h3>
             <p class="text-muted mb-0">System-wide read-only ledger of state changes and approvals.</p>
         </div>
-        <div class="d-flex gap-2 w-100 w-sm-auto justify-content-start justify-content-sm-end">
-            <div class="btn-group shadow-sm w-100 w-sm-auto">
-                <a href="/superadmin/audit/export/?format=csv" class="btn btn-danger fw-bold rounded-start-pill px-3 flex-fill flex-sm-grow-0 text-center text-nowrap">
+        <div class="d-flex flex-column align-items-start align-items-sm-end gap-2 w-100 w-sm-auto">
+            <div class="btn-group shadow-sm w-100 w-sm-auto" id="auditExportGroup">
+                <a href="/superadmin/audit/export/?format=csv" data-export-format="CSV" class="btn btn-danger fw-bold rounded-start-pill px-3 flex-fill flex-sm-grow-0 text-center text-nowrap sa-audit-export-link" id="auditExportCsvBtn">
                     <i class="fa-solid fa-download me-1"></i> Export CSV
                 </a>
-                <button type="button" class="btn btn-danger dropdown-toggle dropdown-toggle-split rounded-end-pill flex-shrink-0" data-bs-toggle="dropdown" aria-expanded="false">
+                <button type="button" id="auditExportDropdownBtn" class="btn btn-danger dropdown-toggle dropdown-toggle-split rounded-end-pill flex-shrink-0" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More audit export formats">
                     <span class="visually-hidden">Toggle Dropdown</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm mt-1 py-2">
-                    <li><a class="dropdown-item d-flex align-items-center py-2 px-3" href="/superadmin/audit/export/?format=xlsx"><i class="fa-solid fa-file-excel text-success me-2 fs-5"></i> <span class="fw-medium">Export XLSX</span></a></li>
-                    <li><a class="dropdown-item d-flex align-items-center py-2 px-3" href="/superadmin/audit/export/?format=pdf"><i class="fa-solid fa-file-pdf text-danger me-2 fs-5"></i> <span class="fw-medium">Export PDF</span></a></li>
+                    <li><a class="dropdown-item d-flex align-items-center py-2 px-3 sa-audit-export-link" data-export-format="XLSX" href="/superadmin/audit/export/?format=xlsx"><i class="fa-solid fa-file-excel text-success me-2 fs-5"></i> <span class="fw-medium">Export XLSX</span></a></li>
+                    <li><a class="dropdown-item d-flex align-items-center py-2 px-3 sa-audit-export-link" data-export-format="PDF" href="/superadmin/audit/export/?format=pdf"><i class="fa-solid fa-file-pdf text-danger me-2 fs-5"></i> <span class="fw-medium">Export PDF</span></a></li>
                 </ul>
             </div>
+            <div id="auditExportStatus" class="small text-muted d-none" role="status" aria-live="polite"></div>
         </div>
     </div>
 </div>
@@ -172,4 +173,73 @@
     </div>
     {% endif %}
 </div>
+<script>
+(function initAuditExportFeedback() {
+    const csvBtn = document.getElementById('auditExportCsvBtn');
+    const dropdownBtn = document.getElementById('auditExportDropdownBtn');
+    const statusEl = document.getElementById('auditExportStatus');
+    const exportLinks = document.querySelectorAll('.sa-audit-export-link');
+    if (!exportLinks.length || !csvBtn) return;
+
+    const defaultCsvHtml = csvBtn.innerHTML;
+    let exportInFlight = false;
+
+    function setBusy(isBusy, fmt, msg, isError) {
+        exportInFlight = isBusy;
+        exportLinks.forEach(function (link) {
+            link.classList.toggle('disabled', isBusy);
+            link.setAttribute('aria-disabled', isBusy ? 'true' : 'false');
+        });
+        if (dropdownBtn) dropdownBtn.disabled = isBusy;
+        csvBtn.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+        csvBtn.innerHTML = isBusy
+            ? '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting ' + fmt + '...'
+            : defaultCsvHtml;
+        if (statusEl) {
+            statusEl.textContent = msg || '';
+            statusEl.className = 'small ' + (isError ? 'text-danger fw-semibold' : (isBusy ? 'text-primary fw-semibold' : 'text-success fw-semibold'));
+            statusEl.classList.toggle('d-none', !msg);
+        }
+    }
+
+    exportLinks.forEach(function (link) {
+        link.addEventListener('click', async function (e) {
+            e.preventDefault();
+            if (exportInFlight) return;
+            const url = link.getAttribute('href');
+            const fmt = (link.dataset.exportFormat || 'CSV').toUpperCase();
+            const controller = new AbortController();
+            const timeoutId = window.setTimeout(function () { controller.abort(); }, 60000);
+
+            setBusy(true, fmt, 'Generating ' + fmt + ' audit export...', false);
+            try {
+                const resp = await fetch(url, { credentials: 'same-origin', signal: controller.signal });
+                if (!resp.ok) {
+                    throw new Error('Export returned HTTP ' + resp.status);
+                }
+                const blob = await resp.blob();
+                const cd = resp.headers.get('Content-Disposition') || '';
+                const match = cd.match(/filename="?([^";]+)"?/i);
+                const filename = match ? match[1] : ('audit_logs_export.' + fmt.toLowerCase());
+                const blobUrl = window.URL.createObjectURL(blob);
+                const tempA = document.createElement('a');
+                tempA.href = blobUrl;
+                tempA.download = filename;
+                document.body.appendChild(tempA);
+                tempA.click();
+                tempA.remove();
+                window.setTimeout(function () { window.URL.revokeObjectURL(blobUrl); }, 2000);
+                setBusy(false, fmt, fmt + ' export ready — download started.', false);
+            } catch (err) {
+                const reason = err && err.name === 'AbortError'
+                    ? fmt + ' export timed out after 60s. Please retry or narrow the dataset.'
+                    : 'Failed to export ' + fmt + '. Please retry.';
+                setBusy(false, fmt, reason, true);
+            } finally {
+                window.clearTimeout(timeoutId);
+            }
+        });
+    });
+})();
+</script>
 {% endblock %}

@@ -22,13 +22,13 @@
             <div class="col-12 col-md-5 col-lg-5">
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0 rounded-start-pill ps-3"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" name="q" id="prSearchInput" value="{{ search_q }}" class="form-control border-start-0 rounded-end-pill px-2" placeholder="Search by PR#, Title, or Requester..." style="height: 42px;" autocomplete="off">
+                    <input type="text" name="q" id="prSearchInput" value="{{ search_q }}" class="form-control border-start-0 rounded-end-pill px-2" placeholder="Search by PR#, Title, or Requester..." style="height: 42px;" autocomplete="off" aria-label="Search requisitions">
                 </div>
             </div>
             <div class="col-12 col-sm-6 col-md-4 col-lg-4">
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0 rounded-start-pill ps-3"><i class="fa-solid fa-filter text-muted"></i></span>
-                    <select name="status" id="statusFilterSelect" class="form-select border-start-0 rounded-end-pill px-3" onchange="this.form.submit()" style="height: 42px;">
+                    <select name="status" id="statusFilterSelect" class="form-select border-start-0 rounded-end-pill px-3" onchange="this.form.submit()" style="height: 42px;" aria-label="Filter by requisition status">
                         <option value="" {% if not status_filter %}selected{% endif %}>-- All Statuses --</option>
                         <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending Review</option>
                         <option value="MANAGER_REVIEW" {% if status_filter == 'MANAGER_REVIEW' %}selected{% endif %}>Manager Review</option>
