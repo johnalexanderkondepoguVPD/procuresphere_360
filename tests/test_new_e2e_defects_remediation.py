@@ -189,12 +189,14 @@ def test_e2e_rbc_110_finance_ap_denied_requester_portal(client, rbac_fixture):
 
 
 @pytest.mark.django_db
-def test_finance_dashboard_query_count_under_load(client, rbac_fixture, django_assert_num_queries):
+def test_finance_dashboard_query_count_under_load(
+    client, rbac_fixture, django_assert_max_num_queries
+):
     """
     Ensures finance_dashboard_view does not suffer from N+1 query regression.
     Evaluates that running with 15+ candidate PRs stays bounded and under 25 queries total.
     """
     client.force_login(rbac_fixture["finance_user"])
-    with django_assert_num_queries(19):
+    with django_assert_max_num_queries(25):
         resp = client.get("/finance/")
         assert resp.status_code == 200
