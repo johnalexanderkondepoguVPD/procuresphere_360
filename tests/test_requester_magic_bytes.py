@@ -232,4 +232,3 @@ def test_tc_cpr_018_validate_pr_attachment_with_advanced_pointer():
     result = validate_pr_attachment(valid_pdf)
     assert result == valid_pdf
     assert valid_pdf.tell() == 4
-

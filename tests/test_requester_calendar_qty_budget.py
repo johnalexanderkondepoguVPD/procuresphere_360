@@ -186,7 +186,9 @@ def test_pr_create_and_edit_rejects_empty_line_items(client, pr_setup):
         },
         follow=True,
     )
-    assert any("Please add at least one line item" in str(m) for m in create_resp.context["messages"])
+    assert any(
+        "Please add at least one line item" in str(m) for m in create_resp.context["messages"]
+    )
     assert PurchaseRequisition.objects.filter(title="PR with No Lines").count() == 0
 
     # 2. Create valid PR first
@@ -294,7 +296,10 @@ def test_estimated_unit_price_zero_rejected_in_views(client, pr_setup):
         },
         follow=True,
     )
-    assert any("Estimated unit price for line item 'Zero Price Item' must be greater than zero." in str(m) for m in resp.context["messages"])
+    assert any(
+        "Estimated unit price for line item 'Zero Price Item' must be greater than zero." in str(m)
+        for m in resp.context["messages"]
+    )
     assert PurchaseRequisition.objects.filter(title="Zero Price PR").count() == 0
 
     # 2. Valid PR to edit
@@ -330,7 +335,10 @@ def test_estimated_unit_price_zero_rejected_in_views(client, pr_setup):
         },
         follow=True,
     )
-    assert any("Estimated unit price for line item 'Initial Item' must be greater than zero." in str(m) for m in edit_resp.context["messages"])
+    assert any(
+        "Estimated unit price for line item 'Initial Item' must be greater than zero." in str(m)
+        for m in edit_resp.context["messages"]
+    )
     pr.refresh_from_db()
     assert pr.lines.first().estimated_unit_price == Decimal("50.00")
 
@@ -357,13 +365,13 @@ def test_create_requisition_ui_elements_and_indicators(client, pr_setup):
     assert 'min="0.01"' in content
 
     # BUG-014: UOM min-width styling
-    assert 'min-width: 125px;' in content
+    assert "min-width: 125px;" in content
     assert 'style="min-width: 115px;"' in content
 
     # Mandatory Line Item Alert Pop-up Modal
     assert 'id="mandatoryLineItemModal"' in content
-    assert 'Default Line Item Cannot Be Deleted' in content
-    assert 'one mandatory line item' in content
+    assert "Default Line Item Cannot Be Deleted" in content
+    assert "one mandatory line item" in content
 
 
 @pytest.mark.django_db
@@ -390,8 +398,5 @@ def test_edit_requisition_mandatory_line_item_modal(client, pr_setup):
     assert resp.status_code == 200
     content = resp.content.decode("utf-8")
     assert 'id="mandatoryLineItemModal"' in content
-    assert 'Default Line Item Cannot Be Deleted' in content
-    assert 'one mandatory line item' in content
-
-
-
+    assert "Default Line Item Cannot Be Deleted" in content
+    assert "one mandatory line item" in content

@@ -37,8 +37,12 @@ def org_and_users(db):
         end_date=datetime.date(2026, 12, 31),
     )
 
-    mgr_role, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    aud_role, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Compliance Auditor"})
+    mgr_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    aud_role, _ = Role.objects.get_or_create(
+        code=Role.AUDITOR, defaults={"name": "Compliance Auditor"}
+    )
 
     manager = User.objects.create_user(
         email="mgr_test@hpe.com",

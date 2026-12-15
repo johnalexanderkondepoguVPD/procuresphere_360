@@ -107,9 +107,7 @@ class TestReportsPaginationAndSidebarScroll:
         assert "1 / 2" in html_p1
         assert "q=Paginated+Widget&amp;page=2" in html_p1 or "q=Paginated+Widget&page=2" in html_p1
 
-        resp_p2 = client.get(
-            reverse("proc_exec_pr_aging"), {"q": "Paginated Widget", "page": 2}
-        )
+        resp_p2 = client.get(reverse("proc_exec_pr_aging"), {"q": "Paginated Widget", "page": 2})
         assert resp_p2.status_code == 200
         assert len(resp_p2.context["rows"]) == 2
         assert "2 / 2" in resp_p2.content.decode()
@@ -122,9 +120,7 @@ class TestReportsPaginationAndSidebarScroll:
         lines = [ln for ln in csv_resp.content.decode().splitlines() if ln.strip()]
         assert len(lines) == 13
 
-    def test_sourcing_cycle_and_po_status_and_audit_trail_paginate(
-        self, client, procurement_world
-    ):
+    def test_sourcing_cycle_and_po_status_and_audit_trail_paginate(self, client, procurement_world):
         w = procurement_world
         now = timezone.now()
         for i in range(1, 12):
@@ -176,7 +172,10 @@ class TestReportsPaginationAndSidebarScroll:
         assert aud_r1.status_code == 200
         assert aud_r1.context["page_obj"].paginator.num_pages >= 2
         assert len(aud_r1.context["rows"]) == 10
-        assert "/ 2" in aud_r1.content.decode() or f"/ {aud_r1.context['page_obj'].paginator.num_pages}" in aud_r1.content.decode()
+        assert (
+            "/ 2" in aud_r1.content.decode()
+            or f"/ {aud_r1.context['page_obj'].paginator.num_pages}" in aud_r1.content.decode()
+        )
 
     @pytest.mark.parametrize(
         "url_name,expected_path,label",
@@ -255,9 +254,7 @@ class TestProcExecNotificationsReadOnlyAndScoped:
             "non_pe": [non_pe_invoice, non_pe_grn, non_pe_exception, non_pe_contract],
         }
 
-    def test_proc_exec_notifications_list_is_scoped_and_read_only(
-        self, client, procurement_world
-    ):
+    def test_proc_exec_notifications_list_is_scoped_and_read_only(self, client, procurement_world):
         pe_user = procurement_world["exec"]
         seeded = self._seed_mixed_notifications(pe_user)
 
@@ -294,7 +291,11 @@ class TestProcExecNotificationsReadOnlyAndScoped:
 
         # After marking read, that item displays a read-only 'Read' status badge
         after_html = client.get(reverse("notification_list")).content.decode()
-        assert ">\n                        <i class=\"fa-solid fa-check me-1 text-success\"></i> Read" in after_html or "Read\n" in after_html
+        assert (
+            '>\n                        <i class="fa-solid fa-check me-1 text-success"></i> Read'
+            in after_html
+            or "Read\n" in after_html
+        )
 
     def test_proc_exec_htmx_and_api_feeds_are_scoped_and_hide_open_links(
         self, client, procurement_world
@@ -344,9 +345,7 @@ class TestProcExecNotificationsReadOnlyAndScoped:
         assert summary["total_count"] == 4
         assert summary["unread_count"] == 4
 
-    def test_other_roles_retain_open_button_and_full_notifications(
-        self, client, procurement_world
-    ):
+    def test_other_roles_retain_open_button_and_full_notifications(self, client, procurement_world):
         finance_user = procurement_world["finance"]
         notif = Notification.objects.create(
             recipient=finance_user,

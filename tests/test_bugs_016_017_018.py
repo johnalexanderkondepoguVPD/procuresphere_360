@@ -10,13 +10,17 @@ pytestmark = [pytest.mark.django_db]
 
 @pytest.fixture
 def test_setup():
-    legal_role, _ = Role.objects.get_or_create(code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"})
+    legal_role, _ = Role.objects.get_or_create(
+        code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"}
+    )
     legal_user = User.objects.create_user(
         email="legal.tester@hpe.com",
         password="Password123!",
         role=legal_role,
     )
-    category, _ = VendorCategory.objects.get_or_create(code="CAT-HW-01", defaults={"name": "Hardware"})
+    category, _ = VendorCategory.objects.get_or_create(
+        code="CAT-HW-01", defaults={"name": "Hardware"}
+    )
     vendor = Vendor.objects.create(
         legal_name="Violet Technologies",
         vendor_number="VND-2026-00025",
@@ -60,9 +64,12 @@ def test_bug_016_reports_hub_mandatory_indicator(client, test_setup):
     html = resp.content.decode()
     assert "Select Report Module" in html
     # Mandatory red asterisk indicator must be present on label
-    assert 'Select Report Module <span class="text-danger ms-1">*</span>' in html or 'Select Report Module *' in html
+    assert (
+        'Select Report Module <span class="text-danger ms-1">*</span>' in html
+        or "Select Report Module *" in html
+    )
     assert 'name="report_type"' in html
-    assert 'required' in html
+    assert "required" in html
 
 
 def test_bug_017_vendor_document_download_does_not_404_when_file_missing(client, test_setup):
@@ -124,12 +131,15 @@ def test_bug_018_modal_layout_and_mandatory_indicators(client, test_setup):
 
     # Asterisk instead of (Mandatory)
     assert "(Mandatory)" not in html
-    assert 'Reviewer Notes &amp; Feedback <span class="text-danger">*</span>' in html or 'Reviewer Notes & Feedback <span class="text-danger">*</span>' in html
+    assert (
+        'Reviewer Notes &amp; Feedback <span class="text-danger">*</span>' in html
+        or 'Reviewer Notes & Feedback <span class="text-danger">*</span>' in html
+    )
 
     # Verify modal is defined after table-responsive
     table_resp_pos = html.find('id="vendor-credential-verification-queue"')
     assert table_resp_pos != -1
-    table_close = html.find('</table>', table_resp_pos)
+    table_close = html.find("</table>", table_resp_pos)
     assert table_close != -1
     modal_pos = html.find(f'id="kycDocReviewModal{test_setup["dispatch"].id}"')
     assert modal_pos != -1

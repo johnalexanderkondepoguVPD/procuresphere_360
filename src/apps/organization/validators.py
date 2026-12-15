@@ -69,7 +69,9 @@ def validate_org_name(value: str) -> str:
     return name
 
 
-def validate_name_has_letters(value: str, field_label: str = "Name", min_len: int = 2, max_len: int = 150) -> str:
+def validate_name_has_letters(
+    value: str, field_label: str = "Name", min_len: int = 2, max_len: int = 150
+) -> str:
     """
     Validates enterprise entity name (Department, Cost Center, Location, Fiscal Period):
     - Must contain at least one alphabetical letter.
@@ -88,9 +90,13 @@ def validate_name_has_letters(value: str, field_label: str = "Name", min_len: in
     if "<" in val or ">" in val:
         raise ValidationError(f"{field_label} cannot contain HTML or script characters.")
     if val.isdigit():
-        raise ValidationError(f"{field_label} cannot contain only numbers. It must contain at least one letter (alphabets and numbers may be mixed).")
+        raise ValidationError(
+            f"{field_label} cannot contain only numbers. It must contain at least one letter (alphabets and numbers may be mixed)."
+        )
     if not re.search(r"[A-Za-z]", val):
-        raise ValidationError(f"{field_label} cannot contain only numbers or special characters. It must contain at least one letter.")
+        raise ValidationError(
+            f"{field_label} cannot contain only numbers or special characters. It must contain at least one letter."
+        )
     if not re.match(r"^[A-Za-z0-9\s&.,'/\(\)\-_]+$", val):
         raise ValidationError(
             f"{field_label} contains invalid characters. Only letters, numbers, spaces, and standard punctuation (&, ., ,, -, _, ', /, ()) are allowed."
@@ -98,7 +104,9 @@ def validate_name_has_letters(value: str, field_label: str = "Name", min_len: in
     return val
 
 
-def validate_code_has_letters(value: str, field_label: str = "Code", min_len: int = 2, max_len: int = 50) -> str:
+def validate_code_has_letters(
+    value: str, field_label: str = "Code", min_len: int = 2, max_len: int = 50
+) -> str:
     """
     Validates enterprise entity code (Department, Cost Center, Location):
     - Must contain at least one alphabetical letter.
@@ -113,9 +121,13 @@ def validate_code_has_letters(value: str, field_label: str = "Code", min_len: in
     if len(code) > max_len:
         raise ValidationError(f"{field_label} cannot exceed {max_len} characters in length.")
     if code.isdigit():
-        raise ValidationError(f"{field_label} cannot contain only numbers. It must contain at least one letter (e.g. LOC-01, CC-101, DEPT-A).")
+        raise ValidationError(
+            f"{field_label} cannot contain only numbers. It must contain at least one letter (e.g. LOC-01, CC-101, DEPT-A)."
+        )
     if not re.search(r"[A-Z]", code):
-        raise ValidationError(f"{field_label} cannot contain only numbers or special characters. It must contain at least one letter.")
+        raise ValidationError(
+            f"{field_label} cannot contain only numbers or special characters. It must contain at least one letter."
+        )
     if not re.match(r"^[A-Z0-9_\-\.\/]+$", code):
         raise ValidationError(
             f"{field_label} contains invalid characters. Only uppercase letters, numbers, hyphens (-), underscores (_), dots (.), and slashes (/) are allowed."
@@ -123,7 +135,9 @@ def validate_code_has_letters(value: str, field_label: str = "Code", min_len: in
     return code
 
 
-def validate_city_has_letters(value: str, field_label: str = "City", min_len: int = 2, max_len: int = 100) -> str:
+def validate_city_has_letters(
+    value: str, field_label: str = "City", min_len: int = 2, max_len: int = 100
+) -> str:
     """
     Validates location city:
     - Must contain at least one alphabetical letter.
@@ -137,7 +151,9 @@ def validate_city_has_letters(value: str, field_label: str = "City", min_len: in
     if len(city) > max_len:
         raise ValidationError(f"{field_label} cannot exceed {max_len} characters in length.")
     if city.isdigit():
-        raise ValidationError(f"{field_label} cannot contain only numbers. It must contain at least one letter.")
+        raise ValidationError(
+            f"{field_label} cannot contain only numbers. It must contain at least one letter."
+        )
     if not re.search(r"[A-Za-z]", city):
         raise ValidationError(f"{field_label} must contain at least one letter.")
     if not re.match(r"^[A-Za-z0-9\s\.\-']+$", city):
@@ -185,7 +201,9 @@ def validate_org_address(value: str) -> str:
     return address
 
 
-def validate_org_admin_email(value: str, is_create: bool = True, admin_user: Optional[object] = None) -> str:
+def validate_org_admin_email(
+    value: str, is_create: bool = True, admin_user: Optional[object] = None
+) -> str:
     """
     Validates admin email:
     - Mandatory on create if no existing admin_user is selected.
@@ -203,6 +221,7 @@ def validate_org_admin_email(value: str, is_create: bool = True, admin_user: Opt
         try:
             validate_email(email)
         except ValidationError:
-            raise ValidationError("Please enter a valid email address (e.g. admin@organization.com).")
+            raise ValidationError(
+                "Please enter a valid email address (e.g. admin@organization.com)."
+            )
     return email
-

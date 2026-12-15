@@ -29,9 +29,7 @@ def _enforce_auditor_access(request):
         user.role.code if getattr(user, "role", None) else None
     )
     if not (
-        user.is_superuser
-        or role_code
-        in [Role.AUDITOR, Role.SUPER_ADMIN, "AUDITOR", "SUPER_ADMIN"]
+        user.is_superuser or role_code in [Role.AUDITOR, Role.SUPER_ADMIN, "AUDITOR", "SUPER_ADMIN"]
     ):
         raise PermissionDenied("Access restricted to Compliance Auditor role.")
 
@@ -42,6 +40,7 @@ def _get_auditor_org(request):
     req_org = request.GET.get("org") or request.GET.get("organization")
     if req_org:
         from apps.organization.models import Organization
+
         try:
             return Organization.objects.filter(Q(id=req_org) | Q(code=req_org)).first()
         except Exception:
@@ -72,18 +71,22 @@ def auditor_dashboard_view(request):
     except (ValueError, TypeError):
         period_days = 30
     org = _get_auditor_org(request)
-    dashboard_data = get_auditor_dashboard_data(period_days=period_days, user=request.user, organization=org)
+    dashboard_data = get_auditor_dashboard_data(
+        period_days=period_days, user=request.user, organization=org
+    )
 
     # Optimized fast preview queries for recent POs and Contracts (5 rows each, no full scans)
     po_filter = (
-        Q(cost_center__department__organization=org)
-        | Q(requisition__department__organization=org)
-        | Q(vendor__organization=org)
-    ) if org else Q()
+        (
+            Q(cost_center__department__organization=org)
+            | Q(requisition__department__organization=org)
+            | Q(vendor__organization=org)
+        )
+        if org
+        else Q()
+    )
     recent_pos = list(
-        PurchaseOrder.objects.filter(po_filter)
-        .select_related("vendor")
-        .order_by("-updated_at")[:5]
+        PurchaseOrder.objects.filter(po_filter).select_related("vendor").order_by("-updated_at")[:5]
     )
     po_changes = {
         "summary": {},
@@ -101,9 +104,7 @@ def auditor_dashboard_view(request):
 
     con_filter = Q(vendor__organization=org) if org else Q()
     recent_cons = list(
-        Contract.objects.filter(con_filter)
-        .select_related("vendor")
-        .order_by("-updated_at")[:5]
+        Contract.objects.filter(con_filter).select_related("vendor").order_by("-updated_at")[:5]
     )
     contract_changes = {
         "summary": {},
@@ -125,7 +126,9 @@ def auditor_dashboard_view(request):
         if org
         else Vendor.objects.filter(status=Vendor.STATUS_ACTIVE).count()
     )
-    compliance_rate = round((active_vendors / total_vendors * 100), 2) if total_vendors > 0 else 100.0
+    compliance_rate = (
+        round((active_vendors / total_vendors * 100), 2) if total_vendors > 0 else 100.0
+    )
     vendor_compliance = {
         "summary": {
             "compliance_rate": compliance_rate,
@@ -307,7 +310,9 @@ def audit_po_changes_view(request):
     status_filter = request.GET.get("status", "").strip()
     version_filter = request.GET.get("version", "").strip()
     sort_by = request.GET.get("sort", "").strip()
-    compliance_filter = request.GET.get("compliance", "").strip() or request.GET.get("compliance_check", "").strip()
+    compliance_filter = (
+        request.GET.get("compliance", "").strip() or request.GET.get("compliance_check", "").strip()
+    )
     min_amount = request.GET.get("min_amount", "").strip()
     max_amount = request.GET.get("max_amount", "").strip()
 

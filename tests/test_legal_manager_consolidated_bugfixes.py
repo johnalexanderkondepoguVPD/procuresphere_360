@@ -335,7 +335,9 @@ def test_contract_web_mutations_catch_validation_errors_no_500(client, legal_bug
     assert len(_collect_messages(resp)) >= 1
 
 
-def test_contract_obligation_form_uses_valid_select_and_blocks_terminated(client, legal_bugfix_world):
+def test_contract_obligation_form_uses_valid_select_and_blocks_terminated(
+    client, legal_bugfix_world
+):
     """LM-BUG-02: Obligation form renders allowed select choices and service/web block obligations on TERMINATED contracts."""
     form = ContractObligationForm()
     rendered_widget = str(form["responsible_party"])
@@ -625,6 +627,7 @@ def test_reports_hub_and_generate_harden_audit_log_and_validation(client, legal_
         data={"report_type": "contract_expiry", "format_type": "CSV"},
     )
     assert ok_resp.status_code == 302
-    ok_job = ExportJob.objects.filter(requested_by=legal_a, report_type="contract_expiry").latest("id")
+    ok_job = ExportJob.objects.filter(requested_by=legal_a, report_type="contract_expiry").latest(
+        "id"
+    )
     assert ok_job.status == ExportJob.STATUS_COMPLETED
-

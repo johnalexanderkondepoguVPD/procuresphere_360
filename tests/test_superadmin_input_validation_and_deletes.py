@@ -214,7 +214,9 @@ class TestRequesterCostCenterExclusivity:
             code="CC-EXCL-02",
             name="Cost Center Beta",
         )
-        requester_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
+        requester_role, _ = Role.objects.get_or_create(
+            code=Role.REQUESTER, defaults={"name": "Requester"}
+        )
 
         # Assign cc1 to active Requester 1
         User.objects.create(
@@ -391,7 +393,9 @@ class TestDashboardAPIs:
         assert "total_users" in resp_admin.data
 
         # Approver Dashboard API
-        approver_role, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
+        approver_role, _ = Role.objects.get_or_create(
+            code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+        )
         approver_user = User.objects.create(
             email="test_dept_approver_api@technova.example.com",
             username="test_dept_approver_api@technova.example.com",
@@ -502,7 +506,9 @@ class TestOrganizationValidationAndStatus:
         assert org_act.procurement_manager.is_active is True
         assert org_act.compliance_auditor.is_active is True
 
-    def test_admin_index_kpi_cards_and_deactivated_accounts(self, client, superadmin_user, test_org):
+    def test_admin_index_kpi_cards_and_deactivated_accounts(
+        self, client, superadmin_user, test_org
+    ):
         # Create an inactive org to test the count
         Organization.objects.get_or_create(
             code="INACTIVE-TENANT-99",
@@ -527,4 +533,3 @@ class TestOrganizationValidationAndStatus:
         assert "Total Organizations" in html
         assert "Active Tenants" in html
         assert "Deactivated Accounts" in html
-

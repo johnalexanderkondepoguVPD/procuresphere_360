@@ -60,7 +60,9 @@ def test_location_services(location_test_data):
     assert loc2.code == "LOC-CHN"
     assert loc2.name == "Operations Chennai"
     assert loc2.city == "Chennai"
-    assert AuditLog.objects.filter(target_model="Location", target_object_id=str(loc2.id), action=AuditLog.ACTION_CREATE).exists()
+    assert AuditLog.objects.filter(
+        target_model="Location", target_object_id=str(loc2.id), action=AuditLog.ACTION_CREATE
+    ).exists()
 
     # 2. Update Location Service
     loc2 = update_location_service(
@@ -74,14 +76,18 @@ def test_location_services(location_test_data):
         actor=admin,
     )
     assert loc2.name == "Operations Chennai Tech Center"
-    assert AuditLog.objects.filter(target_model="Location", target_object_id=str(loc2.id), action=AuditLog.ACTION_UPDATE).exists()
+    assert AuditLog.objects.filter(
+        target_model="Location", target_object_id=str(loc2.id), action=AuditLog.ACTION_UPDATE
+    ).exists()
 
     # 3. Delete Location Service
     loc_id = loc2.id
     success, msg = delete_location_service(location=loc2, actor=admin)
     assert success is True
     assert not Location.objects.filter(id=loc_id).exists()
-    assert AuditLog.objects.filter(target_model="Location", target_object_id=str(loc_id), action=AuditLog.ACTION_DELETE).exists()
+    assert AuditLog.objects.filter(
+        target_model="Location", target_object_id=str(loc_id), action=AuditLog.ACTION_DELETE
+    ).exists()
 
 
 @pytest.mark.django_db
@@ -144,13 +150,16 @@ def test_location_views_and_access(client, location_test_data):
     assert not Location.objects.filter(id=blr_loc.id).exists()
 
     # City mandatory validation test
-    resp_no_city = client.post(reverse("superadmin:location_create"), {
-        "organization": str(org.id),
-        "name": "Location Without City",
-        "code": "LOC-NOCITY",
-        "city": "",
-        "country": "India",
-    })
+    resp_no_city = client.post(
+        reverse("superadmin:location_create"),
+        {
+            "organization": str(org.id),
+            "name": "Location Without City",
+            "code": "LOC-NOCITY",
+            "city": "",
+            "country": "India",
+        },
+    )
     assert resp_no_city.status_code == 200
     assert "City" in resp_no_city.content.decode()
     assert not Location.objects.filter(code="LOC-NOCITY").exists()

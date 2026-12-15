@@ -9,10 +9,21 @@ from .dashboard_api_views import (
 )
 
 urlpatterns = [
-    path("superadmin/dashboard/", SuperAdminDashboardAPIView.as_view(), name="api_superadmin_dashboard"),
+    path(
+        "superadmin/dashboard/",
+        SuperAdminDashboardAPIView.as_view(),
+        name="api_superadmin_dashboard",
+    ),
     path("admin/dashboard/", AdminDashboardAPIView.as_view(), name="api_admin_dashboard"),
-    path("approver/dashboard/", DepartmentApproverDashboardAPIView.as_view(), name="api_approver_dashboard"),
+    path(
+        "approver/dashboard/",
+        DepartmentApproverDashboardAPIView.as_view(),
+        name="api_approver_dashboard",
+    ),
     path("approver/queue/", DepartmentApproverQueueAPIView.as_view(), name="api_approver_queue"),
-    path("approver/decision/", DepartmentApproverDecisionAPIView.as_view(), name="api_approver_decision"),
+    path(
+        "approver/decision/",
+        DepartmentApproverDecisionAPIView.as_view(),
+        name="api_approver_decision",
+    ),
 ]
-

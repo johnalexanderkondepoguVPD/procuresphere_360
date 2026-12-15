@@ -338,7 +338,9 @@ class TestBidWindowAndDeadline:
         event_manual = open_event(procurement_world)
         assert event_manual.status == SourcingEvent.STATUS_BID_WINDOW
         assert not event_manual.bids_visible_to_evaluators
-        closed_event = svc.close_bid_window_service(event=event_manual, user=procurement_world["exec"])
+        closed_event = svc.close_bid_window_service(
+            event=event_manual, user=procurement_world["exec"]
+        )
         closed_event.refresh_from_db()
         assert closed_event.status == SourcingEvent.STATUS_TECHNICAL_REVIEW
         assert closed_event.bids_visible_to_evaluators
@@ -940,4 +942,3 @@ def test_evaluation_page_generates_draft_po_from_award(client, procurement_world
     refreshed = client.get(f"/sourcing-events/{event.id}/evaluation/").content.decode()
     assert po.po_number in refreshed
     assert "Generate Purchase Order" not in refreshed
-

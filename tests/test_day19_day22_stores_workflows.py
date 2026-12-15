@@ -502,8 +502,7 @@ def test_day20_drf_api_rbac_stores_vs_unauthorized_roles(batch4_setup):
     payload = resp_vendor.json()
     rows = payload.get("results", []) if isinstance(payload, dict) else payload
     assert all(
-        PurchaseOrder.objects.get(pk=row["po"]).vendor_id == vendor_user.vendor_id
-        for row in rows
+        PurchaseOrder.objects.get(pk=row["po"]).vendor_id == vendor_user.vendor_id for row in rows
     )
 
     # 4. Auditor -> 200

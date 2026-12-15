@@ -138,4 +138,3 @@ class TestLogoutDefects:
         assert response.status_code == 302
         assert response.url == "/?logged_out=1"
         assert "_auth_user_id" not in client.session
-

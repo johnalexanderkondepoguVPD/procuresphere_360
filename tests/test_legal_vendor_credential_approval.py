@@ -147,7 +147,11 @@ def test_procurement_executive_issues_credentials_sets_pending_legal_verificatio
     # Vendor logs in immediately without waiting for Legal Manager approval
     login_resp = client.post("/login/", {"email": vendor_user.email, "password": temp_pass})
     assert login_resp.status_code == 302
-    assert login_resp.url in ("/vendor/", "/accounts/change-password/", reverse("accounts:change_password"))
+    assert login_resp.url in (
+        "/vendor/",
+        "/accounts/change-password/",
+        reverse("accounts:change_password"),
+    )
 
     # Vendor is redirected to forced password change on first access
     portal_first_resp = client.get("/vendor/")
@@ -264,13 +268,22 @@ def test_legal_manager_validates_and_approves_vendor_credentials_end_to_end(clie
 
     # 2. Legal Manager verifies documents via authorized service
     verify_vendor_document_decision_service(
-        document=doc_cert, reviewer=legal_user, decision="VERIFY", reviewer_notes="Valid incorporation"
+        document=doc_cert,
+        reviewer=legal_user,
+        decision="VERIFY",
+        reviewer_notes="Valid incorporation",
     )
     verify_vendor_document_decision_service(
-        document=doc_tax, reviewer=legal_user, decision="VERIFY", reviewer_notes="Valid tax clearance"
+        document=doc_tax,
+        reviewer=legal_user,
+        decision="VERIFY",
+        reviewer_notes="Valid tax clearance",
     )
     verify_vendor_document_decision_service(
-        document=doc_bank, reviewer=legal_user, decision="VERIFY", reviewer_notes="Valid bank details"
+        document=doc_bank,
+        reviewer=legal_user,
+        decision="VERIFY",
+        reviewer_notes="Valid bank details",
     )
 
     # 3. Now Legal Manager validates and approves credentials via dashboard POST
@@ -316,7 +329,11 @@ def test_legal_manager_validates_and_approves_vendor_credentials_end_to_end(clie
     client.logout()
     login_resp = client.post("/login/", {"email": vendor_user.email, "password": temp_pass})
     assert login_resp.status_code == 302
-    assert login_resp.url in ("/vendor/", "/accounts/change-password/", reverse("accounts:change_password"))
+    assert login_resp.url in (
+        "/vendor/",
+        "/accounts/change-password/",
+        reverse("accounts:change_password"),
+    )
 
     # First request to protected page is redirected to forced password change by middleware
     portal_first_resp = client.get("/vendor/")
@@ -387,4 +404,8 @@ def test_legal_manager_rejects_vendor_credentials_workflow(client, workflow_setu
     client.logout()
     login_resp = client.post("/login/", {"email": vendor_user.email, "password": temp_pass})
     assert login_resp.status_code == 302
-    assert login_resp.url in ("/vendor/", "/accounts/change-password/", reverse("accounts:change_password"))
+    assert login_resp.url in (
+        "/vendor/",
+        "/accounts/change-password/",
+        reverse("accounts:change_password"),
+    )

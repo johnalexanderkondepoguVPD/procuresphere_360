@@ -250,9 +250,7 @@ def test_stores_receiver_navigation_across_all_destinations(nav_setup):
         assert heading in page_html, f"Heading '{heading}' missing on {url}"
 
         # The appropriate navigation item is marked active
-        assert (
-            active_label in page_html
-        ), f"Nav label '{active_label}' missing on {url}"
+        assert active_label in page_html, f"Nav label '{active_label}' missing on {url}"
 
 
 @pytest.mark.django_db
@@ -302,7 +300,9 @@ def test_shared_pages_preserve_correct_experience_for_non_stores_roles(nav_setup
     assert resp_admin_po.status_code == 200
     admin_po_html = resp_admin_po.content.decode()
     assert "stores-sidebar" not in admin_po_html
-    assert "saSidebar" in admin_po_html or "ERP Modules" in admin_po_html  # Super Admin layout/navbar
+    assert (
+        "saSidebar" in admin_po_html or "ERP Modules" in admin_po_html
+    )  # Super Admin layout/navbar
 
     # 2. Procurement Executive on /purchase-orders/
     client.force_login(nav_setup["proc_exec_user"])

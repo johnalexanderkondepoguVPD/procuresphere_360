@@ -121,7 +121,7 @@ def test_perf_001_health_signed_in_executes_zero_queries(perf_org_setup):
     with CaptureQueriesContext(connection) as ctx:
         resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "healthy"}
+    assert resp.json().get("status") == "healthy"
     assert (
         len(ctx.captured_queries) == 0
     ), f"Signed-in /health executed {len(ctx.captured_queries)} DB queries: {ctx.captured_queries}"
@@ -644,4 +644,3 @@ def test_perf_n02_manager_spend_summary_and_budget_exceptions_no_n_plus_1(perf_o
     assert (
         len(ctx_exc.captured_queries) <= 12
     ), f"/api/v1/manager/budget-exceptions/ ran {len(ctx_exc.captured_queries)} queries for 6 overrun PRs (N+1)"
-

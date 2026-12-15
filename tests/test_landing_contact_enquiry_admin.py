@@ -28,7 +28,9 @@ class TestLandingContactEnquiryAdmin:
         )
 
         assert response.status_code == 200
-        assert "Thank you" in response.content.decode("utf-8") or "Aarav Patel" in response.content.decode("utf-8")
+        assert "Thank you" in response.content.decode(
+            "utf-8"
+        ) or "Aarav Patel" in response.content.decode("utf-8")
 
         enquiry = ContactEnquiry.objects.filter(email="aarav.patel@example.com").first()
         assert enquiry is not None
@@ -37,7 +39,9 @@ class TestLandingContactEnquiryAdmin:
         assert enquiry.phone == "9876543210"
         assert enquiry.formatted_phone == "+91 9876543210"
         assert enquiry.status == ContactEnquiry.STATUS_NEW
-        assert enquiry.message == "We need an enterprise procurement setup for 3 manufacturing plants."
+        assert (
+            enquiry.message == "We need an enterprise procurement setup for 3 manufacturing plants."
+        )
         assert enquiry.user_agent == "Mozilla/5.0 TestBrowser"
         assert enquiry.ip_address == "192.168.1.50"
 
@@ -76,7 +80,9 @@ class TestLandingContactEnquiryAdmin:
             message="Looking for vendor scorecard automation.",
         )
 
-        sa_role = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})[0]
+        sa_role = Role.objects.get_or_create(
+            code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+        )[0]
         superadmin = User.objects.create(
             email="superadmin_test@procuresphere.com",
             role=sa_role,
@@ -123,7 +129,9 @@ class TestLandingContactEnquiryAdmin:
         """
         Regular users (e.g. Requester or unauthenticated) cannot access /admin/core/contactenquiry/.
         """
-        req_role = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})[0]
+        req_role = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})[
+            0
+        ]
         requester = User.objects.create(
             email="requester_test@example.com",
             role=req_role,
@@ -149,7 +157,9 @@ class TestLandingContactEnquiryAdmin:
         and redirects directly to the Django Platform Admin dashboard (/admin/).
         """
         # Ensure superadmin user exists
-        sa_role = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})[0]
+        sa_role = Role.objects.get_or_create(
+            code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+        )[0]
         User.objects.get_or_create(
             email="superadmin@procuresphere.com",
             defaults={
@@ -192,7 +202,9 @@ class TestLandingContactEnquiryAdmin:
         """
         Verify /admin/ includes the standardized header, sidebar, and layout offset classes.
         """
-        sa_role = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})[0]
+        sa_role = Role.objects.get_or_create(
+            code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+        )[0]
         superadmin, _ = User.objects.get_or_create(
             email="superadmin@procuresphere.com",
             defaults={
@@ -225,7 +237,9 @@ class TestLandingContactEnquiryAdmin:
         """
         from apps.organization.models import Organization
 
-        sa_role = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})[0]
+        sa_role = Role.objects.get_or_create(
+            code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+        )[0]
         superadmin = User.objects.create_user(
             email="superadmin.ui@procuresphere.com",
             password="StrongPassword!123",
@@ -234,7 +248,9 @@ class TestLandingContactEnquiryAdmin:
             is_superuser=True,
             is_active=True,
         )
-        req_role = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})[0]
+        req_role = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})[
+            0
+        ]
         requester = User.objects.create_user(
             email="req.enq@procuresphere.com",
             password="StrongPassword!123",
@@ -346,5 +362,3 @@ class TestLandingContactEnquiryAdmin:
         assert denied_res.status_code == 403
         denied_legacy = client.get("/superadmin/contact-enquiries/")
         assert denied_legacy.status_code == 403
-
-

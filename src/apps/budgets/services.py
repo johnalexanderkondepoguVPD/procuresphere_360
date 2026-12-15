@@ -250,7 +250,11 @@ def check_and_reserve_budget_service(
 
     # Update reserved amount on budget
     budget.reserved_amount += amount
-    budget.save(update_fields=["reserved_amount", "updated_at"])
+    update_fields = ["reserved_amount", "updated_at"]
+    if force_overrun and not budget.allow_overspend:
+        budget.allow_overspend = True
+        update_fields.append("allow_overspend")
+    budget.save(update_fields=update_fields)
 
     # Create BudgetReservation
     reservation = BudgetReservation.objects.create(

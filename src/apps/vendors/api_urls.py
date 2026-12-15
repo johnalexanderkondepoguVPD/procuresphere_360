@@ -825,9 +825,7 @@ class VendorViewSet(viewsets.ModelViewSet):
                 {"detail": "Document file not found on storage."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        return FileResponse(
-            file_handle, as_attachment=True, filename=doc.title or "document"
-        )
+        return FileResponse(file_handle, as_attachment=True, filename=doc.title or "document")
 
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request):

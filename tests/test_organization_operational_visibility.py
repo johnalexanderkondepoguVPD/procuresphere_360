@@ -482,7 +482,9 @@ def test_role_dashboards_continue_working_unaffected(client, multi_org_test_data
 
 
 @pytest.mark.django_db
-def test_superadmin_viewing_pr_uses_superadmin_layout_not_requester_desk(client, multi_org_test_data):
+def test_superadmin_viewing_pr_uses_superadmin_layout_not_requester_desk(
+    client, multi_org_test_data
+):
     """
     14. Super Admin viewing a requisition renders inside layouts/superadmin_base.html
         and NEVER inside the Requester Desk / requester sidebar.
@@ -516,4 +518,3 @@ def test_superadmin_viewing_pr_uses_superadmin_layout_not_requester_desk(client,
     assert res_req.context["base_layout"] == "layouts/requester_base.html"
     content_req = res_req.content.decode()
     assert "Requisition" in content_req
-

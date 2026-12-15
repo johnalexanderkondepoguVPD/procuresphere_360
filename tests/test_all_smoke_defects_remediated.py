@@ -45,8 +45,12 @@ def rbac_setup(db):
         roles[code] = r
 
     org, _ = Organization.objects.get_or_create(code="HPE", defaults={"name": "HPE Corp"})
-    dept, _ = Department.objects.get_or_create(code="IT", organization=org, defaults={"name": "IT Dept"})
-    cc, _ = CostCenter.objects.get_or_create(code="CC-IT", department=dept, defaults={"name": "IT Compute"})
+    dept, _ = Department.objects.get_or_create(
+        code="IT", organization=org, defaults={"name": "IT Dept"}
+    )
+    cc, _ = CostCenter.objects.get_or_create(
+        code="CC-IT", department=dept, defaults={"name": "IT Compute"}
+    )
     fp, _ = FiscalPeriod.objects.get_or_create(
         organization=org,
         year=2026,
@@ -69,9 +73,11 @@ def rbac_setup(db):
     )
 
     from apps.vendors.models import VendorCategory
+
     cat, _ = VendorCategory.objects.get_or_create(code="IT-SERV", defaults={"name": "IT Services"})
 
     import uuid
+
     # Active vendor
     uid1 = str(uuid.uuid4())[:8]
     uid2 = str(uuid.uuid4())[:8]
@@ -115,8 +121,8 @@ def rbac_setup(db):
             },
         )
         u.role = roles[code]
-        u.is_superuser = (code == Role.SUPER_ADMIN)
-        u.is_staff = (code == Role.SUPER_ADMIN)
+        u.is_superuser = code == Role.SUPER_ADMIN
+        u.is_staff = code == Role.SUPER_ADMIN
         if code == Role.VENDOR_USER:
             u.vendor = vendor
         u.save()
@@ -217,7 +223,10 @@ class TestSmokeDefectsRemediated:
         client.force_authenticate(user=rbac_setup["users"][Role.FINANCE_AP])
         response = client.post(
             "/api/v1/accounts/users/",
-            data={"email": "new.user@example.test", "role": str(rbac_setup["roles"][Role.REQUESTER].id)},
+            data={
+                "email": "new.user@example.test",
+                "role": str(rbac_setup["roles"][Role.REQUESTER].id),
+            },
         )
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -311,7 +320,9 @@ class TestSmokeDefectsRemediated:
             comments="Self-approval attempt",
         )
 
-        response = client.post(f"/api/v1/approvals/actions/{action_obj.id}/approve/", data={"comment": "Approve self"})
+        response = client.post(
+            f"/api/v1/approvals/actions/{action_obj.id}/approve/", data={"comment": "Approve self"}
+        )
         assert response.status_code in (status.HTTP_400_BAD_REQUEST, status.HTTP_403_FORBIDDEN)
         content_str = response.content.decode("utf-8")
         assert "ErrorDetail(" not in content_str
@@ -630,7 +641,11 @@ class TestSmokeDefectsRemediated:
             status=Contract.STATUS_DRAFT,
             contract_owner=rbac_setup["users"][Role.LEGAL_MGR],
         )
-        fake_pdf = SimpleUploadedFile("fake.pdf", b"MZ\x90\x00\x03\x00\x00\x00This is an executable", content_type="application/pdf")
+        fake_pdf = SimpleUploadedFile(
+            "fake.pdf",
+            b"MZ\x90\x00\x03\x00\x00\x00This is an executable",
+            content_type="application/pdf",
+        )
         client = APIClient()
         client.force_authenticate(user=rbac_setup["users"][Role.LEGAL_MGR])
         response = client.post(

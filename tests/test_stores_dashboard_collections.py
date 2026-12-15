@@ -514,7 +514,9 @@ def test_stores_dashboard_integer_metrics_preserved(stores_dashboard_test_world)
 
 
 @pytest.mark.django_db
-def test_inspection_dispatches_notifications_on_rejection_and_acceptance(stores_dashboard_test_world):
+def test_inspection_dispatches_notifications_on_rejection_and_acceptance(
+    stores_dashboard_test_world,
+):
     """
     Verify quality inspection dispatches:
     - TYPE_EXCEPTION_RAISED to requester and PO creator when quantities are rejected.

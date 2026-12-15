@@ -49,7 +49,9 @@ def test_all_role_dashboard_slug_urls_render_200(client):
 
         client.force_login(user)
         response = client.get(url)
-        assert response.status_code == 200, f"URL {url} for role {role_code} failed with {response.status_code}"
+        assert (
+            response.status_code == 200
+        ), f"URL {url} for role {role_code} failed with {response.status_code}"
         assert expected_text.lower() in response.content.decode().lower()
         client.logout()
 
@@ -100,7 +102,9 @@ def test_login_redirects_to_respective_dashboard_slug(client):
         # Submit login form
         response = client.post("/login/", {"email": email, "password": "Password123!"})
         assert response.status_code == 302, f"Login for {email} failed: {response.status_code}"
-        assert response.url == expected_redirect_url, f"Expected {expected_redirect_url}, got {response.url}"
+        assert (
+            response.url == expected_redirect_url
+        ), f"Expected {expected_redirect_url}, got {response.url}"
 
         # If already authenticated and accessing /login/, should redirect to the same slug
         resp_auth = client.get("/login/")

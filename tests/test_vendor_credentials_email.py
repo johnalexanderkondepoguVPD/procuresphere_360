@@ -70,7 +70,7 @@ def test_register_via_dashboard_modal_then_issue_credentials(client, procurement
 
     assert len(mail.outbox) == 1
     msg = mail.outbox[0]
-    assert msg.to == ["Contact@delta.test"]
+    assert msg.to == ["contact@delta.test"]
     for url in LOGIN_URLS:
         assert url in msg.body
     assert vendor.vendor_number in msg.body
@@ -94,7 +94,10 @@ def test_vendor_logs_in_and_is_forced_to_change_password(client, procurement_wor
     # Newly created vendor can log in immediately without waiting for Legal Manager approval
     _login(client, vendor_user, temp)
     resp = client.get("/vendor/")
-    assert resp.status_code == 302 and resp.url in (reverse("password_change"), "/accounts/change-password/")
+    assert resp.status_code == 302 and resp.url in (
+        reverse("password_change"),
+        "/accounts/change-password/",
+    )
 
     # wrong current password is rejected
     resp = client.post(

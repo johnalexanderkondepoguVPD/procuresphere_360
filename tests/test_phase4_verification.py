@@ -31,19 +31,39 @@ def phase4_setup(db):
     dept_a2 = Department.objects.create(name="Operations", code="OPS-A", organization=org_a)
     dept_b = Department.objects.create(name="Logistics", code="LOG-B", organization=org_b)
 
-    cc_a1 = CostCenter.objects.create(name="Software Engineering", code="CC-ENG-1", department=dept_a)
-    cc_a2 = CostCenter.objects.create(name="Hardware Engineering", code="CC-ENG-2", department=dept_a)
-    cc_a_ops = CostCenter.objects.create(name="Ops Cost Center", code="CC-OPS-1", department=dept_a2)
+    cc_a1 = CostCenter.objects.create(
+        name="Software Engineering", code="CC-ENG-1", department=dept_a
+    )
+    cc_a2 = CostCenter.objects.create(
+        name="Hardware Engineering", code="CC-ENG-2", department=dept_a
+    )
+    cc_a_ops = CostCenter.objects.create(
+        name="Ops Cost Center", code="CC-OPS-1", department=dept_a2
+    )
     cc_b1 = CostCenter.objects.create(name="Logistics Center", code="CC-LOG-1", department=dept_b)
 
     # Roles
-    proc_mgr_role, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
-    proc_exec_role, _ = Role.objects.get_or_create(code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"})
-    requester_role, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    receiver_role, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"})
-    vendor_role, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
-    finance_role, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance & AP"})
-    admin_role, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
+    proc_mgr_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
+    proc_exec_role, _ = Role.objects.get_or_create(
+        code=Role.PROC_EXEC, defaults={"name": "Procurement Executive"}
+    )
+    requester_role, _ = Role.objects.get_or_create(
+        code=Role.REQUESTER, defaults={"name": "Requester"}
+    )
+    receiver_role, _ = Role.objects.get_or_create(
+        code=Role.STORES_RECEIVER, defaults={"name": "Stores Receiver"}
+    )
+    vendor_role, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
+    finance_role, _ = Role.objects.get_or_create(
+        code=Role.FINANCE_AP, defaults={"name": "Finance & AP"}
+    )
+    admin_role, _ = Role.objects.get_or_create(
+        code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"}
+    )
 
     # Users Org A
     proc_mgr_a = User.objects.create_user(
@@ -160,7 +180,9 @@ def phase4_setup(db):
     }
 
 
-def _create_test_po(env, number="PO-PH4-001", cost_center=None, vendor=None, created_by=None, issued_by=None):
+def _create_test_po(
+    env, number="PO-PH4-001", cost_center=None, vendor=None, created_by=None, issued_by=None
+):
     cc = cost_center or env["cc_a1"]
     v = vendor or env["vendor_a"]
     po = PurchaseOrder.objects.create(
@@ -186,6 +208,7 @@ def _create_test_po(env, number="PO-PH4-001", cost_center=None, vendor=None, cre
 # DEF-012: Goods Receipt Notification Fallback Tests
 # =========================================================================
 
+
 def test_grn_notification_standard_recipient(phase4_setup):
     """DEF-012: When standard recipient (issued_by) is active and in same org, they receive GRN notification."""
     env = phase4_setup
@@ -196,11 +219,13 @@ def test_grn_notification_standard_recipient(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-STD-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     notifs = Notification.objects.filter(
@@ -229,11 +254,13 @@ def test_grn_notification_fallback_to_po_creator(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-CREATOR-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     notifs = Notification.objects.filter(
@@ -259,11 +286,13 @@ def test_grn_notification_fallback_to_active_procurement_manager(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-PM-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     notifs = Notification.objects.filter(
@@ -297,11 +326,13 @@ def test_grn_notification_excludes_inactive_user(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-INACT-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     # Inactive user receives no notification
@@ -332,11 +363,13 @@ def test_grn_notification_excludes_cross_tenant_user(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-CROSS-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     # Org B user receives NOTHING for Org A receipt
@@ -362,11 +395,13 @@ def test_grn_notification_duplicate_prevention(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-DUP-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     initial_count = Notification.objects.filter(
@@ -378,21 +413,27 @@ def test_grn_notification_duplicate_prevention(phase4_setup):
 
     # Call duplicate dispatch directly to verify deduplication
     from apps.receipts.services import Notification as NotifModel
+
     # Re-running notification block for the same receipt must not create another notification
-    duplicate_exists = NotifModel.objects.filter(
-        recipient=env["proc_exec_a"],
-        notification_type=NotifModel.TYPE_GOODS_RECEIVED,
-    ).filter(
-        title__contains=receipt.grn_number
-    ).exists()
+    duplicate_exists = (
+        NotifModel.objects.filter(
+            recipient=env["proc_exec_a"],
+            notification_type=NotifModel.TYPE_GOODS_RECEIVED,
+        )
+        .filter(title__contains=receipt.grn_number)
+        .exists()
+    )
     assert duplicate_exists is True
 
     # Total remains 1
-    assert Notification.objects.filter(
-        recipient=env["proc_exec_a"],
-        notification_type=Notification.TYPE_GOODS_RECEIVED,
-        title__contains=receipt.grn_number,
-    ).count() == 1
+    assert (
+        Notification.objects.filter(
+            recipient=env["proc_exec_a"],
+            notification_type=Notification.TYPE_GOODS_RECEIVED,
+            title__contains=receipt.grn_number,
+        ).count()
+        == 1
+    )
 
 
 def test_grn_creation_succeeds_when_no_eligible_recipient_exists(phase4_setup):
@@ -414,11 +455,13 @@ def test_grn_creation_succeeds_when_no_eligible_recipient_exists(phase4_setup):
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-NORECIP-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     assert receipt is not None
@@ -440,11 +483,13 @@ def test_grn_notification_non_blocking_on_dispatch_failure(phase4_setup, monkeyp
         po=po,
         received_by=env["receiver_a"],
         delivery_note_number="DN-FAIL-001",
-        receipt_items=[{
-            "po_line_id": str(line.id),
-            "quantity_received": Decimal("5.00"),
-            "quantity_accepted": Decimal("5.00"),
-        }],
+        receipt_items=[
+            {
+                "po_line_id": str(line.id),
+                "quantity_received": Decimal("5.00"),
+                "quantity_accepted": Decimal("5.00"),
+            }
+        ],
     )
 
     assert receipt is not None
@@ -454,6 +499,7 @@ def test_grn_notification_non_blocking_on_dispatch_failure(phase4_setup, monkeyp
 # =========================================================================
 # DEF-013: Spend Analytics Calculation & Multi-dimensional Breakdown Tests
 # =========================================================================
+
 
 def _create_test_invoice(env, number, amount, status, inv_date=None, cost_center=None, vendor=None):
     cc = cost_center or env["cc_a1"]
@@ -508,9 +554,21 @@ def test_spend_analytics_date_filtering_period_days(phase4_setup):
     env = phase4_setup
     today = timezone.now().date()
     # Invoice 1: 10 days ago (within 30-day window)
-    _create_test_invoice(env, "INV-DAYS-10", 1200.00, SupplierInvoice.STATUS_PAID, inv_date=today - timedelta(days=10))
+    _create_test_invoice(
+        env,
+        "INV-DAYS-10",
+        1200.00,
+        SupplierInvoice.STATUS_PAID,
+        inv_date=today - timedelta(days=10),
+    )
     # Invoice 2: 45 days ago (outside 30-day window, inside 60-day)
-    _create_test_invoice(env, "INV-DAYS-45", 2800.00, SupplierInvoice.STATUS_PAID, inv_date=today - timedelta(days=45))
+    _create_test_invoice(
+        env,
+        "INV-DAYS-45",
+        2800.00,
+        SupplierInvoice.STATUS_PAID,
+        inv_date=today - timedelta(days=45),
+    )
 
     report_30 = get_spend_analytics_report(user=env["proc_mgr_a"], period_days=30)
     nums_30 = [item["invoice_number"] for item in report_30]
@@ -528,9 +586,15 @@ def test_spend_analytics_date_filtering_period_days(phase4_setup):
 def test_spend_analytics_date_filtering_start_and_end_date(phase4_setup):
     """DEF-013: Verify inclusive start_date and end_date filtering."""
     env = phase4_setup
-    _create_test_invoice(env, "INV-JAN", 1000.00, SupplierInvoice.STATUS_PAID, inv_date=date(2026, 1, 15))
-    _create_test_invoice(env, "INV-FEB", 2000.00, SupplierInvoice.STATUS_PAID, inv_date=date(2026, 2, 15))
-    _create_test_invoice(env, "INV-MAR", 3000.00, SupplierInvoice.STATUS_PAID, inv_date=date(2026, 3, 15))
+    _create_test_invoice(
+        env, "INV-JAN", 1000.00, SupplierInvoice.STATUS_PAID, inv_date=date(2026, 1, 15)
+    )
+    _create_test_invoice(
+        env, "INV-FEB", 2000.00, SupplierInvoice.STATUS_PAID, inv_date=date(2026, 2, 15)
+    )
+    _create_test_invoice(
+        env, "INV-MAR", 3000.00, SupplierInvoice.STATUS_PAID, inv_date=date(2026, 3, 15)
+    )
 
     # Query strictly February
     feb_report = get_spend_analytics_report(
@@ -558,8 +622,12 @@ def test_spend_analytics_category_breakdown(phase4_setup):
         status=Vendor.STATUS_ACTIVE,
     )
 
-    _create_test_invoice(env, "INV-CAT-IT", 6000.00, SupplierInvoice.STATUS_PAID, vendor=env["vendor_a"])
-    _create_test_invoice(env, "INV-CAT-LOG", 4000.00, SupplierInvoice.STATUS_PAID, vendor=vendor_log_a)
+    _create_test_invoice(
+        env, "INV-CAT-IT", 6000.00, SupplierInvoice.STATUS_PAID, vendor=env["vendor_a"]
+    )
+    _create_test_invoice(
+        env, "INV-CAT-LOG", 4000.00, SupplierInvoice.STATUS_PAID, vendor=vendor_log_a
+    )
 
     all_report = get_spend_analytics_report(user=env["proc_mgr_a"])
     total_spend = sum(item["actual_spend"] for item in all_report)
@@ -582,11 +650,17 @@ def test_spend_analytics_department_and_cost_center_breakdown(phase4_setup):
     """DEF-013: Department and cost-center breakdowns reconcile with total realized spend."""
     env = phase4_setup
     # CC-ENG-1 under Engineering ($3000)
-    _create_test_invoice(env, "INV-ENG-1", 3000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a1"])
+    _create_test_invoice(
+        env, "INV-ENG-1", 3000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a1"]
+    )
     # CC-ENG-2 under Engineering ($2000)
-    _create_test_invoice(env, "INV-ENG-2", 2000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a2"])
+    _create_test_invoice(
+        env, "INV-ENG-2", 2000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a2"]
+    )
     # CC-OPS-1 under Operations ($5000)
-    _create_test_invoice(env, "INV-OPS-1", 5000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a_ops"])
+    _create_test_invoice(
+        env, "INV-OPS-1", 5000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a_ops"]
+    )
 
     all_report = get_spend_analytics_report(user=env["proc_mgr_a"])
     total_spend = sum(item["actual_spend"] for item in all_report)
@@ -611,8 +685,22 @@ def test_spend_analytics_department_and_cost_center_breakdown(phase4_setup):
 def test_spend_analytics_tenant_isolation(phase4_setup):
     """DEF-013: Verify strict organization scoping: Org A cannot see Org B spend and vice-versa."""
     env = phase4_setup
-    _create_test_invoice(env, "INV-ORG-A", 15000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_a1"], vendor=env["vendor_a"])
-    _create_test_invoice(env, "INV-ORG-B", 25000.00, SupplierInvoice.STATUS_PAID, cost_center=env["cc_b1"], vendor=env["vendor_b"])
+    _create_test_invoice(
+        env,
+        "INV-ORG-A",
+        15000.00,
+        SupplierInvoice.STATUS_PAID,
+        cost_center=env["cc_a1"],
+        vendor=env["vendor_a"],
+    )
+    _create_test_invoice(
+        env,
+        "INV-ORG-B",
+        25000.00,
+        SupplierInvoice.STATUS_PAID,
+        cost_center=env["cc_b1"],
+        vendor=env["vendor_b"],
+    )
 
     report_a = get_spend_analytics_report(user=env["proc_mgr_a"])
     report_b = get_spend_analytics_report(user=env["proc_mgr_b"])

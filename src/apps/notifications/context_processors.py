@@ -42,23 +42,21 @@ def _compute_notifications_context(user, role_code):
     ]
     if role_code == Role.DEPT_APPROVER:
         from django.db.models import Q
+
         user_dept = getattr(user, "department", None)
         if not user_dept:
             from apps.organization.models import CostCenter, Department
 
             managed_cc = (
-                CostCenter.objects.filter(manager=user)
-                .select_related("department")
-                .first()
+                CostCenter.objects.filter(manager=user).select_related("department").first()
             )
             if managed_cc and managed_cc.department:
                 user_dept = managed_cc.department
             elif getattr(user, "organization", None):
-                user_dept = Department.objects.filter(
-                    organization=user.organization
-                ).first()
+                user_dept = Department.objects.filter(organization=user.organization).first()
 
         from apps.approvals.models import ApprovalAction
+
         user_approved_pr_ids = ApprovalAction.objects.filter(
             actor=user,
             target_model_name="PurchaseRequisition",
@@ -95,7 +93,11 @@ def _compute_notifications_context(user, role_code):
         # Procurement Managers hold oversight authority and do not render direct approvals
         pending_count = 0
     elif role_code == Role.SUPER_ADMIN:
-        scoped_org = getattr(user, "effective_organization", None) if not (user.is_superuser and not getattr(user, "organization_id", None)) else None
+        scoped_org = (
+            getattr(user, "effective_organization", None)
+            if not (user.is_superuser and not getattr(user, "organization_id", None))
+            else None
+        )
         if scoped_org:
             pending_count = PurchaseRequisition.objects.filter(
                 department__organization=scoped_org,

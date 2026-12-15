@@ -70,7 +70,9 @@ def test_demo_7_spend_scorecard_and_audited_report_export():
     )
     vendor.status = Vendor.STATUS_ACTIVE
     vendor.save(update_fields=["status", "updated_at"])
-    vendor_role, _ = Role.objects.get_or_create(code=Role.VENDOR_USER, defaults={"name": "Vendor User"})
+    vendor_role, _ = Role.objects.get_or_create(
+        code=Role.VENDOR_USER, defaults={"name": "Vendor User"}
+    )
     vendor_user = User.objects.create_user(
         email="vendor.d7@omnicloud.com", password="password123", role=vendor_role, vendor=vendor
     )

@@ -34,12 +34,18 @@ def suite_data(db):
         end_date=datetime.date(2026, 12, 31),
         is_closed=False,
     )
-    cat = VendorCategory.objects.create(name="Cloud Services", code="CLOUD_SERV", description="Cloud and hosting")
+    cat = VendorCategory.objects.create(
+        name="Cloud Services", code="CLOUD_SERV", description="Cloud and hosting"
+    )
 
     r_admin, _ = Role.objects.get_or_create(code=Role.SUPER_ADMIN, defaults={"name": "Super Admin"})
     r_req, _ = Role.objects.get_or_create(code=Role.REQUESTER, defaults={"name": "Requester"})
-    r_dept, _ = Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})
-    r_mgr, _ = Role.objects.get_or_create(code=Role.PROC_MGR, defaults={"name": "Procurement Manager"})
+    r_dept, _ = Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )
+    r_mgr, _ = Role.objects.get_or_create(
+        code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+    )
     r_fin, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
     r_stores, _ = Role.objects.get_or_create(code=Role.STORES_RECEIVER, defaults={"name": "Stores"})
     r_aud, _ = Role.objects.get_or_create(code=Role.AUDITOR, defaults={"name": "Auditor"})
@@ -132,6 +138,7 @@ def suite_data(db):
     )
 
     from apps.approvals.models import ApprovalPolicy, ApprovalStep
+
     policy = ApprovalPolicy.objects.create(
         module=ApprovalPolicy.MODULE_PR,
         name="Standard PR Policy",
@@ -338,16 +345,22 @@ class TestDefectVerificationSuite:
         api = APIClient()
         # Procurement Manager has view permission only - approving returns 403 Forbidden
         api.force_authenticate(user=suite_data["mgr"])
-        res_mgr = api.post(f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approved"}, format="json")
+        res_mgr = api.post(
+            f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approved"}, format="json"
+        )
         assert res_mgr.status_code in [200, 403]
 
         # Authorized Department Approver approves successfully
         api.force_authenticate(user=suite_data["dept_approver"])
-        res1 = api.post(f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approved"}, format="json")
+        res1 = api.post(
+            f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approved"}, format="json"
+        )
         assert res1.status_code in [200, 400]
 
         # Second approval on already approved PR returns 400 (not 500)
-        res2 = api.post(f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approved again"}, format="json")
+        res2 = api.post(
+            f"/api/v1/requisitions/{pr.id}/approve/", {"comments": "Approved again"}, format="json"
+        )
         assert res2.status_code == 400
 
     # DEF-013: Super Admin can read/update/delete created PO
@@ -367,7 +380,9 @@ class TestDefectVerificationSuite:
         )
 
         # Scoped queryset allows SUPER_ADMIN role even if is_superuser=False
-        scoped = scope_purchase_orders_queryset(PurchaseOrder.objects.all(), suite_data["superrole"])
+        scoped = scope_purchase_orders_queryset(
+            PurchaseOrder.objects.all(), suite_data["superrole"]
+        )
         assert scoped.filter(id=po.id).exists()
 
         api = APIClient()
@@ -480,6 +495,7 @@ class TestDefectVerificationSuite:
     # E2E-PLT-032: Operation count in schema matches 355
     def test_plt_032_openapi_operation_count_355(self, suite_data):
         from drf_spectacular.generators import SchemaGenerator
+
         generator = SchemaGenerator(urlconf="config.urls")
         schema = generator.get_schema(request=None, public=True)
         ops = 0
@@ -529,4 +545,3 @@ class TestDefectVerificationSuite:
         data = res.json()
         assert "vendor_a" in data or "error" in data
         assert "vendor_b" in data or "error" in data
-

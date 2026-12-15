@@ -35,7 +35,9 @@ def cc_hr_101(db, dept_hr):
 
 @pytest.fixture
 def cc_hr_102(db, dept_hr):
-    return CostCenter.objects.create(name="HR Talent & Acquisition", code="CC-HR-102", department=dept_hr)
+    return CostCenter.objects.create(
+        name="HR Talent & Acquisition", code="CC-HR-102", department=dept_hr
+    )
 
 
 @pytest.fixture
@@ -55,7 +57,9 @@ def role_superadmin(db):
 
 @pytest.fixture
 def role_approver(db):
-    return Role.objects.get_or_create(code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"})[0]
+    return Role.objects.get_or_create(
+        code=Role.DEPT_APPROVER, defaults={"name": "Department Approver"}
+    )[0]
 
 
 @pytest.fixture
@@ -283,7 +287,9 @@ class TestRequesterCostCenterAssignment:
                     }
                 ],
             )
-        assert "only authorized to create requisitions for Cost Center 'CC-HR-101'" in str(exc_info.value)
+        assert "only authorized to create requisitions for Cost Center 'CC-HR-101'" in str(
+            exc_info.value
+        )
 
         # View-level POST rejection
         post_res = client.post(

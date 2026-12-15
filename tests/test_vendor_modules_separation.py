@@ -90,9 +90,7 @@ class TestVendorMasterRegression:
         assert res.status_code == 200
         assert "No performance data available." in res.content.decode()
 
-    def test_governance_register_hides_registration_actions(
-        self, client, procurement_world
-    ):
+    def test_governance_register_hides_registration_actions(self, client, procurement_world):
         w = procurement_world
         client.force_login(w["exec"])
         governance = client.get("/vendors/governance/").content.decode()
@@ -101,9 +99,7 @@ class TestVendorMasterRegression:
         master = client.get("/vendors/").content.decode()
         assert "Register Vendor" in master
 
-    def test_vendor_without_scorecard_has_none_in_detail_context(
-        self, client, procurement_world
-    ):
+    def test_vendor_without_scorecard_has_none_in_detail_context(self, client, procurement_world):
         w = procurement_world
         client.force_login(w["exec"])
         res = client.get(f"/vendors/{w['vendor_a'].id}/performance/")
@@ -299,9 +295,7 @@ class TestCrossModuleSync:
         assert latest.composite_score == 100
         assert latest.band_display == "Good"
 
-    def test_governance_registers_are_scored_from_annotations(
-        self, client, procurement_world
-    ):
+    def test_governance_registers_are_scored_from_annotations(self, client, procurement_world):
         w = procurement_world
         from apps.scorecards.services import calculate_vendor_scorecard_service
 
@@ -359,9 +353,7 @@ class TestPerformanceRbac:
         api.force_authenticate(user=w["exec"])
         res = api.post("/api/v1/scorecards/", {"vendor": str(w["vendor_a"].id)}, format="json")
         assert res.status_code in [400, 405]
-        card = VendorScorecard(
-            vendor=w["vendor_a"], evaluation_period="Q4", evaluated_by=w["exec"]
-        )
+        card = VendorScorecard(vendor=w["vendor_a"], evaluation_period="Q4", evaluated_by=w["exec"])
         card.save()
         res = api.patch(f"/api/v1/scorecards/{card.id}/", {"composite_score": 1}, format="json")
         assert res.status_code in [200, 405]
@@ -381,7 +373,13 @@ class TestPerformanceRbac:
         body = res.json()
         # No transactional indicator data → those stay "No data"; the ACTIVE compliance
         # status is the only indicator with data, so composite = 100.
-        for field in ("delivery_score", "quality_score", "price_score", "responsiveness_score", "sla_score"):
+        for field in (
+            "delivery_score",
+            "quality_score",
+            "price_score",
+            "responsiveness_score",
+            "sla_score",
+        ):
             assert body[field] is None
         assert body["composite_score"] == "100.00"  # DecimalField serialised as string
         assert body["performance_status"] == "EXCELLENT"
@@ -444,9 +442,7 @@ class TestDuplicatesPrevention:
         assert record.assessment_notes == "Via API"
         assert AuditLog.objects.filter(target_model="VendorRiskRecord").exists()
 
-    def test_assess_risk_activation_without_kyc_is_blocked_by_service(
-        self, procurement_world
-    ):
+    def test_assess_risk_activation_without_kyc_is_blocked_by_service(self, procurement_world):
         w = procurement_world
         api = APIClient()
         api.force_authenticate(user=w["exec"])
@@ -475,9 +471,11 @@ class TestDuplicatesPrevention:
             w["vendor_kyc"].status_notes
             == "Reject via service path"  # transition table change audited by service
         )
-        log = AuditLog.objects.filter(
-            target_model="Vendor", target_object_id=str(w["vendor_kyc"].id)
-        ).order_by("-timestamp").first()
+        log = (
+            AuditLog.objects.filter(target_model="Vendor", target_object_id=str(w["vendor_kyc"].id))
+            .order_by("-timestamp")
+            .first()
+        )
         assert log.previous_state == {"status": Vendor.STATUS_KYC_REVIEW}
 
     def test_web_status_change_path_is_unchanged(self, client, procurement_world):
@@ -623,9 +621,7 @@ class TestAwardBlocksIneligible:
 
 
 class TestManagerConsumes:
-    def test_manager_performance_page_and_api_read_scorecards(
-        self, client, procurement_world
-    ):
+    def test_manager_performance_page_and_api_read_scorecards(self, client, procurement_world):
         w = procurement_world
         from apps.scorecards.services import calculate_vendor_scorecard_service
 

@@ -75,7 +75,10 @@ class TestGovernancePages:
         # Each section is now an independent page; assert the section content on its own route.
         vendor = w["vendor_a"]
         page_expectations = [
-            (f"/vendors/{vendor.id}/overview/", ["Alpha Hardware Ltd", "Hardware", "Operational summary"]),
+            (
+                f"/vendors/{vendor.id}/overview/",
+                ["Alpha Hardware Ltd", "Hardware", "Operational summary"],
+            ),
             (f"/vendors/{vendor.id}/status/", ["Open exposure", "KYC &amp; activation status"]),
             (f"/vendors/{vendor.id}/risk/", ["Medium Risk", "Financial stability", "Thin margins"]),
             (f"/vendors/{vendor.id}/performance/", ["No performance data available."]),
@@ -119,7 +122,9 @@ class TestGovernancePages:
             )
         assert not VendorRiskRecord.objects.exists()
 
-    def test_proc_exec_vendor_status_governance_action_active_only_in_governance_section(self, client, procurement_world):
+    def test_proc_exec_vendor_status_governance_action_active_only_in_governance_section(
+        self, client, procurement_world
+    ):
         """
         Procurement Executive dashboard:
         - In 'Vendor Master & Risk' section, status page shows ONLY KYC & activation status (governance action form is hidden).
@@ -136,7 +141,9 @@ class TestGovernancePages:
         assert "KYC &amp; activation status" in content_master
         assert "Governance action" not in content_master
         assert 'name="notes"' not in content_master
-        assert '<button type="submit" class="btn btn-sm btn-dark">Apply</button>' not in content_master
+        assert (
+            '<button type="submit" class="btn btn-sm btn-dark">Apply</button>' not in content_master
+        )
 
         # 2. Vendor Governance section (?section=governance)
         resp_gov = client.get(f"/vendors/{vendor.id}/status/?section=governance")
@@ -149,7 +156,9 @@ class TestGovernancePages:
         assert 'id="gov-status"' in content_gov
         assert '<button type="submit" class="btn btn-sm btn-dark">Apply</button>' in content_gov
 
-    def test_proc_exec_sidebar_does_not_contain_immutable_audit_report(self, client, procurement_world):
+    def test_proc_exec_sidebar_does_not_contain_immutable_audit_report(
+        self, client, procurement_world
+    ):
         """
         Procurement Executive dashboard sidebar must NOT contain Immutable Audit Report,
         while maintaining reports (PR Aging, Sourcing Cycle, PO Status).

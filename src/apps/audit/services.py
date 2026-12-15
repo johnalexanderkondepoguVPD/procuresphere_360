@@ -44,7 +44,11 @@ def create_audit_log_service(
     Supports headless services and background tasks safely without crashing.
     """
     if request is not None:
-        if actor is None and hasattr(request, "user") and getattr(request.user, "is_authenticated", False):
+        if (
+            actor is None
+            and hasattr(request, "user")
+            and getattr(request.user, "is_authenticated", False)
+        ):
             actor = request.user
         if request_id is None:
             request_id = getattr(request, "request_id", None) or (
@@ -112,7 +116,12 @@ def detect_entity_type(identifier: str) -> str:
         return "RECEIPT"
     elif id_upper.startswith("CON-") or id_upper.startswith("CTR-"):
         return "CONTRACT"
-    elif id_upper.startswith("VEND-") or id_upper.startswith("VND-") or id_upper.startswith("TIN-") or id_upper.startswith("TAX-"):
+    elif (
+        id_upper.startswith("VEND-")
+        or id_upper.startswith("VND-")
+        or id_upper.startswith("TIN-")
+        or id_upper.startswith("TAX-")
+    ):
         return "VENDOR"
     return "UNKNOWN"
 
@@ -356,7 +365,9 @@ def get_transaction_lifecycle_service(  # noqa: C901
     if organization:
         is_authorized = False
         if pr_obj:
-            is_authorized = bool(pr_obj.department and pr_obj.department.organization_id == organization.id)
+            is_authorized = bool(
+                pr_obj.department and pr_obj.department.organization_id == organization.id
+            )
         elif po_objs:
             po = po_objs[0]
             is_authorized = bool(
@@ -365,18 +376,29 @@ def get_transaction_lifecycle_service(  # noqa: C901
                 or (po.vendor and po.vendor.organization_id == organization.id)
             )
         elif src_obj:
-            is_authorized = bool(src_obj.requisition and src_obj.requisition.department.organization_id == organization.id)
+            is_authorized = bool(
+                src_obj.requisition
+                and src_obj.requisition.department.organization_id == organization.id
+            )
         elif inv_objs:
             inv = inv_objs[0]
             is_authorized = bool(
-                (inv.po and inv.po.cost_center and inv.po.cost_center.department.organization_id == organization.id)
+                (
+                    inv.po
+                    and inv.po.cost_center
+                    and inv.po.cost_center.department.organization_id == organization.id
+                )
                 or (inv.vendor and inv.vendor.organization_id == organization.id)
             )
         elif grn_objs:
             grn = grn_objs[0]
             is_authorized = bool(
-                grn.po and (
-                    (grn.po.cost_center and grn.po.cost_center.department.organization_id == organization.id)
+                grn.po
+                and (
+                    (
+                        grn.po.cost_center
+                        and grn.po.cost_center.department.organization_id == organization.id
+                    )
                     or (grn.po.vendor and grn.po.vendor.organization_id == organization.id)
                 )
             )
@@ -884,6 +906,7 @@ def get_transaction_lifecycle_service(  # noqa: C901
         logs_qs = AuditLog.objects.filter(audit_query).select_related("actor")
         if organization:
             from .selectors import get_scoped_audit_logs_queryset
+
             logs_qs = get_scoped_audit_logs_queryset(logs_qs, organization=organization)
         logs = logs_qs.order_by("timestamp")[:100]
         for log in logs:
@@ -922,9 +945,13 @@ def export_auditor_data_service(  # noqa: C901
 
     if organization is None:
         if actor and not actor.is_superuser:
-            organization = getattr(actor, "effective_organization", None) or getattr(actor, "organization", None)
+            organization = getattr(actor, "effective_organization", None) or getattr(
+                actor, "organization", None
+            )
         elif request and request.user and not request.user.is_superuser:
-            organization = getattr(request.user, "effective_organization", None) or getattr(request.user, "organization", None)
+            organization = getattr(request.user, "effective_organization", None) or getattr(
+                request.user, "organization", None
+            )
 
     from .selectors import (
         get_approval_history_audit,

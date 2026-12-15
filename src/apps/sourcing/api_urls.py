@@ -92,15 +92,17 @@ class PendingAwardsAPIView(APIView):
             evaluations_list = list(event.evaluations.all())
             event_bids = list(event.bids.all())
             submitted_bids = [
-                b for b in event_bids
+                b
+                for b in event_bids
                 if b.status in [VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
             ]
             has_bids = len(submitted_bids) > 0
-            is_awarded = (event.status == SourcingEvent.STATUS_AWARDED)
+            is_awarded = event.status == SourcingEvent.STATUS_AWARDED
 
             is_window_closed = bool(
                 (event.bid_end_date and event.bid_end_date <= now)
-                or event.status in [
+                or event.status
+                in [
                     SourcingEvent.STATUS_TECHNICAL_REVIEW,
                     SourcingEvent.STATUS_COMMERCIAL_REVIEW,
                     SourcingEvent.STATUS_AWARD_APPROVAL,
@@ -116,12 +118,16 @@ class PendingAwardsAPIView(APIView):
                 event_category = "awarded"
             elif not has_bids and is_window_closed:
                 event_category = "closed_no_bids"
-            elif event.status in [
-                SourcingEvent.STATUS_AWARD_APPROVAL,
-                SourcingEvent.STATUS_COMMERCIAL_REVIEW,
-                SourcingEvent.STATUS_TECHNICAL_REVIEW,
-                SourcingEvent.STATUS_BID_WINDOW,
-            ] and has_bids:
+            elif (
+                event.status
+                in [
+                    SourcingEvent.STATUS_AWARD_APPROVAL,
+                    SourcingEvent.STATUS_COMMERCIAL_REVIEW,
+                    SourcingEvent.STATUS_TECHNICAL_REVIEW,
+                    SourcingEvent.STATUS_BID_WINDOW,
+                ]
+                and has_bids
+            ):
                 event_category = "pending"
             else:
                 continue
@@ -161,7 +167,9 @@ class PendingAwardsAPIView(APIView):
             award_info = None
             if is_awarded:
                 approved_decision = (
-                    event.award_decisions.filter(status=AwardDecision.STATUS_APPROVED).order_by("-decided_at").first()
+                    event.award_decisions.filter(status=AwardDecision.STATUS_APPROVED)
+                    .order_by("-decided_at")
+                    .first()
                     or event.award_decisions.order_by("-created_at").first()
                 )
                 linked_po = event.purchase_orders.first()
@@ -174,16 +182,25 @@ class PendingAwardsAPIView(APIView):
                         "winning_bid_id": str(w_bid.id) if w_bid else None,
                         "winning_bid_number": w_bid.bid_number if w_bid else None,
                         "winning_vendor_id": str(w_vendor.id) if w_vendor else None,
-                        "winning_vendor_name": w_vendor.legal_name if w_vendor else "Awarded Supplier",
+                        "winning_vendor_name": (
+                            w_vendor.legal_name if w_vendor else "Awarded Supplier"
+                        ),
                         "winning_vendor_number": w_vendor.vendor_number if w_vendor else "",
                         "awarded_amount": float(w_bid.total_bid_amount) if w_bid else 0.0,
-                        "awarded_at": approved_decision.decided_at.isoformat() if approved_decision.decided_at else None,
+                        "awarded_at": (
+                            approved_decision.decided_at.isoformat()
+                            if approved_decision.decided_at
+                            else None
+                        ),
                         "awarded_by": (
                             approved_decision.approved_by.get_full_name()
                             or approved_decision.approved_by.email
-                            if approved_decision.approved_by else "Procurement Manager"
+                            if approved_decision.approved_by
+                            else "Procurement Manager"
                         ),
-                        "award_reason": approved_decision.award_reason or approved_decision.decision_comments or "",
+                        "award_reason": approved_decision.award_reason
+                        or approved_decision.decision_comments
+                        or "",
                         "po_id": str(linked_po.id) if linked_po else None,
                         "po_number": linked_po.po_number if linked_po else None,
                         "po_status": linked_po.status if linked_po else None,
@@ -447,7 +464,9 @@ class AwardApproveAPIView(APIView):
 
 @require_http_methods(["GET", "PUT", "PATCH"])
 def sourcing_event_direct_detail(request, pk):
-    return SourcingEventViewSet.as_view({"get": "retrieve", "put": "update", "patch": "partial_update"})(request, pk=pk)
+    return SourcingEventViewSet.as_view(
+        {"get": "retrieve", "put": "update", "patch": "partial_update"}
+    )(request, pk=pk)
 
 
 @require_http_methods(["POST"])

@@ -166,7 +166,10 @@ class AuditLog(models.Model):
             return self.target_model
 
         # 2. Fast path if ID is already an explicit business number or email
-        if any(tid_str.startswith(prefix) for prefix in ("PR-", "PO-", "VND-", "INV-", "CON-", "RFQ-", "RFP-", "SE-")):
+        if any(
+            tid_str.startswith(prefix)
+            for prefix in ("PR-", "PO-", "VND-", "INV-", "CON-", "RFQ-", "RFP-", "SE-")
+        ):
             return f"{self.target_model} {tid_str}"
         if "@" in tid_str:
             return f"{self.target_model} {tid_str}"
@@ -257,6 +260,7 @@ class AuditLog(models.Model):
         if not self.ip_address:
             try:
                 from apps.core.middleware import get_client_ip
+
                 client_ip = get_client_ip()
                 if client_ip:
                     self.ip_address = client_ip
@@ -265,6 +269,7 @@ class AuditLog(models.Model):
         if not self.request_id:
             try:
                 from apps.core.middleware import get_current_request_id
+
                 req_id = get_current_request_id()
                 if req_id:
                     self.request_id = req_id
@@ -273,6 +278,7 @@ class AuditLog(models.Model):
         if not self.user_agent:
             try:
                 from apps.core.middleware import get_current_user_agent
+
                 ua = get_current_user_agent()
                 if ua:
                     self.user_agent = ua
