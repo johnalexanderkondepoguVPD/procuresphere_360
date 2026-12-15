@@ -314,7 +314,7 @@ class GoodsReceiptPermission(IsAuthenticated):
 
         if request.method in SAFE_METHODS:
             if role_code == Role.VENDOR_USER:
-                return getattr(view, "action", None) != "retrieve"
+                return True
             return role_code in [
                 Role.STORES_RECEIVER,
                 Role.SUPER_ADMIN,
@@ -326,6 +326,9 @@ class GoodsReceiptPermission(IsAuthenticated):
 
         if role_code == Role.VENDOR_USER:
             return False
+
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return role_code == Role.SUPER_ADMIN
 
         return role_code in [Role.STORES_RECEIVER, Role.SUPER_ADMIN]
 

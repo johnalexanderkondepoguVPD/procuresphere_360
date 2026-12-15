@@ -20,7 +20,7 @@ EVENT_READ_ROLES = {
     Role.LEGAL_MGR,
 }
 EVENT_MANAGE_ROLES = {Role.SUPER_ADMIN, Role.PROC_EXEC, Role.PROC_MGR}
-EVENT_PUBLISH_ROLES = {Role.SUPER_ADMIN, Role.PROC_EXEC}
+EVENT_PUBLISH_ROLES = {Role.SUPER_ADMIN, Role.PROC_EXEC, Role.PROC_MGR}
 AWARD_APPROVE_ROLES = {Role.SUPER_ADMIN, Role.PROC_MGR}
 BID_READ_ROLES = {Role.SUPER_ADMIN, Role.PROC_EXEC, Role.PROC_MGR, Role.AUDITOR}
 
@@ -74,6 +74,8 @@ class SourcingEventPermission(BasePermission):
             return request.method in SAFE_METHODS
         if request.method in SAFE_METHODS:
             return can_view_events(user)
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return _role(user) == Role.SUPER_ADMIN
         return can_manage_events(user)
 
 

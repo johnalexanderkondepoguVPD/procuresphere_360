@@ -394,11 +394,10 @@ def create_contract_version_service(
     """
     role_code = _get_user_role_code(user)
     if not (
-        getattr(user, "is_superuser", False)
-        or role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
+        getattr(user, "is_superuser", False) or role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]
     ):
         raise ValidationError(
-            "Permission Denied: Only Legal Managers, Procurement Managers, or Super Admins can amend contracts."
+            "Permission Denied: Only Legal Managers or Super Admins can amend contracts."
         )
 
     if contract.status in [
@@ -713,11 +712,10 @@ def renew_contract_service(
     """
     role_code = _get_user_role_code(user)
     if not (
-        getattr(user, "is_superuser", False)
-        or role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
+        getattr(user, "is_superuser", False) or role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]
     ):
         raise ValidationError(
-            "Permission Denied: Only Legal Managers, Procurement Managers, or Super Admins can renew contracts."
+            "Permission Denied: Only Legal Managers or Super Admins can renew contracts."
         )
 
     if contract.status not in [
@@ -793,11 +791,10 @@ def terminate_contract_service(*, contract: Contract, user: User, reason: str) -
     """
     role_code = _get_user_role_code(user)
     if not (
-        getattr(user, "is_superuser", False)
-        or role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
+        getattr(user, "is_superuser", False) or role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]
     ):
         raise ValidationError(
-            "Permission Denied: Only Legal Managers, Procurement Managers, or Super Admins can terminate contracts."
+            "Permission Denied: Only Legal Managers or Super Admins can terminate contracts."
         )
 
     if not reason or not str(reason).strip():
