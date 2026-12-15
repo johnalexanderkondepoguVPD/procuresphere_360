@@ -248,8 +248,8 @@ class ApprovalStepViewSet(viewsets.ModelViewSet):
             )
 
     def destroy(self, request, *args, **kwargs):
-        self.get_object()
-        # Controlled transition: Preserve step history for governance/audit (Rule 5)
+        instance = self.get_object()
+        instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
