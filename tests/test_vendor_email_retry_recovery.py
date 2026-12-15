@@ -270,7 +270,8 @@ def test_scenario_07_prevention_of_duplicate_credential_emails(procurement_world
 # ==============================================================================
 # Scenario 8: Delivery status update from provider via webhook
 # ==============================================================================
-def test_scenario_08_provider_delivery_webhook(client, procurement_world):
+def test_scenario_08_provider_delivery_webhook(client, procurement_world, settings):
+    settings.BREVO_WEBHOOK_SECRET = "test-brevo-webhook-secret"
     w = procurement_world
     vendor = w["vendor_draft"]
 
@@ -286,7 +287,12 @@ def test_scenario_08_provider_delivery_webhook(client, procurement_world):
         "date": "2026-11-10 12:00:00",
         "ts": 1794300000,
     }
-    resp = client.post(webhook_url, json.dumps(payload_delivered), content_type="application/json")
+    resp = client.post(
+        webhook_url,
+        json.dumps(payload_delivered),
+        content_type="application/json",
+        HTTP_X_BREVO_WEBHOOK_SECRET="test-brevo-webhook-secret",
+    )
     assert resp.status_code == 200
     assert resp.json()["processed"] == 1
 
@@ -301,7 +307,10 @@ def test_scenario_08_provider_delivery_webhook(client, procurement_world):
         "reason": "Mailbox does not exist",
     }
     resp_bounce = client.post(
-        webhook_url, json.dumps(payload_bounced), content_type="application/json"
+        webhook_url,
+        json.dumps(payload_bounced),
+        content_type="application/json",
+        HTTP_X_BREVO_WEBHOOK_SECRET="test-brevo-webhook-secret",
     )
     assert resp_bounce.status_code == 200
 

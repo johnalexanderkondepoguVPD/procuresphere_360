@@ -481,6 +481,7 @@ VENDOR_PORTAL_LOGIN_URLS = env.list(
 # ---------------------------------------------------------------------------
 
 BREVO_API_KEY = env("BREVO_API_KEY", default="")
+BREVO_WEBHOOK_SECRET = env("BREVO_WEBHOOK_SECRET", default="")
 
 BREVO_SENDER_EMAIL = env("BREVO_SENDER_EMAIL", default="no-reply@procuresphere.com")
 
