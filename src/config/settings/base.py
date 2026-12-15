@@ -403,7 +403,9 @@ AXES_COOLOFF_TIME = 0.05  # 3 minutes cooloff window
 
 AXES_LOCKOUT_TEMPLATE = "pages/lockout.html"
 
-AXES_LOCKOUT_PARAMETERS = ["username"]
+# Composite (username, ip_address) lockout satisfies axes.W006 while preserving
+# per-account isolation behind shared NAT/proxy IPs and preventing remote IP DoS.
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 
 AXES_RESET_ON_SUCCESS = False
 

@@ -9,8 +9,7 @@ def _reconcile_budget_buckets(apps, schema_editor):
     if schema_editor.connection.vendor != "postgresql":
         return
     with schema_editor.connection.cursor() as cur:
-        cur.execute(
-            """
+        cur.execute("""
             UPDATE budgets_budget b
             SET reserved_amount = x.reserved,
                 committed_amount = x.committed,
@@ -27,10 +26,8 @@ def _reconcile_budget_buckets(apps, schema_editor):
               AND NOT b.allow_overspend
               AND b.allocated_amount < (b.reserved_amount + b.committed_amount + b.actual_amount)
               AND b.allocated_amount >= (x.reserved + x.committed + b.actual_amount);
-            """
-        )
-        cur.execute(
-            """
+            """)
+        cur.execute("""
             UPDATE budgets_budget b
             SET allow_overspend = TRUE,
                 updated_at = now()
@@ -39,8 +36,7 @@ def _reconcile_budget_buckets(apps, schema_editor):
               AND cc.code LIKE 'QA_AUTO%'
               AND NOT b.allow_overspend
               AND b.allocated_amount < (b.reserved_amount + b.committed_amount + b.actual_amount);
-            """
-        )
+            """)
 
 
 class Migration(migrations.Migration):
@@ -56,33 +52,33 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("allocated_amount__gte", 0)),
+                check=models.Q(("allocated_amount__gte", 0)),
                 name="budget_allocated_non_negative",
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("reserved_amount__gte", 0)), name="budget_reserved_non_negative"
+                check=models.Q(("reserved_amount__gte", 0)), name="budget_reserved_non_negative"
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("committed_amount__gte", 0)),
+                check=models.Q(("committed_amount__gte", 0)),
                 name="budget_committed_non_negative",
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("actual_amount__gte", 0)), name="budget_actual_non_negative"
+                check=models.Q(("actual_amount__gte", 0)), name="budget_actual_non_negative"
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(
+                check=models.Q(
                     ("allow_overspend", True),
                     (
                         "allocated_amount__gte",
