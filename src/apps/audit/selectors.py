@@ -96,10 +96,6 @@ def get_organization_scoped_entity_ids(organization) -> Dict[str, List[str]]:
     if organization is None:
         return {}
 
-    org_id = str(getattr(organization, "id", organization))
-    if org_id in _ORG_ENTITY_IDS_CACHE:
-        return _ORG_ENTITY_IDS_CACHE[org_id]
-
     def _to_str_ids(qs_values):
         raw = [str(x) for x in qs_values]
         return list(set(raw + [x.replace("-", "") for x in raw]))
@@ -151,9 +147,6 @@ def get_organization_scoped_entity_ids(organization) -> Dict[str, List[str]]:
         "org_emails": org_emails,
     }
 
-    if len(_ORG_ENTITY_IDS_CACHE) > 500:
-        _ORG_ENTITY_IDS_CACHE.clear()
-    _ORG_ENTITY_IDS_CACHE[org_id] = bundle
     return bundle
 
 

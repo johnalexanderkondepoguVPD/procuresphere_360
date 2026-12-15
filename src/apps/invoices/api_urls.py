@@ -441,6 +441,11 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
     )
     @action(detail=False, methods=["post"], url_path="create-invoice")
     def create_invoice(self, request):
+        if not isinstance(request.data, dict):
+            return Response(
+                {"error": {"code": "VALIDATION_ERROR", "message": "Request body must be a JSON object."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         vendor_id = request.data.get("vendor_id")
         po_id = request.data.get("po_id")
         invoice_number = request.data.get("invoice_number")
