@@ -45,9 +45,9 @@ class IsNotAuditor(permissions.BasePermission):
 
 class CanManageContract(permissions.BasePermission):
     """
-    Permission required to create, amend, terminate, or update core contract structure:
-    Legal Manager, Procurement Manager, Super Admin.
-    Procurement Executives, Requesters, Auditors, and Vendors are strictly prohibited (403) from write operations.
+    Permission required to create, amend, or update core contract structure:
+    Legal Manager and Super Admin (per docs/rbac_matrix.md: LEGAL_MGR = CRUA, no DELETE;
+    PROC_MGR = Read-only on contract authoring/lifecycle writes, Delete = SUPER_ADMIN only).
     """
 
     def has_permission(self, request, view):
@@ -60,10 +60,11 @@ class CanManageContract(permissions.BasePermission):
         role_code = getattr(request.user, "role_code", None) or (
             request.user.role.code if getattr(request.user, "role", None) else None
         )
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return role_code in [Role.SUPER_ADMIN, Role.LEGAL_MGR]
         return role_code in [
             Role.SUPER_ADMIN,
             Role.LEGAL_MGR,
-            Role.PROC_MGR,
         ]
 
     def has_object_permission(self, request, view, obj):
@@ -97,7 +98,7 @@ class CanBusinessApproveContract(permissions.BasePermission):
 class CanRenewOrTerminateContract(permissions.BasePermission):
     """
     Permission required for renewal or termination of contracts:
-    Legal Manager, Procurement Manager, or Super Admin.
+    Legal Manager or Super Admin (per docs/rbac_matrix.md).
     """
 
     def has_permission(self, request, view):
@@ -108,7 +109,7 @@ class CanRenewOrTerminateContract(permissions.BasePermission):
         role_code = getattr(request.user, "role_code", None) or (
             request.user.role.code if getattr(request.user, "role", None) else None
         )
-        return role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
+        return role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]
 
     def has_object_permission(self, request, view, obj):
         return self.has_permission(request, view)
@@ -131,13 +132,10 @@ class CanViewContract(permissions.BasePermission):
         role_code = getattr(request.user, "role_code", None) or (
             request.user.role.code if getattr(request.user, "role", None) else None
         )
-        if role_code in [
-            Role.REQUESTER,
-            Role.DEPT_APPROVER,
-            Role.STORES_RECEIVER,
-            Role.VENDOR_USER,
-        ]:
+        if role_code in [Role.REQUESTER, Role.DEPT_APPROVER, Role.STORES_RECEIVER]:
             return False
+        if role_code == Role.VENDOR_USER:
+            return request.method in permissions.SAFE_METHODS
         return role_code in [
             Role.SUPER_ADMIN,
             Role.LEGAL_MGR,

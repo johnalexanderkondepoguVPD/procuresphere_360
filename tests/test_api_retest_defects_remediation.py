@@ -135,11 +135,19 @@ def test_rt_001_axes_json_login_lockout(api_world):
 
 @pytest.mark.django_db
 def test_rt_006_vendor_user_denied_internal_invoice_and_receipt_actions(api_world):
-    """RT-006: VENDOR_USER is strictly denied from internal create-invoice, exceptions, and retrieve receipt."""
+    """RT-006: VENDOR_USER is denied internal create-invoice/exceptions/receipt writes, and can only read own receipts."""
     client = APIClient()
     vendor_user = api_world["vendor_user"]
     vendor = api_world["vendor"]
     cc = api_world["cc"]
+    other_vendor = Vendor.objects.create(
+        legal_name="Other Receipt Vendor",
+        vendor_number="VND-OTH-RCP-01",
+        tax_identification_number="TIN-OTH-RCP-01",
+        category=vendor.category,
+        organization=vendor.organization,
+        status=Vendor.STATUS_ACTIVE,
+    )
     client.force_authenticate(user=vendor_user)
 
     po = PurchaseOrder.objects.create(
@@ -149,12 +157,25 @@ def test_rt_006_vendor_user_denied_internal_invoice_and_receipt_actions(api_worl
         status=PurchaseOrder.STATUS_ISSUED,
         total_amount=Decimal("100.00"),
     )
-    po_line = POLine.objects.create(
+    POLine.objects.create(
         po=po, item_description="Item 1", quantity=Decimal("1"), unit_price=Decimal("100.00")
     )
     grn = GoodsReceipt.objects.create(
         grn_number="GRN-VEND-01",
         po=po,
+        received_by=api_world["receiver"],
+        received_date=timezone.now(),
+    )
+    other_po = PurchaseOrder.objects.create(
+        po_number="PO-VEND-OTH-01",
+        vendor=other_vendor,
+        cost_center=cc,
+        status=PurchaseOrder.STATUS_ISSUED,
+        total_amount=Decimal("100.00"),
+    )
+    other_grn = GoodsReceipt.objects.create(
+        grn_number="GRN-VEND-OTH-01",
+        po=other_po,
         received_by=api_world["receiver"],
         received_date=timezone.now(),
     )
@@ -181,9 +202,17 @@ def test_rt_006_vendor_user_denied_internal_invoice_and_receipt_actions(api_worl
     )
     assert res_exc.status_code == status.HTTP_403_FORBIDDEN
 
-    # 3. Vendor cannot retrieve internal GoodsReceipt detail via GET /api/v1/receipts/{id}/
-    res_grn = client.get(f"/api/v1/receipts/{grn.id}/")
-    assert res_grn.status_code == status.HTTP_403_FORBIDDEN
+    # 3. Vendor can read own GoodsReceipt (docs/rbac_matrix.md: R (Self POs)),
+    #    cannot read another vendor's receipt, and cannot create receipts.
+    assert client.get(f"/api/v1/receipts/{grn.id}/").status_code == status.HTTP_200_OK
+    assert client.get(f"/api/v1/receipts/{other_grn.id}/").status_code in (
+        status.HTTP_403_FORBIDDEN,
+        status.HTTP_404_NOT_FOUND,
+    )
+    assert (
+        client.post("/api/v1/receipts/", {"po": str(po.id)}, format="json").status_code
+        == status.HTTP_403_FORBIDDEN
+    )
 
 
 @pytest.mark.django_db
@@ -388,18 +417,20 @@ def test_rt_009_requester_can_delete_own_draft_requisition(api_world):
 
 @pytest.mark.django_db
 def test_rt_002_stores_receiver_and_legal_manager_safe_read_access(api_world):
-    """RT-002: Stores Receiver reads invoices (200) and Legal Manager reads scorecards (200)."""
+    """RT-002: Stores Receiver reads invoices/scorecards (200) and Legal Manager is denied scorecards (403 per docs/rbac_matrix.md)."""
     client = APIClient()
 
-    # 1. Stores Receiver reads invoices
+    # 1. Stores Receiver reads invoices and scorecards
     client.force_authenticate(user=api_world["receiver"])
     res_inv = client.get("/api/v1/invoices/")
     assert res_inv.status_code == status.HTTP_200_OK
+    res_rec_sc = client.get("/api/v1/scorecards/")
+    assert res_rec_sc.status_code == status.HTTP_200_OK
 
-    # 2. Legal Manager reads scorecards
+    # 2. Legal Manager has no access to scorecards per docs/rbac_matrix.md (DEF-RBAC-D13)
     client.force_authenticate(user=api_world["legal"])
     res_sc = client.get("/api/v1/scorecards/")
-    assert res_sc.status_code == status.HTTP_200_OK
+    assert res_sc.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.django_db

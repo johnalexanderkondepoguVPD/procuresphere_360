@@ -41,7 +41,10 @@ def test_policies_page_has_single_modal_container_and_fallback_close_control(
     assert 'hx-get="/superadmin/policies/create/"' in html
     assert html.count('id="modal-container"') == 1
     assert html.count('id="modal-content-body"') == 1
-    assert 'id="modal-container" class="modal fade" tabindex="-1" aria-hidden="true"' in html
+    assert (
+        'id="modal-container" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-hidden="true"'
+        in html
+    )
     assert "htmx:responseError" in html
     assert "htmx:sendError" in html
     assert "renderModalFallbackState" in html

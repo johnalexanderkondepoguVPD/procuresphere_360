@@ -50,23 +50,23 @@
     <div class="card border-0 shadow-sm rounded-3 bg-white mb-4 p-3">
         <div class="row g-2 align-items-center">
             <div class="col-12 col-md-3">
-                <label class="form-label small text-muted mb-1 fw-semibold">Fiscal Period</label>
+                <label for="filterFiscalPeriod" class="form-label small text-muted mb-1 fw-semibold">Fiscal Period</label>
                 <select id="filterFiscalPeriod" class="form-select form-select-sm rounded-3" onchange="loadSpendData(1)">
                     <option value="">All Fiscal Periods</option>
                 </select>
             </div>
             <div class="col-12 col-md-3">
-                <label class="form-label small text-muted mb-1 fw-semibold">Department</label>
+                <label for="filterDepartment" class="form-label small text-muted mb-1 fw-semibold">Department</label>
                 <select id="filterDepartment" class="form-select form-select-sm rounded-3" onchange="loadSpendData(1)">
                     <option value="">All Departments</option>
                 </select>
             </div>
             <div class="col-6 col-md-2">
-                <label class="form-label small text-muted mb-1 fw-semibold">Start Date</label>
+                <label for="filterStartDate" class="form-label small text-muted mb-1 fw-semibold">Start Date</label>
                 <input type="date" id="filterStartDate" class="form-control form-control-sm rounded-3" onchange="loadSpendData(1)">
             </div>
             <div class="col-6 col-md-2">
-                <label class="form-label small text-muted mb-1 fw-semibold">End Date</label>
+                <label for="filterEndDate" class="form-label small text-muted mb-1 fw-semibold">End Date</label>
                 <input type="date" id="filterEndDate" class="form-control form-control-sm rounded-3" onchange="loadSpendData(1)">
             </div>
             <div class="col-12 col-md-2 d-flex align-items-end gap-2 pt-md-4">

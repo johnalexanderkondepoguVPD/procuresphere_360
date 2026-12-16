@@ -322,19 +322,35 @@ def test_bug_dom_007_legal_mgr_denied_scorecards(p2_users):
 
 @pytest.mark.django_db
 def test_bug_api_001_proc_mgr_can_manage_approval_policy(p2_users, p2_org):
-    """Ensure Procurement Manager has permission to create/manage approval policies."""
+    """Ensure only Super Admin can create/manage approval policies; Procurement Manager is read-only per docs/rbac_matrix.md (DEF-RBAC-D05)."""
     client = APIClient()
-    client.force_authenticate(user=p2_users["proc_mgr"])
-
     perm = CanManageApprovalPolicy()
 
     class FakeRequest:
         user = p2_users["proc_mgr"]
         method = "POST"
 
-    assert perm.has_permission(FakeRequest(), None) is True
+    assert perm.has_permission(FakeRequest(), None) is False
 
-    # Test creating approval policy via API
+    # Procurement Manager can read policies (200) but cannot create (403)
+    client.force_authenticate(user=p2_users["proc_mgr"])
+    assert client.get("/api/v1/approvals/policies/").status_code == status.HTTP_200_OK
+    res_pm = client.post(
+        "/api/v1/approvals/policies/",
+        {
+            "name": "Phase 2 Hardware Policy PM",
+            "module": ApprovalPolicy.MODULE_PO,
+            "organization": p2_org["org"].id,
+            "min_amount": "1000.00",
+            "max_amount": "50000.00",
+            "description": "Policy denied for Procurement Manager",
+        },
+        format="json",
+    )
+    assert res_pm.status_code == status.HTTP_403_FORBIDDEN
+
+    # Super Admin can create approval policy via API (201)
+    client.force_authenticate(user=p2_users["super_admin"])
     res = client.post(
         "/api/v1/approvals/policies/",
         {
@@ -343,7 +359,7 @@ def test_bug_api_001_proc_mgr_can_manage_approval_policy(p2_users, p2_org):
             "organization": p2_org["org"].id,
             "min_amount": "1000.00",
             "max_amount": "50000.00",
-            "description": "Policy created by Procurement Manager",
+            "description": "Policy created by Super Admin",
         },
         format="json",
     )

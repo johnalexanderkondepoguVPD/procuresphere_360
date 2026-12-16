@@ -56,8 +56,8 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold text-dark small">Received By</label>
-                    <input type="text" class="form-control rounded-3 bg-light" 
+                    <label for="received_by_display" class="form-label fw-semibold text-dark small">Received By</label>
+                    <input type="text" id="received_by_display" class="form-control rounded-3 bg-light" 
                            value="{{ request.user.get_full_name|default:request.user.email }} ({{ request.user.role_code|default:'STORES_RECEIVER' }})" disabled>
                     <div class="form-text small text-muted">Current authenticated receiver logged into the system.</div>
                 </div>
@@ -130,6 +130,7 @@
                                            id="qty_recv_{{ line.id }}"
                                            name="quantity_received_{{ line.id }}" 
                                            placeholder="0.00"
+                                           aria-label="Quantity received for {{ line.item_description|default:line.id }}"
                                            data-line-id="{{ line.id }}"
                                            oninput="autoPopulateAccepted('{{ line.id }}')">
                                 </div>
@@ -149,6 +150,7 @@
                                            class="form-control form-control-sm font-monospace fw-semibold accepted-qty" 
                                            id="qty_acc_{{ line.id }}"
                                            name="quantity_accepted_{{ line.id }}" 
+                                           aria-label="Quantity accepted for {{ line.item_description|default:line.id }}"
                                            placeholder="0.00">
                                 </div>
                                 {% else %}
@@ -160,6 +162,7 @@
                                 <input type="text" 
                                        class="form-control form-control-sm" 
                                        name="notes_{{ line.id }}" 
+                                       aria-label="Line inspection note for {{ line.item_description|default:line.id }}"
                                        placeholder="Inspection / condition note...">
                                 {% else %}
                                 <span class="text-muted small">—</span>

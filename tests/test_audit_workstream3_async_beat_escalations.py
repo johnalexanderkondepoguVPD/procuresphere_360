@@ -359,7 +359,7 @@ def test_match_exception_overdue_reminders(ws3_setup):
         notification_type=Notification.TYPE_EXCEPTION_RAISED,
     )
     assert fin_notifs.exists()
-    assert "Reminder: Unresolved Match Exception" in fin_notifs.first().title
+    assert fin_notifs.filter(title__contains="Reminder: Unresolved Match Exception").exists()
 
 
 @pytest.mark.django_db

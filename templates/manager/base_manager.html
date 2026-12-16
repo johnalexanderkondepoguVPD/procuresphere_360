@@ -436,54 +436,70 @@
             defaultHeaders['X-CSRFToken'] = csrfCookie.split('=')[1];
         }
 
+        const method = (options.method || 'GET').toUpperCase();
         options.headers = { ...defaultHeaders, ...(options.headers || {}) };
 
-        try {
-            const response = await fetch(url, options);
-            if (response.status === 401) {
-                window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname);
-                return null;
-            }
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                let errMsg = `HTTP ${response.status}: Request failed`;
-                if (typeof errData === 'string' && errData.trim()) {
-                    errMsg = errData;
-                } else if (Array.isArray(errData) && errData.length > 0) {
-                    errMsg = errData.join(' ');
-                } else if (errData && typeof errData === 'object') {
-                    if (typeof errData.detail === 'string' && errData.detail.trim()) {
-                        errMsg = errData.detail;
-                    } else if (Array.isArray(errData.detail) && errData.detail.length > 0) {
-                        errMsg = errData.detail.join(' ');
-                    } else if (errData.error && typeof errData.error === 'object') {
-                        errMsg = errData.error.message || errData.error.details || errData.error.detail || JSON.stringify(errData.error);
-                    } else if (typeof errData.error === 'string' && errData.error.trim()) {
-                        errMsg = errData.error;
-                    } else if (typeof errData.message === 'string' && errData.message.trim()) {
-                        errMsg = errData.message;
-                    } else if (Array.isArray(errData.non_field_errors) && errData.non_field_errors.length > 0) {
-                        errMsg = errData.non_field_errors.join(' ');
-                    } else {
-                        const entries = Object.entries(errData).filter(([k]) => k !== 'status_code' && k !== 'code');
-                        if (entries.length > 0) {
-                            const [k, v] = entries[0];
-                            errMsg = Array.isArray(v) ? `${k}: ${v.join(', ')}` : `${k}: ${v}`;
+        const maxAttempts = method === 'GET' ? 2 : 1;
+        let lastError = null;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                const response = await fetch(url, options);
+                if (response.status === 401) {
+                    window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname);
+                    return null;
+                }
+                if (!response.ok) {
+                    if (attempt < maxAttempts && (response.status >= 502 && response.status <= 504)) {
+                        await new Promise(resolve => setTimeout(resolve, 400));
+                        continue;
+                    }
+                    const errData = await response.json().catch(() => ({}));
+                    let errMsg = `HTTP ${response.status}: Request failed`;
+                    if (typeof errData === 'string' && errData.trim()) {
+                        errMsg = errData;
+                    } else if (Array.isArray(errData) && errData.length > 0) {
+                        errMsg = errData.join(' ');
+                    } else if (errData && typeof errData === 'object') {
+                        if (typeof errData.detail === 'string' && errData.detail.trim()) {
+                            errMsg = errData.detail;
+                        } else if (Array.isArray(errData.detail) && errData.detail.length > 0) {
+                            errMsg = errData.detail.join(' ');
+                        } else if (errData.error && typeof errData.error === 'object') {
+                            errMsg = errData.error.message || errData.error.details || errData.error.detail || JSON.stringify(errData.error);
+                        } else if (typeof errData.error === 'string' && errData.error.trim()) {
+                            errMsg = errData.error;
+                        } else if (typeof errData.message === 'string' && errData.message.trim()) {
+                            errMsg = errData.message;
+                        } else if (Array.isArray(errData.non_field_errors) && errData.non_field_errors.length > 0) {
+                            errMsg = errData.non_field_errors.join(' ');
                         } else {
-                            errMsg = `HTTP ${response.status}: Request failed`;
+                            const entries = Object.entries(errData).filter(([k]) => k !== 'status_code' && k !== 'code');
+                            if (entries.length > 0) {
+                                const [k, v] = entries[0];
+                                errMsg = Array.isArray(v) ? `${k}: ${v.join(', ')}` : `${k}: ${v}`;
+                            } else {
+                                errMsg = `HTTP ${response.status}: Request failed`;
+                            }
                         }
                     }
+                    const err = new Error(errMsg);
+                    err.data = errData;
+                    err.status = response.status;
+                    throw err;
                 }
-                const err = new Error(errMsg);
-                err.data = errData;
-                err.status = response.status;
+                return await response.json();
+            } catch (err) {
+                lastError = err;
+                const isTransient = !err.status;
+                if (attempt < maxAttempts && isTransient) {
+                    await new Promise(resolve => setTimeout(resolve, 400));
+                    continue;
+                }
                 throw err;
             }
-            return await response.json();
-        } catch (err) {
-            console.error('[Manager API Error]:', err);
-            throw err;
         }
+        throw lastError;
     }
 </script>
 {% endblock layout %}

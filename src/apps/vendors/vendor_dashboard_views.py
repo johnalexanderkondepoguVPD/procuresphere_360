@@ -110,6 +110,11 @@ def vendor_required(view_func):
 
             vendor = scope_vendors_queryset(Vendor.objects.all(), request.user).first()
 
+        if not vendor and view_func.__name__ != "vendor_dashboard_overview_view":
+            from django.http import Http404
+
+            raise Http404("No vendor account is available for this session.")
+
         request.vendor = vendor
         return view_func(request, *args, **kwargs)
 

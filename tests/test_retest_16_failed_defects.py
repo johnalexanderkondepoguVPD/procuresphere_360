@@ -128,11 +128,11 @@ class TestRetest16FailedDefects:
         self, base_org_data
     ):
         """create_contract_version_service rejects contract_value=None with ValidationError."""
-        pm_role = Role.objects.get_or_create(
-            code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
+        legal_role = Role.objects.get_or_create(
+            code=Role.LEGAL_MGR, defaults={"name": "Legal Manager"}
         )[0]
-        pm_user = User.objects.create(
-            email="pm_version@unit.test", username="pm_version@unit.test", role=pm_role
+        legal_user = User.objects.create(
+            email="legal_version@unit.test", username="legal_version@unit.test", role=legal_role
         )
         vendor = _make_vendor(
             base_org_data["org"], base_org_data["cat"], "Vendor Beta", "VND-2026-00011", "TIN0011"
@@ -143,7 +143,7 @@ class TestRetest16FailedDefects:
             contract_value=Decimal("50000.00"),
             start_date=datetime.date(2026, 1, 1),
             end_date=datetime.date(2026, 12, 31),
-            contract_owner=pm_user,
+            contract_owner=legal_user,
         )
         contract.status = Contract.STATUS_ACTIVE
         contract.save()
@@ -151,7 +151,7 @@ class TestRetest16FailedDefects:
         with pytest.raises(ValidationError) as exc_info:
             create_contract_version_service(
                 contract=contract,
-                user=pm_user,
+                user=legal_user,
                 amendment_summary="Amend to None value",
                 contract_value=None,
                 start_date=datetime.date(2026, 1, 1),

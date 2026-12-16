@@ -314,7 +314,7 @@ class GoodsReceiptPermission(IsAuthenticated):
 
         if request.method in SAFE_METHODS:
             if role_code == Role.VENDOR_USER:
-                return getattr(view, "action", None) != "retrieve"
+                return True
             return role_code in [
                 Role.STORES_RECEIVER,
                 Role.SUPER_ADMIN,
@@ -326,6 +326,9 @@ class GoodsReceiptPermission(IsAuthenticated):
 
         if role_code == Role.VENDOR_USER:
             return False
+
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return role_code == Role.SUPER_ADMIN
 
         return role_code in [Role.STORES_RECEIVER, Role.SUPER_ADMIN]
 
@@ -456,8 +459,38 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
                 for line in lines
             ]
         else:
+            allowed_keys = {
+                "receipt_line_id",
+                "receipt_line",
+                "passed",
+                "rejected_quantity",
+                "accepted_quantity",
+                "inspection_notes",
+                "notes",
+            }
             formatted_items = []
             for idx, item in enumerate(raw_items):
+                if not isinstance(item, dict):
+                    return Response(
+                        {
+                            "error": {
+                                "code": "VALIDATION_ERROR",
+                                "message": "Each inspection item must be a JSON object.",
+                            }
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                unknown_keys = set(item.keys()) - allowed_keys
+                if unknown_keys:
+                    return Response(
+                        {
+                            "error": {
+                                "code": "VALIDATION_ERROR",
+                                "message": f"Unrecognized inspection field(s): {', '.join(sorted(unknown_keys))}.",
+                            }
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 item_dict = dict(item)
                 if "receipt_line_id" not in item_dict and "receipt_line" not in item_dict:
                     if idx < len(lines):

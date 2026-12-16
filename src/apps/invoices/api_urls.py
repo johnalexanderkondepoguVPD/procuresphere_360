@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -10,7 +11,9 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts.models import Role
 from apps.orders.models import PurchaseOrder
+from apps.orders.selectors import scope_purchase_orders_queryset
 from apps.vendors.models import Vendor
+from apps.vendors.selectors import scope_vendors_queryset
 
 from .models import InvoiceLine, MatchException, SupplierInvoice
 from .selectors import scope_invoices_queryset
@@ -89,19 +92,15 @@ class CanManageSupplierInvoice(BasePermission):
         if getattr(view, "action", None) in ["run_match", "run_3_way_match"]:
             return role_code in [Role.SUPER_ADMIN, Role.FINANCE_AP, "SUPER_ADMIN", "FINANCE_AP"]
 
-        # DEF-004 & DEF-005: Procurement Executives and Procurement Managers are permitted to create invoices
-        # (POST /api/v1/invoices/) and perform safe reads, while payment and exception resolution remain restricted.
+        # Procurement Executives and Procurement Managers have read-only access to invoices
+        # and match exceptions per docs/rbac_matrix.md (DEF-RBAC-D04).
         if role_code in [
             Role.PROC_EXEC,
             Role.PROC_MGR,
             "PROC_EXEC",
             "PROC_MGR",
         ]:
-            if request.method in SAFE_METHODS:
-                return True
-            if request.method == "POST" and getattr(view, "action", None) in ["create", None]:
-                return True
-            return False
+            return request.method in SAFE_METHODS
 
         # Internal read-only roles on invoices per RBAC matrix (Stores Receiver, Auditor)
         if role_code in [
@@ -125,6 +124,7 @@ class CanManageSupplierInvoice(BasePermission):
         if request.user.is_superuser:
             return True
 
+        target_inv = obj.invoice if isinstance(obj, MatchException) else obj
         role_code = getattr(request.user, "role_code", None) or (
             request.user.role.code if getattr(request.user, "role", None) else None
         )
@@ -135,9 +135,17 @@ class CanManageSupplierInvoice(BasePermission):
 
         if is_vendor:
             # Vendor can only view their own vendor invoices
-            if getattr(obj, "vendor_id", None) != getattr(request.user, "vendor_id", None):
+            if getattr(target_inv, "vendor_id", None) != getattr(request.user, "vendor_id", None):
                 return False
             return request.method in SAFE_METHODS
+
+        if (
+            isinstance(target_inv, SupplierInvoice)
+            and not scope_invoices_queryset(
+                SupplierInvoice.objects.filter(pk=target_inv.pk), request.user
+            ).exists()
+        ):
+            return False
 
         if role_code in [
             Role.REQUESTER,
@@ -155,11 +163,7 @@ class CanManageSupplierInvoice(BasePermission):
             "PROC_EXEC",
             "PROC_MGR",
         ]:
-            if request.method in SAFE_METHODS:
-                return True
-            if request.method == "POST":
-                return True
-            return False
+            return request.method in SAFE_METHODS
 
         if role_code in [
             Role.STORES_RECEIVER,
@@ -197,6 +201,31 @@ class MatchExceptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = MatchException
         fields = "__all__"
+        read_only_fields = [
+            "status",
+            "resolved_by",
+            "resolution_notes",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        request = self.context.get("request") if hasattr(self, "context") else None
+        user = getattr(request, "user", None)
+        invoice = attrs.get("invoice", getattr(self.instance, "invoice", None))
+        if (
+            user
+            and user.is_authenticated
+            and invoice is not None
+            and not scope_invoices_queryset(
+                SupplierInvoice.objects.filter(pk=invoice.pk), user
+            ).exists()
+        ):
+            raise serializers.ValidationError(
+                {"invoice": ["Invoice not found within your organization scope."]}
+            )
+        return attrs
 
     def create(self, validated_data):
         validated_data["status"] = MatchException.STATUS_OPEN
@@ -224,6 +253,41 @@ class SupplierInvoiceSerializer(serializers.ModelSerializer):
             )
         vendor = attrs.get("vendor", getattr(self.instance, "vendor", None))
         po = attrs.get("po", getattr(self.instance, "po", None))
+        request = self.context.get("request") if hasattr(self, "context") else None
+        req_user = getattr(request, "user", None)
+        if req_user and req_user.is_authenticated and not getattr(req_user, "is_superuser", False):
+            req_role = getattr(req_user, "role_code", None) or (
+                req_user.role.code if getattr(req_user, "role", None) else None
+            )
+            if getattr(req_user, "is_vendor", False) or req_role == Role.VENDOR_USER:
+                req_vendor_id = getattr(req_user, "vendor_id", None)
+                if vendor and vendor.id != req_vendor_id:
+                    raise serializers.ValidationError(
+                        {"vendor": ["Vendor users may only submit invoices for their own vendor."]}
+                    )
+                if po and po.vendor_id != req_vendor_id:
+                    raise serializers.ValidationError(
+                        {"po": ["Purchase Order does not belong to your vendor."]}
+                    )
+            else:
+                if (
+                    vendor
+                    and not scope_vendors_queryset(
+                        Vendor.objects.filter(pk=vendor.pk), req_user
+                    ).exists()
+                ):
+                    raise serializers.ValidationError(
+                        {"vendor": ["Vendor is outside your organization scope."]}
+                    )
+                if (
+                    po
+                    and not scope_purchase_orders_queryset(
+                        PurchaseOrder.objects.filter(pk=po.pk), req_user
+                    ).exists()
+                ):
+                    raise serializers.ValidationError(
+                        {"po": ["Purchase Order is outside your organization scope."]}
+                    )
         if po:
             if po.status not in [
                 PurchaseOrder.STATUS_ISSUED,
@@ -372,7 +436,6 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
     search_fields = ["invoice_number", "vendor__legal_name", "po__po_number"]
     serializer_class = SupplierInvoiceSerializer
     permission_classes = [IsAuthenticated, CanManageSupplierInvoice]
-    search_fields = ["invoice__invoice_number", "exception_type", "status"]
 
     def get_queryset(self):
         user = self.request.user
@@ -411,35 +474,30 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.status in [
-            SupplierInvoice.STATUS_PAID,
-            SupplierInvoice.STATUS_READY_FOR_PAYMENT,
-            SupplierInvoice.STATUS_APPROVAL,
-        ]:
-            return Response(
-                {
-                    "error": {
-                        "code": "INVALID_STATE",
-                        "message": f"Invoices in '{instance.status}' status cannot be deleted.",
-                        "details": {
-                            "status": [f"Invoices in '{instance.status}' status cannot be deleted."]
-                        },
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return super().destroy(request, *args, **kwargs)
+        message = (
+            f"Invoices in '{instance.status}' status cannot be deleted. "
+            "Use the reject or correction workflow instead."
+        )
+        return Response(
+            {
+                "error": {
+                    "code": "INVALID_STATE",
+                    "message": message,
+                    "details": {"status": [message]},
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     def perform_destroy(self, instance):
-        if instance.status in [
-            SupplierInvoice.STATUS_PAID,
-            SupplierInvoice.STATUS_READY_FOR_PAYMENT,
-            SupplierInvoice.STATUS_APPROVAL,
-        ]:
-            raise serializers.ValidationError(
-                {"status": [f"Invoices in '{instance.status}' status cannot be deleted."]}
-            )
-        instance.delete()
+        raise serializers.ValidationError(
+            {
+                "status": [
+                    f"Invoices in '{instance.status}' status cannot be deleted. "
+                    "Use the reject or correction workflow instead."
+                ]
+            }
+        )
 
     @extend_schema(
         request=InvoiceCreatePayloadSerializer,
@@ -449,6 +507,16 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
     )
     @action(detail=False, methods=["post"], url_path="create-invoice")
     def create_invoice(self, request):
+        if not isinstance(request.data, dict):
+            return Response(
+                {
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request body must be a JSON object.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         vendor_id = request.data.get("vendor_id")
         po_id = request.data.get("po_id")
         invoice_number = request.data.get("invoice_number")
@@ -503,17 +571,36 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        scoped_vendors = scope_vendors_queryset(Vendor.objects.all(), request.user)
+        user_role = getattr(request.user, "role_code", None) or (
+            request.user.role.code if getattr(request.user, "role", None) else None
+        )
+        if getattr(request.user, "is_vendor", False) or user_role == Role.VENDOR_USER:
+            scoped_vendors = scoped_vendors.filter(pk=getattr(request.user, "vendor_id", None))
         try:
-            vendor = Vendor.objects.get(pk=vendor_id)
-        except (Vendor.DoesNotExist, ValueError):
+            vendor = scoped_vendors.get(pk=vendor_id)
+        except (Vendor.DoesNotExist, ValueError, ValidationError):
             return Response(
                 {"error": {"code": "NOT_FOUND", "message": f"Vendor '{vendor_id}' not found."}},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        scoped_pos = scope_purchase_orders_queryset(PurchaseOrder.objects.all(), request.user)
+        scoped_org = (
+            None
+            if getattr(request.user, "is_superuser", False)
+            else getattr(request.user, "effective_organization", None)
+        )
+        if scoped_org:
+            scoped_pos = scoped_pos.filter(
+                Q(cost_center__department__organization=scoped_org)
+                | Q(requisition__department__organization=scoped_org)
+                | Q(vendor__organization=scoped_org)
+                | Q(cost_center__isnull=True, requisition__isnull=True, vendor=vendor)
+            )
         try:
-            po = PurchaseOrder.objects.get(pk=po_id)
-        except (PurchaseOrder.DoesNotExist, ValueError):
+            po = scoped_pos.get(pk=po_id)
+        except (PurchaseOrder.DoesNotExist, ValueError, ValidationError):
             return Response(
                 {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{po_id}' not found."}},
                 status=status.HTTP_404_NOT_FOUND,
@@ -578,11 +665,17 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
             )
         except ValidationError as e:
             msg = e.messages if hasattr(e, "messages") else [str(e)]
+            first_msg = msg[0] if isinstance(msg, list) else str(e)
+            if "permission denied" in first_msg.lower():
+                return Response(
+                    {"error": {"code": "PERMISSION_DENIED", "message": first_msg}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return Response(
                 {
                     "error": {
                         "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
+                        "message": first_msg,
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -621,11 +714,17 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
             return Response(SupplierInvoiceSerializer(paid_invoice).data, status=status.HTTP_200_OK)
         except ValidationError as e:
             msg = e.messages if hasattr(e, "messages") else [str(e)]
+            first_msg = msg[0] if isinstance(msg, list) else str(e)
+            if "permission denied" in first_msg.lower():
+                return Response(
+                    {"error": {"code": "PERMISSION_DENIED", "message": first_msg}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return Response(
                 {
                     "error": {
                         "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
+                        "message": first_msg,
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -633,9 +732,14 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
 
 
 class MatchExceptionViewSet(viewsets.ModelViewSet):
-    queryset = MatchException.objects.select_related("invoice", "resolved_by").all()
+    queryset = (
+        MatchException.objects.select_related("invoice", "resolved_by")
+        .all()
+        .order_by("-created_at", "-id")
+    )
     serializer_class = MatchExceptionSerializer
     permission_classes = [IsAuthenticated, CanManageSupplierInvoice]
+    http_method_names = ["get", "post", "head", "options"]
     search_fields = ["invoice__invoice_number", "exception_type", "status"]
 
     def perform_create(self, serializer):
@@ -646,6 +750,7 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
         qs = self.queryset
         if not user or not user.is_authenticated:
             return qs.none()
+        qs = qs.filter(invoice__in=scope_invoices_queryset(SupplierInvoice.objects.all(), user))
         if (
             getattr(user, "is_vendor", False)
             or getattr(user, "role_code", None) == Role.VENDOR_USER
@@ -754,11 +859,17 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
             return Response(MatchExceptionSerializer(resolved).data, status=status.HTTP_200_OK)
         except ValidationError as e:
             msg = e.messages if hasattr(e, "messages") else [str(e)]
+            first_msg = msg[0] if isinstance(msg, list) else str(e)
+            if "permission denied" in first_msg.lower():
+                return Response(
+                    {"error": {"code": "PERMISSION_DENIED", "message": first_msg}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return Response(
                 {
                     "error": {
                         "code": "VALIDATION_ERROR",
-                        "message": msg[0] if isinstance(msg, list) else str(e),
+                        "message": first_msg,
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,

@@ -380,13 +380,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.sourcing.tasks.sync_sourcing_bid_windows_task",
         "schedule": 60.0,  # every 60 seconds; views/services also sync on access
     },
-    "scan-contract-milestones-and-expirations": {
-        "task": "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
-        "schedule": 3600.0,  # every hour
-    },
     "scan-contract-expirations-and-milestones": {
         "task": "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
-        "schedule": 86400.0,  # daily scan for upcoming renewal/milestones
+        "schedule": 3600.0,  # every hour
     },
     "scan-overdue-approvals-and-escalate": {
         "task": "apps.notifications.tasks.scan_overdue_approvals_and_escalate",
@@ -407,7 +403,9 @@ AXES_COOLOFF_TIME = 0.05  # 3 minutes cooloff window
 
 AXES_LOCKOUT_TEMPLATE = "pages/lockout.html"
 
-AXES_LOCKOUT_PARAMETERS = ["username"]
+# Composite (username, ip_address) lockout satisfies axes.W006 while preserving
+# per-account isolation behind shared NAT/proxy IPs and preventing remote IP DoS.
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 
 AXES_RESET_ON_SUCCESS = False
 

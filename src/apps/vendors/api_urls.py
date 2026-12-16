@@ -902,7 +902,7 @@ class VendorViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(vendor)
 
         pos = (
-            vendor.purchase_orders.defer(None)
+            PurchaseOrder.objects.filter(vendor=vendor)
             .select_related("cost_center")
             .order_by("-created_at")[:10]
         )
@@ -988,7 +988,7 @@ class VendorRiskRecordViewSet(viewsets.ModelViewSet):
     )
     serializer_class = VendorRiskRecordSerializer
     permission_classes = [IsAuthenticated, VendorRiskRecordAccessPermission]
-    search_fields = ["vendor__legal_name", "risk_level", "notes"]
+    search_fields = ["vendor__legal_name", "risk_level", "assessment_notes"]
 
     def perform_create(self, serializer):
         serializer.save(

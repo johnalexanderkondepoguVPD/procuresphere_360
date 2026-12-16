@@ -157,9 +157,14 @@ def custom_exception_handler(exc, context):
         status_code = response.status_code
 
         request = context.get("request") if context else None
-        is_unauthenticated = isinstance(exc, NotAuthenticated) or (
+        is_unauthenticated = isinstance(exc, (NotAuthenticated, AuthenticationFailed)) or (
             request and (not getattr(request, "user", None) or not request.user.is_authenticated)
         )
+        if (
+            isinstance(exc, (NotAuthenticated, AuthenticationFailed))
+            and status_code == status.HTTP_403_FORBIDDEN
+        ):
+            status_code = status.HTTP_401_UNAUTHORIZED
 
         # Derive semantic error code based on exception and status code
         if isinstance(exc, (Http404, NotFound)) or status_code == status.HTTP_404_NOT_FOUND:

@@ -60,11 +60,11 @@
             <div class="col-md-6">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" name="search" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search approver, model, comments...">
+                    <input type="text" name="search" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search approver, model, comments..." aria-label="Search approval logs">
                 </div>
             </div>
             <div class="col-md-3">
-                <select name="action" class="form-select form-select-sm">
+                <select name="action" class="form-select form-select-sm" aria-label="Filter by approval action">
                     <option value="">-- All Actions --</option>
                     <option value="APPROVED" {% if action_filter == 'APPROVED' %}selected{% endif %}>APPROVED</option>
                     <option value="REJECTED" {% if action_filter == 'REJECTED' %}selected{% endif %}>REJECTED</option>

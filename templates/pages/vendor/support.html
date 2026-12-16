@@ -36,8 +36,8 @@
                         {% csrf_token %}
                         <div class="row g-3">
                             <div class="col-12 col-sm-6">
-                                <label class="form-label small fw-semibold text-secondary">Inquiry Category *</label>
-                                <select name="category" class="form-select form-select-sm" required>
+                                <label for="supportCategorySelect" class="form-label small fw-semibold text-secondary">Inquiry Category *</label>
+                                <select id="supportCategorySelect" name="category" class="form-select form-select-sm" required>
                                     <option value="INVOICE_BILLING">Invoicing &amp; 3-Way Match</option>
                                     <option value="PAYMENT_DISBURSEMENT">Payment &amp; Remittance</option>
                                     <option value="PURCHASE_ORDER">Purchase Order &amp; Delivery</option>
@@ -49,8 +49,8 @@
                             </div>
 
                             <div class="col-12 col-sm-6">
-                                <label class="form-label small fw-semibold text-secondary">Priority Level *</label>
-                                <select name="priority" class="form-select form-select-sm" required>
+                                <label for="supportPrioritySelect" class="form-label small fw-semibold text-secondary">Priority Level *</label>
+                                <select id="supportPrioritySelect" name="priority" class="form-select form-select-sm" required>
                                     <option value="NORMAL">Normal &mdash; Standard response</option>
                                     <option value="HIGH">High &mdash; Delivery / Invoicing blocker</option>
                                     <option value="URGENT">Urgent &mdash; Critical timeline</option>
@@ -58,19 +58,19 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label small fw-semibold text-secondary">Reference Number (Optional)</label>
-                                <input type="text" name="reference_no" class="form-control form-control-sm" placeholder="e.g. PO-2026-0042, INV-9910, RFQ-0012">
+                                <label for="supportReferenceInput" class="form-label small fw-semibold text-secondary">Reference Number (Optional)</label>
+                                <input type="text" id="supportReferenceInput" name="reference_no" class="form-control form-control-sm" placeholder="e.g. PO-2026-0042, INV-9910, RFQ-0012">
                                 <span class="text-muted" style="font-size:0.75rem;">Associate with a specific PO, Invoice, or RFQ if applicable.</span>
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label small fw-semibold text-secondary">Subject *</label>
-                                <input type="text" name="subject" class="form-control form-control-sm" placeholder="Brief summary of your inquiry..." required>
+                                <label for="supportSubjectInput" class="form-label small fw-semibold text-secondary">Subject *</label>
+                                <input type="text" id="supportSubjectInput" name="subject" class="form-control form-control-sm" placeholder="Brief summary of your inquiry..." required>
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label small fw-semibold text-secondary">Detailed Message *</label>
-                                <textarea name="message" rows="4" class="form-control form-control-sm" placeholder="Provide complete details including batch numbers, discrepancy details, or technical specifics..." required></textarea>
+                                <label for="supportMessageTextarea" class="form-label small fw-semibold text-secondary">Detailed Message *</label>
+                                <textarea id="supportMessageTextarea" name="message" rows="4" class="form-control form-control-sm" placeholder="Provide complete details including batch numbers, discrepancy details, or technical specifics..." required></textarea>
                             </div>
 
                             <div class="col-12 text-end">

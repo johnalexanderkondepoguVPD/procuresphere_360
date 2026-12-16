@@ -80,11 +80,11 @@
             <div class="col-12 col-md-4">
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
-                    <input type="text" name="q" value="{{ q }}" class="form-control bg-light border-start-0" placeholder="Search by policy name, department, cost center...">
+                    <input type="text" name="q" value="{{ q }}" class="form-control bg-light border-start-0" placeholder="Search by policy name, department, cost center..." aria-label="Search policies">
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <select name="module" class="form-select bg-light">
+                <select name="module" class="form-select bg-light" aria-label="Filter by module">
                     <option value="">-- All Transaction Types --</option>
                     {% for code, label in module_choices %}
                     <option value="{{ code }}" {% if selected_module == code %}selected{% endif %}>{{ label }}</option>
@@ -92,7 +92,7 @@
                 </select>
             </div>
             <div class="col-6 col-md-2">
-                <select name="status" class="form-select bg-light">
+                <select name="status" class="form-select bg-light" aria-label="Filter by policy status">
                     <option value="">-- All Statuses --</option>
                     <option value="ACTIVE" {% if selected_status == 'ACTIVE' %}selected{% endif %}>Active Only</option>
                     <option value="DRAFT" {% if selected_status == 'DRAFT' %}selected{% endif %}>Draft</option>
@@ -101,7 +101,7 @@
                 </select>
             </div>
             <div class="col-6 col-md-2">
-                <select name="department" class="form-select bg-light">
+                <select name="department" class="form-select bg-light" aria-label="Filter by department">
                     <option value="">-- All Departments --</option>
                     {% for d in departments %}
                     <option value="{{ d.id }}" {% if selected_dept == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
@@ -109,9 +109,9 @@
                 </select>
             </div>
             <div class="col-6 col-md-1 d-flex gap-1">
-                <button type="submit" class="btn btn-primary w-100" title="Apply Filter"><i class="fa-solid fa-filter"></i></button>
+                <button type="submit" class="btn btn-primary w-100" title="Apply Filter" aria-label="Apply Filter"><i class="fa-solid fa-filter"></i></button>
                 {% if q or selected_module or selected_status or selected_dept %}
-                <a href="/superadmin/policies/" class="btn btn-outline-secondary" title="Reset Filters"><i class="fa-solid fa-rotate-left"></i></a>
+                <a href="/superadmin/policies/" class="btn btn-outline-secondary" title="Reset Filters" aria-label="Reset Filters"><i class="fa-solid fa-rotate-left"></i></a>
                 {% endif %}
             </div>
         </form>
@@ -288,19 +288,19 @@
                         </td>
                         <td class="pe-4 text-end text-nowrap">
                             <div class="btn-group btn-group-sm">
-                                <button hx-get="/superadmin/policies/{{ p.pk }}/" hx-target="#modal-content-body" data-bs-toggle="modal" data-bs-target="#modal-container" class="btn btn-outline-info rounded-start-pill" title="View Full Policy & Audit">
+                                <button hx-get="/superadmin/policies/{{ p.pk }}/" hx-target="#modal-content-body" data-bs-toggle="modal" data-bs-target="#modal-container" class="btn btn-outline-info rounded-start-pill" title="View Full Policy & Audit" aria-label="View full policy and audit">
                                     <i class="fa-solid fa-eye"></i>
                                 </button>
-                                <button hx-get="/superadmin/policies/{{ p.pk }}/edit/" hx-target="#modal-content-body" data-bs-toggle="modal" data-bs-target="#modal-container" class="btn btn-outline-primary" title="Edit Policy & Steps">
+                                <button hx-get="/superadmin/policies/{{ p.pk }}/edit/" hx-target="#modal-content-body" data-bs-toggle="modal" data-bs-target="#modal-container" class="btn btn-outline-primary" title="Edit Policy & Steps" aria-label="Edit policy and steps">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
-                                <a href="/superadmin/policies/{{ p.pk }}/duplicate/" class="btn btn-outline-secondary" title="Duplicate as Draft" onclick="return confirm('Duplicate policy \'{{ p.name }}\' as a new Draft?');">
+                                <a href="/superadmin/policies/{{ p.pk }}/duplicate/" class="btn btn-outline-secondary" title="Duplicate as Draft" aria-label="Duplicate policy as draft" onclick="return confirm('Duplicate policy \'{{ p.name }}\' as a new Draft?');">
                                     <i class="fa-solid fa-copy"></i>
                                 </a>
-                                <a href="/superadmin/policies/{{ p.pk }}/toggle-status/" class="btn {% if p.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}" title="{% if p.is_active %}Deactivate to Draft{% else %}Activate Policy{% endif %}">
+                                <a href="/superadmin/policies/{{ p.pk }}/toggle-status/" class="btn {% if p.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}" title="{% if p.is_active %}Deactivate to Draft{% else %}Activate Policy{% endif %}" aria-label="{% if p.is_active %}Deactivate policy to draft{% else %}Activate policy{% endif %}">
                                     <i class="fa-solid {% if p.is_active %}fa-pause{% else %}fa-play{% endif %}"></i>
                                 </a>
-                                <a href="/superadmin/policies/{{ p.pk }}/archive/" class="btn btn-outline-danger rounded-end-pill" title="Archive Policy" onclick="return confirm('Archive policy \'{{ p.name }}\'? Archived policies will no longer match active workflows.');">
+                                <a href="/superadmin/policies/{{ p.pk }}/archive/" class="btn btn-outline-danger rounded-end-pill" title="Archive Policy" aria-label="Archive policy" onclick="return confirm('Archive policy \'{{ p.name }}\'? Archived policies will no longer match active workflows.');">
                                     <i class="fa-solid fa-box-archive"></i>
                                 </a>
                             </div>

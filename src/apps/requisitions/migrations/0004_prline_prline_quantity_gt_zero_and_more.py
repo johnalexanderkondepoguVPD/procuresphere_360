@@ -8,8 +8,7 @@ def _guard_invalid_prline_values(apps, schema_editor):
     if schema_editor.connection.vendor != "postgresql":
         return
     with schema_editor.connection.cursor() as cur:
-        cur.execute(
-            """
+        cur.execute("""
             DELETE FROM requisitions_prline pl
             USING requisitions_purchaserequisition pr
             WHERE pl.requisition_id = pr.id
@@ -17,8 +16,7 @@ def _guard_invalid_prline_values(apps, schema_editor):
               AND pr.total_amount = 0
               AND (pl.quantity <= 0 OR pl.estimated_unit_price <= 0)
               AND NOT EXISTS (SELECT 1 FROM orders_purchaseorder po WHERE po.requisition_id = pr.id);
-            """
-        )
+            """)
         cur.execute(
             "SELECT pr.pr_number, pl.id FROM requisitions_prline pl "
             "JOIN requisitions_purchaserequisition pr ON pr.id = pl.requisition_id "

@@ -124,19 +124,19 @@
     </div>
 
     <!-- Unified Nav Pills (Directory / Sanctions Desk / Audit Trail) -->
-    <ul class="nav nav-pills gap-2 mb-4 p-1 bg-white rounded-pill d-inline-flex border shadow-2xs" id="riskGovernanceTabs" role="tablist">
+    <ul class="nav nav-pills flex-wrap gap-2 mb-4 p-1 bg-white rounded-4 d-inline-flex mw-100 border shadow-2xs" id="riskGovernanceTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link rounded-pill px-4 py-2 fw-bold active" id="tab-directory" data-bs-toggle="pill" data-bs-target="#panel-directory" type="button" role="tab" aria-controls="panel-directory" aria-selected="true" onclick="onTabChanged('directory')">
+            <button class="nav-link rounded-pill px-3 px-md-4 py-2 fw-bold text-nowrap active" id="tab-directory" data-bs-toggle="pill" data-bs-target="#panel-directory" type="button" role="tab" aria-controls="panel-directory" aria-selected="true" onclick="onTabChanged('directory')">
                 <i class="fa-solid fa-table-list me-2"></i> Supplier Risk Directory
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link rounded-pill px-4 py-2 fw-bold" id="tab-suspension" data-bs-toggle="pill" data-bs-target="#panel-suspension" type="button" role="tab" aria-controls="panel-suspension" aria-selected="false" onclick="onTabChanged('suspension')">
+            <button class="nav-link rounded-pill px-3 px-md-4 py-2 fw-bold text-nowrap" id="tab-suspension" data-bs-toggle="pill" data-bs-target="#panel-suspension" type="button" role="tab" aria-controls="panel-suspension" aria-selected="false" onclick="onTabChanged('suspension')">
                 <i class="fa-solid fa-scale-balanced me-2"></i> Sanctions &amp; Suspension Desk
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link rounded-pill px-4 py-2 fw-bold" id="tab-audit" data-bs-toggle="pill" data-bs-target="#panel-audit" type="button" role="tab" aria-controls="panel-audit" aria-selected="false" onclick="onTabChanged('audit')">
+            <button class="nav-link rounded-pill px-3 px-md-4 py-2 fw-bold text-nowrap" id="tab-audit" data-bs-toggle="pill" data-bs-target="#panel-audit" type="button" role="tab" aria-controls="panel-audit" aria-selected="false" onclick="onTabChanged('audit')">
                 <i class="fa-solid fa-clock-rotate-left me-2"></i> Governance Audit Trail
             </button>
         </li>
@@ -157,13 +157,13 @@
                     <div class="col-12 col-md-4 col-xl-4">
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-slate-50 border"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                            <input type="text" id="vendorSearchInput" class="form-control" placeholder="Search by supplier name, TIN, or code" oninput="onVendorSearchInput()">
+                            <input type="text" id="vendorSearchInput" class="form-control" placeholder="Search by supplier name, TIN, or code" oninput="onVendorSearchInput()" aria-label="Search suppliers">
                         </div>
                     </div>
 
                     <!-- Risk Level Filter -->
                     <div class="col-6 col-md-2 col-xl-2">
-                        <select id="vendorRiskFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()">
+                        <select id="vendorRiskFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()" aria-label="Filter by risk level">
                             <option value="">All Risk Levels</option>
                             <option value="HIGH">High Risk</option>
                             <option value="MEDIUM">Medium Risk</option>
@@ -173,7 +173,7 @@
 
                     <!-- Governance Status Filter -->
                     <div class="col-6 col-md-2 col-xl-2">
-                        <select id="vendorStatusFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()">
+                        <select id="vendorStatusFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()" aria-label="Filter by governance status">
                             <option value="">All Governance Statuses</option>
                             <option value="ACTIVE">Active (Authorized)</option>
                             <option value="ON_HOLD">On Hold (Restricted)</option>
@@ -187,7 +187,7 @@
 
                     <!-- Document Compliance Filter -->
                     <div class="col-6 col-md-2 col-xl-2">
-                        <select id="vendorComplianceFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()">
+                        <select id="vendorComplianceFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()" aria-label="Filter by compliance state">
                             <option value="">All Compliance States</option>
                             <option value="expiring_soon">Expiring Soon (30 Days)</option>
                             <option value="expired_docs">Expired Documents</option>
@@ -197,7 +197,7 @@
 
                     <!-- Sort Filter -->
                     <div class="col-6 col-md-2 col-xl-2">
-                        <select id="vendorSortFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()">
+                        <select id="vendorSortFilter" class="form-select form-select-sm" onchange="onVendorFilterChange()" aria-label="Sort suppliers">
                             <option value="-created_at">Sort: Newest First</option>
                             <option value="legal_name">Sort: Name (A-Z)</option>
                             <option value="-active_pos_count">Sort: Highest Active POs</option>
@@ -302,7 +302,7 @@
 
                         <!-- Step 1: Select Supplier -->
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-dark mb-1" id="govVendorSelectLabel">
+                            <label for="govVendorSelect" class="form-label small fw-bold text-dark mb-1" id="govVendorSelectLabel">
                                 Select Active Supplier to Suspend / Hold <span class="text-danger">*</span>
                             </label>
                             <div class="input-group">
@@ -396,7 +396,7 @@
 
                         <!-- Step 2: Action Selection -->
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-dark mb-1">
+                            <label for="govActionSelect" class="form-label small fw-bold text-dark mb-1">
                                 Select Governance Action <span class="text-danger">*</span>
                             </label>
                             <select id="govActionSelect" class="form-select" onchange="onActionOptionChanged()">
@@ -408,7 +408,7 @@
 
                         <!-- Step 3: Mandatory Rationale & Justification -->
                         <div class="mb-3">
-                            <label class="form-label small fw-bold text-dark mb-1">
+                            <label for="govReasonTextarea" class="form-label small fw-bold text-dark mb-1">
                                 Governance Justification &amp; Audit Trail Note <span class="text-danger">*</span>
                             </label>
                             <textarea class="form-control" id="govReasonTextarea" rows="4" placeholder="Detail the governance basis (e.g., regulatory sanction screening match, severe KYC failure, contract default, or resolution of compliance issue)..."></textarea>
@@ -442,7 +442,7 @@
                                 </h5>
                                 <p class="text-muted small mb-0">Recent governance interventions and sanctions records.</p>
                             </div>
-                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" onclick="loadAuditHistory()" title="Refresh Audit Log">
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" onclick="loadAuditHistory()" title="Refresh Audit Log" aria-label="Refresh Audit Log">
                                 <i class="fa-solid fa-rotate-right"></i>
                             </button>
                         </div>
@@ -489,7 +489,7 @@
                         <p class="text-muted small mb-0">Full append-only log of supplier sanctions, risk reviews, holds, and reinstatement actions.</p>
                     </div>
                     <div class="d-flex gap-2">
-                        <input type="text" id="auditSearchInput" class="form-control form-control-sm" placeholder="Search audit entries..." style="width: 240px;" oninput="filterAuditLedger()">
+                        <input type="text" id="auditSearchInput" class="form-control form-control-sm" placeholder="Search audit entries..." style="width: 240px;" oninput="filterAuditLedger()" aria-label="Search governance audit entries">
                         <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="loadAuditHistory()">
                             <i class="fa-solid fa-rotate-right me-1"></i> Refresh Ledger
                         </button>
@@ -548,7 +548,7 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label small fw-bold text-dark">Assessed Risk Level <span class="text-danger">*</span></label>
+                    <label for="riskModalLevel" class="form-label small fw-bold text-dark">Assessed Risk Level <span class="text-danger">*</span></label>
                     <select id="riskModalLevel" class="form-select">
                         <option value="LOW">LOW RISK — Good Financial &amp; Compliance Standing</option>
                         <option value="MEDIUM">MEDIUM RISK — Minor Concerns / Incomplete Verification</option>
@@ -557,12 +557,12 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label small fw-bold text-dark">Assessment Justification / Audit Notes <span class="text-danger">*</span></label>
+                    <label for="riskModalNotes" class="form-label small fw-bold text-dark">Assessment Justification / Audit Notes <span class="text-danger">*</span></label>
                     <textarea class="form-control" id="riskModalNotes" rows="3" placeholder="Provide clear audit justification for this risk level assessment..."></textarea>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label small fw-bold text-dark">Optional Governance Status Action</label>
+                    <label for="riskModalGovStatus" class="form-label small fw-bold text-dark">Optional Governance Status Action</label>
                     <select id="riskModalGovStatus" class="form-select form-select-sm">
                         <option value="">Keep current governance status</option>
                         <option value="ACTIVE">Set to ACTIVE</option>

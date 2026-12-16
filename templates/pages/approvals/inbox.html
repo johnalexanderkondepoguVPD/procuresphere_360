@@ -44,7 +44,7 @@
     {% for message in messages %}
         <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show rounded-3 small mb-4" role="alert">
             <i class="fa-solid {% if message.tags == 'error' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %} me-2"></i> {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close alert"></button>
         </div>
     {% endfor %}
 {% endif %}
@@ -86,11 +86,11 @@
             <div class="col-12 col-md-5 col-lg-5">
                 <div class="input-group">
                     <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-search"></i></span>
-                    <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="{% if is_legal_inbox %}Search by contract #, title, or vendor...{% else %}Search by PR #, title, requester email...{% endif %}" value="{{ search_q|default:'' }}">
+                    <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="{% if is_legal_inbox %}Search by contract #, title, or vendor...{% else %}Search by PR #, title, requester email...{% endif %}" value="{{ search_q|default:'' }}" aria-label="Search approvals">
                 </div>
             </div>
             <div class="col-12 col-sm-6 col-md-4 col-lg-4">
-                <select name="status" class="form-select text-secondary fw-medium" style="background-image: url(&quot;data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e&quot;) !important; background-repeat: no-repeat !important; background-position: right 0.85rem center !important; background-size: 16px 12px !important; padding-right: 2.25rem !important;">
+                <select name="status" aria-label="Filter by approval status" class="form-select text-secondary fw-medium" style="background-image: url(&quot;data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e&quot;) !important; background-repeat: no-repeat !important; background-position: right 0.85rem center !important; background-size: 16px 12px !important; padding-right: 2.25rem !important;">
                     <option value="">-- All Statuses --</option>
                     {% if is_legal_inbox %}
                         {% if active_tab == 'history' %}

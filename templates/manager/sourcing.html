@@ -88,13 +88,13 @@
             <div class="col-12 col-md-3">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-slate-50 border"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                    <input type="text" id="sourcingSearchInput" class="form-control" placeholder="Search event #, title, PR..." oninput="onSourcingSearchInput()">
+                    <input type="text" id="sourcingSearchInput" class="form-control" placeholder="Search event #, title, PR..." oninput="onSourcingSearchInput()" aria-label="Search sourcing events">
                 </div>
             </div>
 
             <!-- Event Type Filter -->
             <div class="col-6 col-md-2">
-                <select id="sourcingTypeFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()">
+                <select id="sourcingTypeFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()" aria-label="Filter by event type">
                     <option value="">All Event Types</option>
                     <option value="RFQ">RFQ (Quotation)</option>
                     <option value="RFP">RFP (Proposal)</option>
@@ -103,7 +103,7 @@
 
             <!-- Lifecycle Status Filter -->
             <div class="col-6 col-md-2">
-                <select id="sourcingStatusFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()">
+                <select id="sourcingStatusFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()" aria-label="Filter by sourcing status">
                     <option value="">All Statuses</option>
                     <option value="DRAFT">Draft</option>
                     <option value="PUBLISHED">Published</option>
@@ -119,7 +119,7 @@
 
             <!-- Award Readiness Filter -->
             <div class="col-6 col-md-2">
-                <select id="sourcingReadinessFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()">
+                <select id="sourcingReadinessFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()" aria-label="Filter by award readiness">
                     <option value="">All Readiness</option>
                     <option value="READY_FOR_AWARD">Ready for Award</option>
                     <option value="EVALUATION_PENDING">Evaluation Pending</option>
@@ -132,14 +132,14 @@
 
             <!-- Department Filter -->
             <div class="col-6 col-md-2">
-                <select id="sourcingDeptFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()">
+                <select id="sourcingDeptFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()" aria-label="Filter by department">
                     <option value="">All Departments</option>
                 </select>
             </div>
 
             <!-- Sort By Selector -->
             <div class="col-12 col-md-1 text-md-end">
-                <select id="sourcingSortFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()">
+                <select id="sourcingSortFilter" class="form-select form-select-sm" onchange="onSourcingFilterChange()" aria-label="Sort sourcing events">
                     <option value="date_desc">Newest</option>
                     <option value="date_asc">Oldest</option>
                     <option value="title_asc">Title A-Z</option>
@@ -200,8 +200,8 @@
                 <div class="text-muted small" id="sourcingPaginationInfo">
                     Showing 0 of 0 events
                 </div>
-                <div class="d-flex align-items-center gap-2">
-                    <label class="text-muted small me-1">Per page:</label>
+                <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mw-100">
+                    <label for="sourcingPageSize" class="text-muted small me-1 mb-0">Per page:</label>
                     <select id="sourcingPageSize" class="form-select form-select-sm" style="width: auto;" onchange="onPageSizeChange()">
                         <option value="10" selected>10</option>
                         <option value="25">25</option>

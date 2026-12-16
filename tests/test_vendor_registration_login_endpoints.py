@@ -33,6 +33,7 @@ NEW_PW = "Brand#New-Pass-2026x"
 def _settings(settings):
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     settings.BREVO_API_KEY = ""
+    settings.BREVO_WEBHOOK_SECRET = "test-brevo-webhook-secret"
     settings.VENDOR_PORTAL_LOGIN_URLS = ["http://testserver/login/"]
 
 
