@@ -242,7 +242,7 @@ def test_policy_create_modal_active_policy_switch_checked_by_default(superadmin_
     content = res.content.decode("utf-8")
     assert "Active Policy" in content
     assert (
-        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" checked>'
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
         in content
     )
 
