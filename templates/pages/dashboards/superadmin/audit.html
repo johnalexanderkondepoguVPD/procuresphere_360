@@ -44,18 +44,38 @@
             <h3 class="fw-bold text-dark mb-1"><i class="fa-solid fa-clock-rotate-left text-danger me-2"></i> Immutable Audit Logs</h3>
             <p class="text-muted mb-0">System-wide read-only ledger of state changes and approvals.</p>
         </div>
-        <div class="d-flex flex-column align-items-start align-items-sm-end gap-2 w-100 w-sm-auto">
-            <div class="btn-group shadow-sm w-100 w-sm-auto" id="auditExportGroup">
-                <a href="/superadmin/audit/export/?format=csv" data-export-format="CSV" class="btn btn-danger fw-bold rounded-start-pill px-3 flex-fill flex-sm-grow-0 text-center text-nowrap sa-audit-export-link" id="auditExportCsvBtn">
-                    <i class="fa-solid fa-download me-1"></i> Export CSV
-                </a>
-                <button type="button" id="auditExportDropdownBtn" class="btn btn-danger dropdown-toggle dropdown-toggle-split rounded-end-pill flex-shrink-0" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More audit export formats">
-                    <span class="visually-hidden">Toggle Dropdown</span>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm mt-1 py-2">
-                    <li><a class="dropdown-item d-flex align-items-center py-2 px-3 sa-audit-export-link" data-export-format="XLSX" href="/superadmin/audit/export/?format=xlsx"><i class="fa-solid fa-file-excel text-success me-2 fs-5"></i> <span class="fw-medium">Export XLSX</span></a></li>
-                    <li><a class="dropdown-item d-flex align-items-center py-2 px-3 sa-audit-export-link" data-export-format="PDF" href="/superadmin/audit/export/?format=pdf"><i class="fa-solid fa-file-pdf text-danger me-2 fs-5"></i> <span class="fw-medium">Export PDF</span></a></li>
-                </ul>
+        <div class="d-flex flex-column align-items-stretch align-items-sm-end gap-2 w-100 w-sm-auto" id="auditExportControlsWrap">
+            <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 w-100 w-sm-auto">
+                <div class="d-flex align-items-center gap-2">
+                    <label for="auditExportLimit" class="small fw-semibold text-muted text-nowrap mb-0">Rows:</label>
+                    <select id="auditExportLimit" class="form-select form-select-sm rounded-pill shadow-sm w-100 w-sm-auto" aria-label="Audit export row limit" style="min-width: 175px;">
+                        <option value="1000" selected>Latest 1,000 rows (Fast)</option>
+                        <option value="2500">Latest 2,500 rows</option>
+                        <option value="5000">Latest 5,000 rows</option>
+                        <option value="10000">All scoped logs (up to 10,000)</option>
+                    </select>
+                </div>
+                <div class="btn-group shadow-sm w-100 w-sm-auto" id="auditExportGroup" data-total-logs="{{ page_obj.paginator.count|default:0 }}">
+                    <a href="/superadmin/audit/export/?format=csv&amp;limit=1000" data-export-format="CSV" data-base-href="/superadmin/audit/export/?format=csv" class="btn btn-danger fw-bold rounded-start-pill px-3 flex-fill flex-sm-grow-0 text-center text-nowrap sa-audit-export-link" id="auditExportCsvBtn">
+                        <i class="fa-solid fa-download me-1"></i> Export CSV
+                    </a>
+                    <button type="button" id="auditExportDropdownBtn" class="btn btn-danger dropdown-toggle dropdown-toggle-split rounded-end-pill flex-shrink-0" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More audit export formats">
+                        <span class="visually-hidden">Toggle Dropdown</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm mt-1 py-2">
+                        <li><a class="dropdown-item d-flex align-items-center py-2 px-3 sa-audit-export-link" data-export-format="XLSX" data-base-href="/superadmin/audit/export/?format=xlsx" href="/superadmin/audit/export/?format=xlsx&amp;limit=1000"><i class="fa-solid fa-file-excel text-success me-2 fs-5"></i> <span class="fw-medium">Export XLSX</span></a></li>
+                        <li><a class="dropdown-item d-flex align-items-center py-2 px-3 sa-audit-export-link" data-export-format="PDF" data-base-href="/superadmin/audit/export/?format=pdf" href="/superadmin/audit/export/?format=pdf&amp;limit=100"><i class="fa-solid fa-file-pdf text-danger me-2 fs-5"></i> <span class="fw-medium">Export PDF (Latest 100)</span></a></li>
+                    </ul>
+                </div>
+            </div>
+            <div id="auditExportProgressWrap" class="w-100 d-none" style="min-width: 240px;">
+                <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+                    <span id="auditExportProgressLabel" class="small fw-semibold text-primary">0%</span>
+                    <button type="button" id="auditExportCancelBtn" class="btn btn-link btn-sm text-danger p-0 text-decoration-none fw-semibold d-none">Cancel</button>
+                </div>
+                <div class="progress" style="height: 8px;">
+                    <div id="auditExportProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-danger" role="progressbar" aria-label="Audit export progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width: 0%;"></div>
+                </div>
             </div>
             <div id="auditExportStatus" class="small text-muted d-none" role="status" aria-live="polite"></div>
         </div>
@@ -177,66 +197,332 @@
 (function initAuditExportFeedback() {
     const csvBtn = document.getElementById('auditExportCsvBtn');
     const dropdownBtn = document.getElementById('auditExportDropdownBtn');
+    const limitSelect = document.getElementById('auditExportLimit');
+    const exportGroup = document.getElementById('auditExportGroup');
+    const progressWrap = document.getElementById('auditExportProgressWrap');
+    const progressBar = document.getElementById('auditExportProgressBar');
+    const progressLabel = document.getElementById('auditExportProgressLabel');
+    const cancelBtn = document.getElementById('auditExportCancelBtn');
     const statusEl = document.getElementById('auditExportStatus');
     const exportLinks = document.querySelectorAll('.sa-audit-export-link');
     if (!exportLinks.length || !csvBtn) return;
 
+    const CHUNK_SIZE = 500;
+    const CSV_CONCURRENCY = 2;
+    const PER_CHUNK_TIMEOUT_MS = 90000;
+    const SINGLE_EXPORT_TIMEOUT_MS = 180000;
+    const totalScopedLogs = parseInt((exportGroup && exportGroup.dataset.totalLogs) || '0', 10) || 0;
     const defaultCsvHtml = csvBtn.innerHTML;
+
     let exportInFlight = false;
+    let activeController = null;
+    let userCancelled = false;
+    let elapsedTimer = null;
+    let startTimeMs = 0;
+    let currentLabelPrefix = '';
+
+    function getSelectedLimit() {
+        const raw = limitSelect ? parseInt(limitSelect.value, 10) : 1000;
+        return Number.isFinite(raw) && raw > 0 ? raw : 1000;
+    }
+
+    function syncExportLinks() {
+        const limitVal = getSelectedLimit();
+        exportLinks.forEach(function (link) {
+            const fmt = (link.dataset.exportFormat || '').toUpperCase();
+            const baseHref = link.dataset.baseHref || link.getAttribute('href') || '';
+            if (!baseHref) return;
+            const sep = baseHref.indexOf('?') >= 0 ? '&' : '?';
+            const rowCap = fmt === 'PDF' ? 100 : limitVal;
+            link.setAttribute('href', baseHref + sep + 'limit=' + rowCap);
+        });
+    }
+
+    function updateProgress(percent, labelText, indeterminate) {
+        if (!progressWrap || !progressBar || !progressLabel) return;
+        const pct = Math.max(0, Math.min(100, Math.round(percent)));
+        progressBar.style.width = pct + '%';
+        progressBar.setAttribute('aria-valuenow', String(pct));
+        progressBar.classList.toggle('progress-bar-animated', pct < 100);
+        progressBar.classList.toggle('progress-bar-striped', pct < 100 || !!indeterminate);
+        progressBar.classList.toggle('bg-success', pct >= 100);
+        progressBar.classList.toggle('bg-danger', pct < 100);
+        currentLabelPrefix = labelText || (pct + '%');
+        const elapsedSec = startTimeMs ? Math.max(0, Math.floor((Date.now() - startTimeMs) / 1000)) : 0;
+        progressLabel.textContent = elapsedSec > 0 && pct < 100
+            ? currentLabelPrefix + ' • ' + elapsedSec + 's'
+            : currentLabelPrefix;
+    }
+
+    function stopElapsedTimer() {
+        if (elapsedTimer) {
+            window.clearInterval(elapsedTimer);
+            elapsedTimer = null;
+        }
+    }
 
     function setBusy(isBusy, fmt, msg, isError) {
         exportInFlight = isBusy;
         exportLinks.forEach(function (link) {
             link.classList.toggle('disabled', isBusy);
             link.setAttribute('aria-disabled', isBusy ? 'true' : 'false');
+            if (isBusy) {
+                link.setAttribute('tabindex', '-1');
+            } else {
+                link.removeAttribute('tabindex');
+            }
         });
         if (dropdownBtn) dropdownBtn.disabled = isBusy;
+        if (limitSelect) limitSelect.disabled = isBusy;
+        if (cancelBtn) cancelBtn.classList.toggle('d-none', !isBusy);
         csvBtn.setAttribute('aria-busy', isBusy ? 'true' : 'false');
         csvBtn.innerHTML = isBusy
             ? '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting ' + fmt + '...'
             : defaultCsvHtml;
+
+        if (progressWrap) {
+            if (isBusy) {
+                progressWrap.classList.remove('d-none');
+            } else if (isError) {
+                progressWrap.classList.add('d-none');
+            }
+        }
+
         if (statusEl) {
             statusEl.textContent = msg || '';
             statusEl.className = 'small ' + (isError ? 'text-danger fw-semibold' : (isBusy ? 'text-primary fw-semibold' : 'text-success fw-semibold'));
             statusEl.classList.toggle('d-none', !msg);
         }
+
+        if (!isBusy) {
+            stopElapsedTimer();
+        }
+    }
+
+    function countCsvRecords(bodyText) {
+        let records = 0;
+        let inQuotes = false;
+        let hasContentInLine = false;
+        for (let i = 0; i < bodyText.length; i++) {
+            const ch = bodyText.charCodeAt(i);
+            if (ch === 34) { // '"'
+                inQuotes = !inQuotes;
+                hasContentInLine = true;
+            } else if (ch === 10 && !inQuotes) { // '\n'
+                if (hasContentInLine) {
+                    records += 1;
+                    hasContentInLine = false;
+                }
+            } else if (ch !== 13) { // ignore '\r'
+                hasContentInLine = true;
+            }
+        }
+        if (hasContentInLine) {
+            records += 1;
+        }
+        return records;
+    }
+
+    function stripCsvHeader(csvText) {
+        const idx = csvText.indexOf('\n');
+        return idx >= 0 ? csvText.slice(idx + 1) : '';
+    }
+
+    function parseFilename(cdHeader, fmt) {
+        const match = (cdHeader || '').match(/filename="?([^";]+)"?/i);
+        return match ? match[1] : ('audit_history.' + fmt.toLowerCase());
+    }
+
+    function triggerDownload(blob, filename) {
+        const blobUrl = window.URL.createObjectURL(blob);
+        const tempA = document.createElement('a');
+        tempA.href = blobUrl;
+        tempA.download = filename;
+        document.body.appendChild(tempA);
+        tempA.click();
+        tempA.remove();
+        window.setTimeout(function () { window.URL.revokeObjectURL(blobUrl); }, 2500);
+    }
+
+    async function fetchWithTimeout(url, parentSignal, timeoutMs) {
+        const chunkController = new AbortController();
+        const onParentAbort = function () { chunkController.abort(); };
+        if (parentSignal) {
+            if (parentSignal.aborted) {
+                chunkController.abort();
+            } else {
+                parentSignal.addEventListener('abort', onParentAbort, { once: true });
+            }
+        }
+        const timer = window.setTimeout(function () { chunkController.abort(); }, timeoutMs);
+        try {
+            const resp = await fetch(url, { credentials: 'same-origin', signal: chunkController.signal });
+            if (!resp.ok) {
+                throw new Error('Export returned HTTP ' + resp.status);
+            }
+            const ct = (resp.headers.get('Content-Type') || '').toLowerCase();
+            if (ct.indexOf('text/html') >= 0) {
+                throw new Error('Unexpected HTML response (session may have expired).');
+            }
+            return resp;
+        } finally {
+            window.clearTimeout(timer);
+            if (parentSignal) {
+                parentSignal.removeEventListener('abort', onParentAbort);
+            }
+        }
+    }
+
+    async function runChunkedCsvExport(baseHref, rowLimit, parentSignal) {
+        const targetEstimate = totalScopedLogs > 0 ? Math.min(rowLimit, totalScopedLogs) : rowLimit;
+        const results = [];
+        let filename = 'audit_history.csv';
+        let fetchedRows = 0;
+        let nextOffset = 0;
+        let nextIndex = 0;
+        let reachedEnd = false;
+
+        updateProgress(10, 'Fetching CSV batch 1...', false);
+
+        async function fetchBatch(batchIndex, offset) {
+            const batchLimit = Math.min(CHUNK_SIZE, rowLimit - offset);
+            const sep = baseHref.indexOf('?') >= 0 ? '&' : '?';
+            const batchUrl = baseHref + sep + 'limit=' + batchLimit + '&offset=' + offset;
+            const resp = await fetchWithTimeout(batchUrl, parentSignal, PER_CHUNK_TIMEOUT_MS);
+            if (batchIndex === 0) {
+                filename = parseFilename(resp.headers.get('Content-Disposition'), 'csv');
+            }
+            const rawText = await resp.text();
+            const bodyOnly = stripCsvHeader(rawText);
+            const rowCount = countCsvRecords(bodyOnly);
+            results[batchIndex] = batchIndex === 0 ? rawText : bodyOnly;
+            fetchedRows += rowCount;
+
+            if (rowCount < batchLimit || fetchedRows >= rowLimit) {
+                reachedEnd = true;
+            }
+
+            const denom = Math.max(targetEstimate, fetchedRows, 1);
+            const pct = reachedEnd ? 95 : Math.min(92, Math.max(15, Math.round((fetchedRows / denom) * 90) + 10));
+            const label = totalScopedLogs > 0
+                ? ('Fetched ' + fetchedRows.toLocaleString() + ' / ' + targetEstimate.toLocaleString() + ' rows (' + pct + '%)')
+                : ('Fetched ' + fetchedRows.toLocaleString() + ' rows (' + pct + '%)');
+            updateProgress(pct, label, false);
+            if (statusEl) {
+                statusEl.textContent = 'Streaming CSV export... ' + label;
+            }
+        }
+
+        // Fetch batch 0 first if dataset is small/unknown so we never issue extra speculative calls on small sets
+        if (totalScopedLogs > 0 && totalScopedLogs <= CHUNK_SIZE) {
+            await fetchBatch(nextIndex++, nextOffset);
+            nextOffset += CHUNK_SIZE;
+        }
+
+        if (!reachedEnd && nextOffset < rowLimit) {
+            const worker = async function () {
+                while (!reachedEnd && !parentSignal.aborted) {
+                    const offset = nextOffset;
+                    const idx = nextIndex;
+                    if (offset >= rowLimit) break;
+                    nextOffset += CHUNK_SIZE;
+                    nextIndex += 1;
+                    await fetchBatch(idx, offset);
+                }
+            };
+            const workerCount = Math.min(CSV_CONCURRENCY, Math.max(1, Math.ceil((rowLimit - nextOffset) / CHUNK_SIZE)));
+            const workers = [];
+            for (let w = 0; w < workerCount; w++) {
+                workers.push(worker());
+            }
+            await Promise.all(workers);
+        }
+
+        const nonEmptyParts = [];
+        for (let i = 0; i < results.length; i++) {
+            const part = results[i];
+            if (!part) continue;
+            if (nonEmptyParts.length > 0 && !nonEmptyParts[nonEmptyParts.length - 1].endsWith('\n')) {
+                nonEmptyParts.push('\r\n');
+            }
+            nonEmptyParts.push(part);
+        }
+
+        updateProgress(100, 'Complete (100%)', false);
+        const blob = new Blob(nonEmptyParts, { type: 'text/csv;charset=utf-8' });
+        triggerDownload(blob, filename);
+        return fetchedRows;
+    }
+
+    async function runSingleBinaryExport(url, fmt, parentSignal) {
+        updateProgress(25, 'Generating ' + fmt + ' file on server...', true);
+        const resp = await fetchWithTimeout(url, parentSignal, SINGLE_EXPORT_TIMEOUT_MS);
+        updateProgress(85, 'Downloading ' + fmt + ' file...', true);
+        const blob = await resp.blob();
+        const filename = parseFilename(resp.headers.get('Content-Disposition'), fmt);
+        updateProgress(100, 'Complete (100%)', false);
+        triggerDownload(blob, filename);
+    }
+
+    if (limitSelect) {
+        limitSelect.addEventListener('change', syncExportLinks);
+    }
+    syncExportLinks();
+
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', function () {
+            if (!exportInFlight || !activeController) return;
+            userCancelled = true;
+            activeController.abort();
+        });
     }
 
     exportLinks.forEach(function (link) {
         link.addEventListener('click', async function (e) {
             e.preventDefault();
             if (exportInFlight) return;
-            const url = link.getAttribute('href');
-            const fmt = (link.dataset.exportFormat || 'CSV').toUpperCase();
-            const controller = new AbortController();
-            const timeoutId = window.setTimeout(function () { controller.abort(); }, 60000);
 
-            setBusy(true, fmt, 'Generating ' + fmt + ' audit export...', false);
-            try {
-                const resp = await fetch(url, { credentials: 'same-origin', signal: controller.signal });
-                if (!resp.ok) {
-                    throw new Error('Export returned HTTP ' + resp.status);
+            syncExportLinks();
+            const fmt = (link.dataset.exportFormat || 'CSV').toUpperCase();
+            const baseHref = link.dataset.baseHref || link.getAttribute('href');
+            const fullHref = link.getAttribute('href');
+            const rowLimit = fmt === 'PDF' ? 100 : getSelectedLimit();
+
+            userCancelled = false;
+            activeController = new AbortController();
+            startTimeMs = Date.now();
+            setBusy(true, fmt, 'Starting ' + fmt + ' audit export (up to ' + rowLimit.toLocaleString() + ' rows)...', false);
+            updateProgress(10, 'Preparing ' + fmt + ' export...', true);
+
+            elapsedTimer = window.setInterval(function () {
+                if (!exportInFlight || !progressLabel || !progressBar) return;
+                const pct = parseInt(progressBar.getAttribute('aria-valuenow') || '0', 10);
+                if (pct < 100) {
+                    const sec = Math.max(1, Math.floor((Date.now() - startTimeMs) / 1000));
+                    progressLabel.textContent = currentLabelPrefix + ' • ' + sec + 's';
                 }
-                const blob = await resp.blob();
-                const cd = resp.headers.get('Content-Disposition') || '';
-                const match = cd.match(/filename="?([^";]+)"?/i);
-                const filename = match ? match[1] : ('audit_logs_export.' + fmt.toLowerCase());
-                const blobUrl = window.URL.createObjectURL(blob);
-                const tempA = document.createElement('a');
-                tempA.href = blobUrl;
-                tempA.download = filename;
-                document.body.appendChild(tempA);
-                tempA.click();
-                tempA.remove();
-                window.setTimeout(function () { window.URL.revokeObjectURL(blobUrl); }, 2000);
-                setBusy(false, fmt, fmt + ' export ready — download started.', false);
+            }, 1000);
+
+            try {
+                if (fmt === 'CSV') {
+                    const rowCount = await runChunkedCsvExport(baseHref, rowLimit, activeController.signal);
+                    const totalSec = Math.max(1, Math.round((Date.now() - startTimeMs) / 100) / 10);
+                    setBusy(false, fmt, 'CSV export ready (' + rowCount.toLocaleString() + ' rows in ' + totalSec + 's) — download started.', false);
+                } else {
+                    await runSingleBinaryExport(fullHref, fmt, activeController.signal);
+                    const totalSec = Math.max(1, Math.round((Date.now() - startTimeMs) / 100) / 10);
+                    setBusy(false, fmt, fmt + ' export ready (in ' + totalSec + 's) — download started.', false);
+                }
             } catch (err) {
-                const reason = err && err.name === 'AbortError'
-                    ? fmt + ' export timed out after 60s. Please retry or narrow the dataset.'
-                    : 'Failed to export ' + fmt + '. Please retry.';
-                setBusy(false, fmt, reason, true);
+                const isAbort = err && err.name === 'AbortError';
+                const reason = userCancelled
+                    ? fmt + ' export cancelled.'
+                    : (isAbort
+                        ? fmt + ' export timed out. Try a smaller row limit (e.g. Latest 1,000 rows).'
+                        : ('Failed to export ' + fmt + '. Please retry.'));
+                setBusy(false, fmt, reason, !userCancelled);
             } finally {
-                window.clearTimeout(timeoutId);
+                activeController = null;
             }
         });
     });
