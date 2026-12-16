@@ -1,3 +1,4 @@
+from axes.backends import AxesStandaloneBackend
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 from django.core.cache import cache
@@ -51,3 +52,18 @@ class CachedModelBackend(ModelBackend):
         if use_cache:
             cache.set(cache_key, user, _USER_CACHE_TTL_SECONDS)
         return user
+
+
+class AxesCachedModelBackend(AxesStandaloneBackend, CachedModelBackend):
+    """
+    Combines django-axes lockout enforcement with CachedModelBackend's preloaded/cached get_user(),
+    ensuring both real logins and Django test force_login() preload related FKs cleanly.
+    """
+
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        AxesStandaloneBackend.authenticate(
+            self, request, username=username, password=password, **kwargs
+        )
+        return CachedModelBackend.authenticate(
+            self, request, username=username, password=password, **kwargs
+        )

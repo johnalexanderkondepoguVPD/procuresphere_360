@@ -85,7 +85,26 @@ def get_vendor_documents(vendor_id):
     )
 
 
-def get_vendor_dashboard_metrics(vendor, user=None):
+def _vendor_subq_count(qs):
+    from django.db.models import Count, IntegerField, Subquery, Value
+    from django.db.models.functions import Coalesce
+
+    return Coalesce(
+        Subquery(
+            qs.order_by()
+            .annotate(_g=Value(1))
+            .values("_g")
+            .annotate(_c=Count("pk"))
+            .values("_c")[:1],
+            output_field=IntegerField(),
+        ),
+        Value(0),
+    )
+
+
+def get_vendor_dashboard_metrics(
+    vendor, user=None, *, sync_windows=True, include_onboarding_counts=False
+):
     """
     Computes real backend metrics for the Vendor Dashboard.
     Zero hardcoded values.
@@ -96,7 +115,7 @@ def get_vendor_dashboard_metrics(vendor, user=None):
     from apps.sourcing.services import sync_all_event_windows
 
     if not vendor:
-        return {
+        result = {
             "active_rfq_invitations": 0,
             "bids_in_draft": 0,
             "submitted_bids": 0,
@@ -107,89 +126,107 @@ def get_vendor_dashboard_metrics(vendor, user=None):
             "kyc_compliance_status": "DRAFT",
             "unread_notifications": 0,
         }
+        if include_onboarding_counts:
+            result["_onboarding_counts"] = {
+                "contacts_count": 0,
+                "docs_count": 0,
+                "verified_docs_count": 0,
+            }
+        return result
 
     now = timezone.now()
-    try:
-        sync_all_event_windows(now=now)
-    except Exception:
-        pass
+    if sync_windows:
+        try:
+            sync_all_event_windows(now=now)
+        except Exception:
+            pass
 
-    # Active RFQ/RFP Invitations: Invited and currently in published or bid window with end date >= now
-    active_invitations_count = (
-        BidInvite.objects.exclude(event__status=SourcingEvent.STATUS_DRAFT)
-        .filter(
-            vendor=vendor,
-            event__status__in=[SourcingEvent.STATUS_BID_WINDOW, SourcingEvent.STATUS_PUBLISHED],
-            event__bid_end_date__gte=now,
-        )
-        .count()
+    from django.db.models import IntegerField, OuterRef, Value
+
+    active_invite_qs = BidInvite.objects.filter(
+        vendor_id=OuterRef("pk"),
+        event__status__in=[SourcingEvent.STATUS_BID_WINDOW, SourcingEvent.STATUS_PUBLISHED],
+        event__bid_end_date__gte=now,
     )
-
-    # Bids in Draft
-    bids_in_draft_count = VendorBid.objects.filter(
-        vendor=vendor,
+    upcoming_invite_qs = BidInvite.objects.filter(
+        vendor_id=OuterRef("pk"),
+        event__status__in=[SourcingEvent.STATUS_BID_WINDOW, SourcingEvent.STATUS_PUBLISHED],
+        event__bid_end_date__gte=now,
+        event__bid_end_date__lte=now + timedelta(days=7),
+    )
+    draft_bids_qs = VendorBid.objects.filter(
+        vendor_id=OuterRef("pk"),
         status=VendorBid.STATUS_DRAFT,
-    ).count()
-
-    # Submitted Bids (Submitted or Amended)
-    submitted_bids_count = VendorBid.objects.filter(
-        vendor=vendor,
-        status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED],
-    ).count()
-
-    # Upcoming Deadlines: Active/Published events closing in next 7 days
-    upcoming_deadlines_count = (
-        BidInvite.objects.exclude(event__status=SourcingEvent.STATUS_DRAFT)
-        .filter(
-            vendor=vendor,
-            event__status__in=[SourcingEvent.STATUS_BID_WINDOW, SourcingEvent.STATUS_PUBLISHED],
-            event__bid_end_date__gte=now,
-            event__bid_end_date__lte=now + timedelta(days=7),
-        )
-        .count()
     )
-
-    # Pending Clarifications
-    pending_clarifications_count = Clarification.objects.filter(
-        vendor=vendor,
+    submitted_bids_qs = VendorBid.objects.filter(
+        vendor_id=OuterRef("pk"),
+        status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED],
+    )
+    clarif_qs = Clarification.objects.filter(
+        vendor_id=OuterRef("pk"),
         status="PENDING",
-    ).count()
-
-    # POs Requiring Acknowledgement (ISSUED status)
-    pos_requiring_ack_count = PurchaseOrder.objects.filter(
-        vendor=vendor,
+    )
+    po_ack_qs = PurchaseOrder.objects.filter(
+        vendor_id=OuterRef("pk"),
         status=PurchaseOrder.STATUS_ISSUED,
-    ).count()
-
-    # Active POs (ISSUED, ACKNOWLEDGED, PARTIAL_RECEIPT)
-    active_pos_count = PurchaseOrder.objects.filter(
-        vendor=vendor,
+    )
+    po_active_qs = PurchaseOrder.objects.filter(
+        vendor_id=OuterRef("pk"),
         status__in=[
             PurchaseOrder.STATUS_ISSUED,
             PurchaseOrder.STATUS_ACKNOWLEDGED,
             PurchaseOrder.STATUS_PARTIAL_RECEIPT,
         ],
-    ).count()
+    )
+    notif_expr = (
+        _vendor_subq_count(Notification.objects.filter(recipient=user, is_read=False))
+        if (user and user.is_authenticated)
+        else Value(0, output_field=IntegerField())
+    )
 
-    # Notifications
-    unread_notifications = 0
-    if user and user.is_authenticated:
-        unread_notifications = Notification.objects.filter(
-            recipient=user,
-            is_read=False,
-        ).count()
-
-    return {
-        "active_rfq_invitations": active_invitations_count,
-        "bids_in_draft": bids_in_draft_count,
-        "submitted_bids": submitted_bids_count,
-        "upcoming_deadlines": upcoming_deadlines_count,
-        "pending_clarifications": pending_clarifications_count,
-        "pos_requiring_ack": pos_requiring_ack_count,
-        "active_pos": active_pos_count,
-        "kyc_compliance_status": vendor.status,
-        "unread_notifications": unread_notifications,
+    annotations = {
+        "active_rfq_invitations": _vendor_subq_count(active_invite_qs),
+        "bids_in_draft": _vendor_subq_count(draft_bids_qs),
+        "submitted_bids": _vendor_subq_count(submitted_bids_qs),
+        "upcoming_deadlines": _vendor_subq_count(upcoming_invite_qs),
+        "pending_clarifications": _vendor_subq_count(clarif_qs),
+        "pos_requiring_ack": _vendor_subq_count(po_ack_qs),
+        "active_pos": _vendor_subq_count(po_active_qs),
+        "unread_notifications": notif_expr,
     }
+    if include_onboarding_counts:
+        from .models import VendorContact, VendorDocument
+
+        annotations["contacts_count"] = _vendor_subq_count(
+            VendorContact.objects.filter(vendor_id=OuterRef("pk"))
+        )
+        annotations["docs_count"] = _vendor_subq_count(
+            VendorDocument.objects.filter(vendor_id=OuterRef("pk"))
+        )
+        annotations["verified_docs_count"] = _vendor_subq_count(
+            VendorDocument.objects.filter(vendor_id=OuterRef("pk"), is_verified=True)
+        )
+
+    stats = Vendor.objects.filter(pk=vendor.pk).values("pk").annotate(**annotations).first() or {}
+
+    result = {
+        "active_rfq_invitations": stats.get("active_rfq_invitations", 0),
+        "bids_in_draft": stats.get("bids_in_draft", 0),
+        "submitted_bids": stats.get("submitted_bids", 0),
+        "upcoming_deadlines": stats.get("upcoming_deadlines", 0),
+        "pending_clarifications": stats.get("pending_clarifications", 0),
+        "pos_requiring_ack": stats.get("pos_requiring_ack", 0),
+        "active_pos": stats.get("active_pos", 0),
+        "kyc_compliance_status": vendor.status,
+        "unread_notifications": stats.get("unread_notifications", 0),
+    }
+    if include_onboarding_counts:
+        result["_onboarding_counts"] = {
+            "contacts_count": stats.get("contacts_count", 0),
+            "docs_count": stats.get("docs_count", 0),
+            "verified_docs_count": stats.get("verified_docs_count", 0),
+        }
+    return result
 
 
 # ==============================================================================
@@ -206,50 +243,70 @@ def get_governance_vendor_queryset(user=None):
 
 def get_governance_metrics(user=None) -> dict:
     """Database-backed governance KPIs (single aggregate query + two subquery counts)."""
-    from django.db.models import Count, Q
-
     from .filters import PERFORMANCE_ISSUE_THRESHOLD, annotate_governance
     from .models import VendorRiskRecord
 
     base_qs = scope_vendors_queryset(Vendor.objects.all(), user)
 
-    counts = base_qs.aggregate(
-        total=Count("id"),
-        active=Count("id", filter=Q(status=Vendor.STATUS_ACTIVE)),
-        pending_review=Count(
-            "id",
-            filter=Q(
-                status__in=[
-                    Vendor.STATUS_SUBMITTED,
-                    Vendor.STATUS_KYC_REVIEW,
-                    Vendor.STATUS_APPROVED,
-                ]
-            ),
-        ),
-        on_hold=Count("id", filter=Q(status=Vendor.STATUS_ON_HOLD)),
-        suspended=Count("id", filter=Q(status=Vendor.STATUS_SUSPENDED)),
-    )
-    annotated = annotate_governance(base_qs)
-    high_risk = annotated.filter(latest_risk_level=VendorRiskRecord.RISK_LEVEL_HIGH)
-    perf_issues = annotated.filter(latest_composite_score__lt=PERFORMANCE_ISSUE_THRESHOLD)
-    high_risk_ids = set(high_risk.values_list("id", flat=True))
-    perf_issue_ids = set(perf_issues.values_list("id", flat=True))
+    from django.db.models import Exists, OuterRef
+
+    from .models import VendorDocument
+
     today = timezone.now().date()
-    expired_docs = base_qs.filter(status=Vendor.STATUS_ACTIVE, documents__expiry_date__lt=today)
-    attention_ids = (
-        high_risk_ids
-        | perf_issue_ids
-        | set(expired_docs.values_list("id", flat=True))
-        | set(base_qs.filter(status=Vendor.STATUS_ON_HOLD).values_list("id", flat=True))
+    rows = list(
+        annotate_governance(base_qs)
+        .annotate(
+            has_expired_doc=Exists(
+                VendorDocument.objects.filter(vendor=OuterRef("pk"), expiry_date__lt=today)
+            )
+        )
+        .values_list("status", "latest_risk_level", "latest_composite_score", "has_expired_doc")
     )
-    counts.update(
-        {
-            "high_risk": len(high_risk_ids),
-            "performance_issues": len(perf_issue_ids),
-            "requiring_attention": len(attention_ids),
-        }
-    )
-    return counts
+
+    pending_statuses = {Vendor.STATUS_SUBMITTED, Vendor.STATUS_KYC_REVIEW, Vendor.STATUS_APPROVED}
+    total = len(rows)
+    active = 0
+    pending_review = 0
+    on_hold = 0
+    suspended = 0
+    high_risk = 0
+    performance_issues = 0
+    requiring_attention = 0
+
+    for st, risk, score, has_exp in rows:
+        if st == Vendor.STATUS_ACTIVE:
+            active += 1
+        elif st in pending_statuses:
+            pending_review += 1
+        elif st == Vendor.STATUS_ON_HOLD:
+            on_hold += 1
+        elif st == Vendor.STATUS_SUSPENDED:
+            suspended += 1
+
+        is_hr = risk == VendorRiskRecord.RISK_LEVEL_HIGH
+        is_perf = score is not None and score < PERFORMANCE_ISSUE_THRESHOLD
+        if is_hr:
+            high_risk += 1
+        if is_perf:
+            performance_issues += 1
+        if (
+            is_hr
+            or is_perf
+            or (st == Vendor.STATUS_ACTIVE and has_exp)
+            or st == Vendor.STATUS_ON_HOLD
+        ):
+            requiring_attention += 1
+
+    return {
+        "total": total,
+        "active": active,
+        "pending_review": pending_review,
+        "on_hold": on_hold,
+        "suspended": suspended,
+        "high_risk": high_risk,
+        "performance_issues": performance_issues,
+        "requiring_attention": requiring_attention,
+    }
 
 
 def get_vendor_open_transactions(vendor) -> dict:
@@ -352,7 +409,7 @@ def get_vendor_purchase_orders(vendor, limit=20):
     return PurchaseOrder.objects.filter(vendor=vendor).order_by("-created_at")[:limit]
 
 
-def get_vendor_onboarding_progress(vendor):
+def get_vendor_onboarding_progress(vendor, precomputed_counts=None):
     """
     Computes step-by-step onboarding progress for restricted self-service vendor onboarding.
     Returns checklist items, completed count, total count, progress percentage, and current stage.
@@ -392,8 +449,32 @@ def get_vendor_onboarding_progress(vendor):
         "icon": "fa-landmark",
     }
 
-    # Step 3: Authorized Contacts
-    contacts_count = vendor.contacts.count()
+    # Step 3 & Step 4: Contacts and KYC Documents (single scalar-subquery DB round-trip unless precomputed)
+    if precomputed_counts is not None:
+        onboarding_counts = precomputed_counts
+    else:
+        from django.db.models import OuterRef
+
+        from .models import VendorContact, VendorDocument
+
+        onboarding_counts = (
+            Vendor.objects.filter(pk=vendor.pk)
+            .values("pk")
+            .annotate(
+                contacts_count=_vendor_subq_count(
+                    VendorContact.objects.filter(vendor_id=OuterRef("pk"))
+                ),
+                docs_count=_vendor_subq_count(
+                    VendorDocument.objects.filter(vendor_id=OuterRef("pk"))
+                ),
+                verified_docs_count=_vendor_subq_count(
+                    VendorDocument.objects.filter(vendor_id=OuterRef("pk"), is_verified=True)
+                ),
+            )
+            .first()
+            or {}
+        )
+    contacts_count = onboarding_counts.get("contacts_count", 0)
     step3_done = contacts_count > 0
     step3 = {
         "id": "contacts",
@@ -405,9 +486,8 @@ def get_vendor_onboarding_progress(vendor):
         "icon": "fa-address-book",
     }
 
-    # Step 4: Mandatory KYC Documents
-    docs_count = vendor.documents.count()
-    verified_docs_count = vendor.documents.filter(is_verified=True).count()
+    docs_count = onboarding_counts.get("docs_count", 0)
+    verified_docs_count = onboarding_counts.get("verified_docs_count", 0)
     step4_done = docs_count > 0
     step4 = {
         "id": "documents",

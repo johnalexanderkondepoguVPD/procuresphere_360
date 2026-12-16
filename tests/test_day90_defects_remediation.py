@@ -386,6 +386,18 @@ def test_def_d90_007_008_010_011_release_and_db_hardening_artifacts():
 
 
 @pytest.mark.django_db
+def test_def_d90_011_auditlog_truncate_prohibited_at_runtime():
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL BEFORE TRUNCATE trigger verification requires PostgreSQL backend.")
+
+    with pytest.raises(Exception) as exc_info:
+        with connection.cursor() as cur:
+            cur.execute("TRUNCATE TABLE audit_auditlog;")
+    msg = str(exc_info.value).lower()
+    assert "truncate" in msg or "permission denied" in msg or "immutable" in msg
+
+
+@pytest.mark.django_db
 def test_def_d90_017_audit_dashboard_summary_within_query_budget(multi_org_invoice_env):
     client = APIClient()
     client.force_authenticate(user=multi_org_invoice_env["auditor_a"])

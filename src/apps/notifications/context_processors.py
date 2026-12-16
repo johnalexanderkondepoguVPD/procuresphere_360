@@ -16,22 +16,32 @@ def notifications_processor(request):
             "notifications_list": [],
         }
 
+    cached_req_ctx = getattr(request, "_ps360_notif_ctx", None)
+    if cached_req_ctx is not None:
+        return cached_req_ctx
+
     user = request.user
     role_code = getattr(user, "role_code", None)
     cache_key = f"ps360:notif_ctx:{user.id}:{role_code or 'none'}"
-    return cached_compute(
+    result = cached_compute(
         cache_key,
         15,
         lambda: _compute_notifications_context(user, role_code),
     )
+    request._ps360_notif_ctx = result
+    return result
 
 
 def _compute_notifications_context(user, role_code):
-    # 1. Calculate unread notifications count for recipient (scoped per workspace)
+    # 1. Fetch recent notifications first; if < 5 rows, derive unread count without a second query
     scoped_notifications = scope_notifications_for_user(
         Notification.objects.filter(recipient=user), user
     )
-    unread_count = scoped_notifications.filter(is_read=False).count()
+    recent_notifications = list(scoped_notifications.order_by("-created_at")[:5])
+    if len(recent_notifications) < 5:
+        unread_count = sum(1 for n in recent_notifications if not n.is_read)
+    else:
+        unread_count = scoped_notifications.filter(is_read=False).count()
 
     # 2. Calculate pending approvals count for DEPT_APPROVER, PROC_MGR, or SUPER_ADMIN
     pending_count = 0
@@ -41,7 +51,7 @@ def _compute_notifications_context(user, role_code):
         PurchaseRequisition.STATUS_BUDGET_REVIEW,
     ]
     if role_code == Role.DEPT_APPROVER:
-        from django.db.models import Q
+        from django.db.models import Q, Subquery
 
         user_dept = getattr(user, "department", None)
         if not user_dept:
@@ -69,8 +79,7 @@ def _compute_notifications_context(user, role_code):
                     Q(department=user_dept) | Q(cost_center__manager=user),
                     status__in=statuses,
                 )
-                .exclude(id__in=user_approved_pr_ids)
-                .distinct()
+                .exclude(id__in=Subquery(user_approved_pr_ids))
                 .count()
             )
         elif getattr(user, "organization", None):
@@ -79,14 +88,13 @@ def _compute_notifications_context(user, role_code):
                     Q(department__organization=user.organization) | Q(cost_center__manager=user),
                     status__in=statuses,
                 )
-                .exclude(id__in=user_approved_pr_ids)
-                .distinct()
+                .exclude(id__in=Subquery(user_approved_pr_ids))
                 .count()
             )
         else:
             pending_count = (
                 PurchaseRequisition.objects.filter(status__in=statuses)
-                .exclude(id__in=user_approved_pr_ids)
+                .exclude(id__in=Subquery(user_approved_pr_ids))
                 .count()
             )
     elif role_code == Role.PROC_MGR:
@@ -109,8 +117,6 @@ def _compute_notifications_context(user, role_code):
         from apps.contracts.models import Contract
 
         pending_count = Contract.objects.filter(status=Contract.STATUS_LEGAL_REVIEW).count()
-
-    recent_notifications = list(scoped_notifications.order_by("-created_at")[:5])
 
     return {
         "unread_notifications_count": unread_count,
