@@ -76,7 +76,7 @@ class SpendLedgerSerializer(serializers.ModelSerializer):
 class BudgetViewSet(viewsets.ModelViewSet):
     serializer_class = BudgetSerializer
     permission_classes = [IsAuthenticated, CanManageBudget]
-    search_fields = ["transaction_type", "notes"]
+    search_fields = ["entry_type", "description"]
     queryset = Budget.objects.select_related("cost_center", "fiscal_period").order_by("-created_at")
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["cost_center__code", "cost_center__name", "fiscal_period__name"]
@@ -95,7 +95,7 @@ class BudgetViewSet(viewsets.ModelViewSet):
 class SpendLedgerViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = SpendLedgerSerializer
     permission_classes = [IsAuthenticated, CanManageBudget]
-    search_fields = ["transaction_type", "notes"]
+    search_fields = ["entry_type", "description"]
     queryset = SpendLedger.objects.select_related("budget").order_by("-created_at")
 
     def get_queryset(self):

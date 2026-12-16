@@ -589,6 +589,7 @@ class VendorBidViewSet(viewsets.ModelViewSet):
 class ClarificationViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ClarificationSerializer
     permission_classes = [SourcingEventPermission]
+    search_fields = ["question", "answer", "event__event_number"]
 
     def get_queryset(self):
         user = self.request.user
@@ -631,7 +632,7 @@ class ClarificationViewSet(viewsets.ReadOnlyModelViewSet):
 class BidEvaluationViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = BidEvaluationSerializer
     permission_classes = [BidPermission]
-    search_fields = ["stage", "comments"]
+    search_fields = ["comments", "bid__bid_number"]
 
     def get_queryset(self):
         user = self.request.user
