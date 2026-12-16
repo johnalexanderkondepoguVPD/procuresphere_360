@@ -43,13 +43,13 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="prline",
             constraint=models.CheckConstraint(
-                check=models.Q(("quantity__gt", 0)), name="prline_quantity_gt_zero"
+                condition=models.Q(("quantity__gt", 0)), name="prline_quantity_gt_zero"
             ),
         ),
         migrations.AddConstraint(
             model_name="prline",
             constraint=models.CheckConstraint(
-                check=models.Q(("estimated_unit_price__gt", 0)),
+                condition=models.Q(("estimated_unit_price__gt", 0)),
                 name="prline_unit_price_gt_zero",
             ),
         ),

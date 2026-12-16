@@ -50,7 +50,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="contract",
             constraint=models.CheckConstraint(
-                check=models.Q(("end_date__gt", models.F("start_date"))),
+                condition=models.Q(("end_date__gt", models.F("start_date"))),
                 name="contract_end_after_start",
             ),
         ),

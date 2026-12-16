@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.core.validators import validate_no_html_or_script
+
 from .models import (
     Contract,
     ContractAlert,
@@ -76,6 +78,9 @@ class ContractSerializer(serializers.ModelSerializer):
             "termination_reason",
             "terminated_at",
         )
+
+    def validate_title(self, value):
+        return validate_no_html_or_script(value, "Contract title")
 
     def _get_termination_audit_log(self, obj):
         if hasattr(obj, "_termination_audit_log_cache"):
