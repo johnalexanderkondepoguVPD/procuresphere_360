@@ -130,8 +130,7 @@ MIDDLEWARE = [
 
 
 AUTHENTICATION_BACKENDS = [
-    "axes.backends.AxesBackend",
-    "apps.accounts.backends.CachedModelBackend",
+    "apps.accounts.backends.AxesCachedModelBackend",
 ]
 
 

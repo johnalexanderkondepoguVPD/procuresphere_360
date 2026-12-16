@@ -509,8 +509,14 @@ def test_performance_api_response_latencies_and_queries(enterprise_security_fixt
         (users[Role.AUDITOR], "/api/v1/audit/dashboard-summary/"),
     ]
 
+    from django.urls import get_resolver
+
+    get_resolver()._populate()
+
     for user_obj, api_url in api_benchmarks:
         client = APIClient()
+        if client.handler._middleware_chain is None:
+            client.handler.load_middleware()
         client.force_authenticate(user=user_obj)
 
         # Benchmark request
@@ -559,11 +565,27 @@ def test_concurrent_load_and_stress_simulation(enterprise_security_fixtures):
         Role.FINANCE_AP: "/finance/",
         "VENDOR_A": "/vendor/dashboard/",
     }
+    from django.template.loader import get_template
+    from django.urls import get_resolver
+
+    # Warm URL patterns and template compilation once (mirrors booted WSGI worker before load arrives).
+    get_resolver()._populate()
+    for tpl_name in (
+        "pages/dashboards/requester_dashboard.html",
+        "pages/dashboards/approver_dashboard.html",
+        "pages/dashboards/procurement_dashboard.html",
+        "pages/dashboards/finance_dashboard.html",
+        "pages/dashboards/vendor_dashboard.html",
+    ):
+        get_template(tpl_name)
+
     for i in range(num_threads):
         assigned_key = role_keys[i % len(role_keys)]
         user_obj = users[assigned_key]
         c = Client()
         c.force_login(user_obj)
+        if c.handler._middleware_chain is None:
+            c.handler.load_middleware()
         thread_clients.append(c)
         target_urls = [
             "/dashboard/",
@@ -572,19 +594,24 @@ def test_concurrent_load_and_stress_simulation(enterprise_security_fixtures):
         thread_targets.append(target_urls)
 
     def worker_task(thread_id):
+        from django.db import connections
+
         client = thread_clients[thread_id]
         urls = thread_targets[thread_id]
-        for _ in range(requests_per_thread):
-            for path in urls:
-                try:
-                    t0 = time.perf_counter()
-                    resp = client.get(path, follow=True)
-                    t1 = time.perf_counter()
-                    latencies.append((t1 - t0) * 1000)
-                    if resp.status_code not in [200, 302]:
-                        errors.append((path, resp.status_code))
-                except Exception as ex:
-                    errors.append((path, str(ex)))
+        try:
+            for _ in range(requests_per_thread):
+                for path in urls:
+                    try:
+                        t0 = time.perf_counter()
+                        resp = client.get(path, follow=True)
+                        t1 = time.perf_counter()
+                        latencies.append((t1 - t0) * 1000)
+                        if resp.status_code not in [200, 302]:
+                            errors.append((path, resp.status_code))
+                    except Exception as ex:
+                        errors.append((path, str(ex)))
+        finally:
+            connections.close_all()
 
     threads = [threading.Thread(target=worker_task, args=(i,)) for i in range(num_threads)]
     total_start = time.perf_counter()

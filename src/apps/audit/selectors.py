@@ -90,64 +90,114 @@ def clear_audit_selector_caches():
 
 def get_organization_scoped_entity_ids(organization) -> Dict[str, List[str]]:
     """
-    Retrieves and caches all authorized entity string IDs for an organization.
-    Caches results within process memory to avoid repeating 6 queries multiple times per request.
+    Retrieves all authorized entity string IDs for an organization in a single UNION ALL query.
     """
     if organization is None:
         return {}
 
-    def _to_str_ids(qs_values):
-        raw = [str(x) for x in qs_values]
-        return list(set(raw + [x.replace("-", "") for x in raw]))
+    import uuid
 
-    pr_ids = _to_str_ids(
-        PurchaseRequisition.objects.filter(department__organization=organization).values_list(
-            "id", flat=True
+    from django.db.models import CharField, F, Value
+    from django.db.models.functions import Cast
+
+    from apps.accounts.models import User
+
+    def _id_branch(qs, kind: str):
+        return (
+            qs.order_by()
+            .annotate(
+                _kind=Value(kind, output_field=CharField()),
+                _entity_id=Cast("id", output_field=CharField()),
+                _extra=Value("", output_field=CharField()),
+            )
+            .values_list("_kind", "_entity_id", "_extra")
         )
+
+    pr_branch = _id_branch(
+        PurchaseRequisition.objects.filter(department__organization=organization), "pr"
     )
-    po_ids = _to_str_ids(
+    po_branch = _id_branch(
         PurchaseOrder.objects.filter(
             Q(cost_center__department__organization=organization)
             | Q(requisition__department__organization=organization)
             | Q(vendor__organization=organization)
-        ).values_list("id", flat=True)
+        ),
+        "po",
     )
-    vnd_ids = _to_str_ids(
-        Vendor.objects.filter(organization=organization).values_list("id", flat=True)
-    )
-    inv_ids = _to_str_ids(
+    vnd_branch = _id_branch(Vendor.objects.filter(organization=organization), "vnd")
+    inv_branch = _id_branch(
         SupplierInvoice.objects.filter(
             Q(po__cost_center__department__organization=organization)
             | Q(vendor__organization=organization)
-        ).values_list("id", flat=True)
+        ),
+        "inv",
     )
-    con_ids = _to_str_ids(
-        Contract.objects.filter(vendor__organization=organization).values_list("id", flat=True)
+    con_branch = _id_branch(Contract.objects.filter(vendor__organization=organization), "con")
+    se_branch = _id_branch(
+        SourcingEvent.objects.filter(requisition__department__organization=organization), "se"
     )
-    se_ids = _to_str_ids(
-        SourcingEvent.objects.filter(
-            requisition__department__organization=organization
-        ).values_list("id", flat=True)
+    usr_branch = (
+        User.objects.filter(organization=organization)
+        .order_by()
+        .annotate(
+            _kind=Value("usr", output_field=CharField()),
+            _entity_id=Cast("id", output_field=CharField()),
+            _extra=Cast(F("email"), output_field=CharField()),
+        )
+        .values_list("_kind", "_entity_id", "_extra")
     )
 
-    from apps.accounts.models import User
+    combined_rows = pr_branch.union(
+        po_branch,
+        vnd_branch,
+        inv_branch,
+        con_branch,
+        se_branch,
+        usr_branch,
+        all=True,
+    )
 
-    org_user_rows = list(User.objects.filter(organization=organization).values_list("id", "email"))
-    usr_ids = list({str(uid) for uid, _ in org_user_rows})
-    org_emails = [email.lower() for _, email in org_user_rows if email]
+    buckets: Dict[str, set] = {
+        "pr": set(),
+        "po": set(),
+        "vnd": set(),
+        "inv": set(),
+        "con": set(),
+        "se": set(),
+        "usr": set(),
+    }
+    org_emails = []
+    seen_emails = set()
 
-    bundle = {
-        "pr_ids": pr_ids,
-        "po_ids": po_ids,
-        "vnd_ids": vnd_ids,
-        "inv_ids": inv_ids,
-        "con_ids": con_ids,
-        "se_ids": se_ids,
-        "usr_ids": usr_ids,
+    for kind, raw_id, extra in combined_rows:
+        if not raw_id:
+            continue
+        raw_str = str(raw_id)
+        try:
+            canon = str(uuid.UUID(raw_str))
+        except (ValueError, AttributeError):
+            canon = raw_str
+        bucket = buckets.get(kind)
+        if bucket is not None:
+            bucket.add(canon)
+            if kind != "usr":
+                bucket.add(canon.replace("-", ""))
+        if kind == "usr" and extra:
+            em = str(extra).lower()
+            if em not in seen_emails:
+                seen_emails.add(em)
+                org_emails.append(em)
+
+    return {
+        "pr_ids": list(buckets["pr"]),
+        "po_ids": list(buckets["po"]),
+        "vnd_ids": list(buckets["vnd"]),
+        "inv_ids": list(buckets["inv"]),
+        "con_ids": list(buckets["con"]),
+        "se_ids": list(buckets["se"]),
+        "usr_ids": list(buckets["usr"]),
         "org_emails": org_emails,
     }
-
-    return bundle
 
 
 def get_scoped_audit_logs_queryset(
@@ -331,7 +381,7 @@ def get_audit_metrics(
             base_qs.values("target_model").annotate(count=Count("id")).order_by("-count")[:10]
         )
         model_distribution = {item["target_model"]: item["count"] for item in model_counts_raw}
-    if not model_distribution:
+    if not model_distribution and total_logs_all_time > 0:
         all_time_model_raw = (
             all_time_qs.values("target_model").annotate(count=Count("id")).order_by("-count")[:10]
         )
@@ -349,7 +399,7 @@ def get_audit_metrics(
         top_actors = [
             {"email": item["actor__email"], "count": item["count"]} for item in top_actors_raw
         ]
-    if not top_actors:
+    if not top_actors and total_logs_all_time > 0:
         all_time_actors_raw = (
             all_time_qs.exclude(actor__isnull=True)
             .values("actor__email")
@@ -458,25 +508,15 @@ def _compute_auditor_dashboard_data(
     )
 
     # 1. High-Priority Compliance Warnings
+    today_date = timezone.now().date()
     open_exceptions_q = MatchException.objects.filter(status="OPEN")
     suspended_vendors_q = Vendor.objects.filter(
         status__in=[Vendor.STATUS_ON_HOLD, Vendor.STATUS_SUSPENDED]
     )
     overdue_obligations_q = ContractObligation.objects.filter(
-        is_fulfilled=False, due_date__lt=timezone.now().date()
+        is_fulfilled=False, due_date__lt=today_date
     )
     active_contract_alerts_q = ContractAlert.objects.filter(is_processed=False)
-    recent_approvals_q = ApprovalAction.objects.select_related(
-        "actor", "actor__role", "policy_step"
-    )
-    domain_counts = {}
-    total_prs_q = PurchaseRequisition.objects.all()
-    total_sourcing_q = SourcingEvent.objects.all()
-    total_bids_q = VendorBid.objects.all()
-    total_pos_q = PurchaseOrder.objects.all()
-    total_invoices_q = SupplierInvoice.objects.all()
-    total_contracts_q = Contract.objects.all()
-    total_vendors_q = Vendor.objects.all()
 
     if scoped_org:
         open_exceptions_q = open_exceptions_q.filter(
@@ -484,8 +524,7 @@ def _compute_auditor_dashboard_data(
             | Q(invoice__po__requisition__department__organization=scoped_org)
             | Q(invoice__vendor__organization=scoped_org)
         )
-        vendor_org_q = Q(organization=scoped_org)
-        suspended_vendors_q = suspended_vendors_q.filter(vendor_org_q)
+        suspended_vendors_q = suspended_vendors_q.filter(organization=scoped_org)
         contract_org_q = (
             Q(contract__contract_owner__organization=scoped_org)
             | Q(contract__contract_owner__department__organization=scoped_org)
@@ -494,39 +533,6 @@ def _compute_auditor_dashboard_data(
         )
         overdue_obligations_q = overdue_obligations_q.filter(contract_org_q)
         active_contract_alerts_q = active_contract_alerts_q.filter(contract_org_q)
-        recent_approvals_q = recent_approvals_q.filter(
-            Q(actor__organization=scoped_org) | Q(actor__department__organization=scoped_org)
-        )
-        total_prs_q = total_prs_q.filter(department__organization=scoped_org)
-        total_sourcing_q = total_sourcing_q.filter(
-            Q(requisition__department__organization=scoped_org)
-            | Q(requisition__isnull=True, created_by__department__organization=scoped_org)
-        )
-        total_bids_q = total_bids_q.filter(
-            Q(event__requisition__department__organization=scoped_org)
-            | Q(
-                event__requisition__isnull=True,
-                event__created_by__department__organization=scoped_org,
-            )
-        )
-        po_org_q = (
-            Q(cost_center__department__organization=scoped_org)
-            | Q(requisition__department__organization=scoped_org)
-            | Q(vendor__organization=scoped_org)
-        )
-        total_pos_q = total_pos_q.filter(po_org_q)
-        total_invoices_q = total_invoices_q.filter(
-            Q(po__cost_center__department__organization=scoped_org)
-            | Q(po__requisition__department__organization=scoped_org)
-            | Q(vendor__organization=scoped_org)
-        )
-        total_contracts_q = total_contracts_q.filter(
-            Q(contract_owner__organization=scoped_org)
-            | Q(contract_owner__department__organization=scoped_org)
-            | Q(po__cost_center__department__organization=scoped_org)
-            | Q(vendor__organization=scoped_org)
-        )
-        total_vendors_q = total_vendors_q.filter(vendor_org_q)
 
     open_exceptions = list(
         open_exceptions_q.select_related("invoice", "invoice__vendor").order_by("-created_at")[:10]
@@ -572,45 +578,81 @@ def _compute_auditor_dashboard_data(
         appr_qs = appr_qs.none()
     recent_approvals = list(appr_qs.order_by("-created_at")[:15])
 
-    # 3. Domain totals for auditor context
-    if scoped_org:
-        v_stats = Vendor.objects.filter(organization=scoped_org).aggregate(
-            total=Count("id"),
-            suspended=Count("id", filter=Q(status__in=["ON_HOLD", "SUSPENDED"])),
+    # 3. Domain totals for auditor context (single scalar-subquery DB round-trip)
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import IntegerField, Subquery, Value
+    from django.db.models.functions import Coalesce
+
+    def _subq_count(qs):
+        return Coalesce(
+            Subquery(
+                qs.order_by()
+                .annotate(_g=Value(1))
+                .values("_g")
+                .annotate(_c=Count("pk"))
+                .values("_c")[:1],
+                output_field=IntegerField(),
+            ),
+            Value(0),
         )
-        domain_counts = {
-            "total_prs": PurchaseRequisition.objects.filter(
-                department__organization=scoped_org
-            ).count(),
-            "total_sourcing_events": SourcingEvent.objects.filter(
-                requisition__department__organization=scoped_org
-            ).count(),
-            "total_bids": VendorBid.objects.filter(
-                event__requisition__department__organization=scoped_org
-            ).count(),
-            "total_pos": PurchaseOrder.objects.filter(
-                Q(cost_center__department__organization=scoped_org)
-                | Q(requisition__department__organization=scoped_org)
-                | Q(vendor__organization=scoped_org)
-            ).count(),
-            "total_invoices": SupplierInvoice.objects.filter(
-                Q(po__cost_center__department__organization=scoped_org)
-                | Q(vendor__organization=scoped_org)
-            ).count(),
-            "total_contracts": Contract.objects.filter(vendor__organization=scoped_org).count(),
-            "total_vendors": v_stats["total"] or 0,
-            "open_exceptions_count": MatchException.objects.filter(
-                Q(invoice__po__cost_center__department__organization=scoped_org)
-                | Q(invoice__vendor__organization=scoped_org),
-                status="OPEN",
-            ).count(),
-            "suspended_vendors_count": v_stats["suspended"] or 0,
-            "overdue_obligations_count": ContractObligation.objects.filter(
-                contract__vendor__organization=scoped_org,
-                is_fulfilled=False,
-                due_date__lt=timezone.now().date(),
-            ).count(),
-        }
+
+    if scoped_org:
+        from apps.organization.models import Organization
+
+        base_anchor = Organization.objects.filter(pk=scoped_org.pk).values("pk")
+        domain_counts = (
+            base_anchor.annotate(
+                total_prs=_subq_count(
+                    PurchaseRequisition.objects.filter(department__organization=scoped_org)
+                ),
+                total_sourcing_events=_subq_count(
+                    SourcingEvent.objects.filter(requisition__department__organization=scoped_org)
+                ),
+                total_bids=_subq_count(
+                    VendorBid.objects.filter(
+                        event__requisition__department__organization=scoped_org
+                    )
+                ),
+                total_pos=_subq_count(
+                    PurchaseOrder.objects.filter(
+                        Q(cost_center__department__organization=scoped_org)
+                        | Q(requisition__department__organization=scoped_org)
+                        | Q(vendor__organization=scoped_org)
+                    )
+                ),
+                total_invoices=_subq_count(
+                    SupplierInvoice.objects.filter(
+                        Q(po__cost_center__department__organization=scoped_org)
+                        | Q(vendor__organization=scoped_org)
+                    )
+                ),
+                total_contracts=_subq_count(
+                    Contract.objects.filter(vendor__organization=scoped_org)
+                ),
+                total_vendors=_subq_count(Vendor.objects.filter(organization=scoped_org)),
+                open_exceptions_count=_subq_count(
+                    MatchException.objects.filter(
+                        Q(invoice__po__cost_center__department__organization=scoped_org)
+                        | Q(invoice__vendor__organization=scoped_org),
+                        status="OPEN",
+                    )
+                ),
+                suspended_vendors_count=_subq_count(
+                    Vendor.objects.filter(
+                        organization=scoped_org, status__in=["ON_HOLD", "SUSPENDED"]
+                    )
+                ),
+                overdue_obligations_count=_subq_count(
+                    ContractObligation.objects.filter(
+                        contract__vendor__organization=scoped_org,
+                        is_fulfilled=False,
+                        due_date__lt=today_date,
+                    )
+                ),
+            ).first()
+            or {}
+        )
+        domain_counts.pop("pk", None)
     elif not is_auditor_or_admin:
         domain_counts = {
             k: 0
@@ -628,24 +670,27 @@ def _compute_auditor_dashboard_data(
             ]
         }
     else:
-        v_stats = Vendor.objects.aggregate(
-            total=Count("id"),
-            suspended=Count("id", filter=Q(status__in=["ON_HOLD", "SUSPENDED"])),
+        base_anchor = ContentType.objects.order_by("id").values("id")
+        domain_counts = (
+            base_anchor.annotate(
+                total_prs=_subq_count(PurchaseRequisition.objects.all()),
+                total_sourcing_events=_subq_count(SourcingEvent.objects.all()),
+                total_bids=_subq_count(VendorBid.objects.all()),
+                total_pos=_subq_count(PurchaseOrder.objects.all()),
+                total_invoices=_subq_count(SupplierInvoice.objects.all()),
+                total_contracts=_subq_count(Contract.objects.all()),
+                total_vendors=_subq_count(Vendor.objects.all()),
+                open_exceptions_count=_subq_count(MatchException.objects.filter(status="OPEN")),
+                suspended_vendors_count=_subq_count(
+                    Vendor.objects.filter(status__in=["ON_HOLD", "SUSPENDED"])
+                ),
+                overdue_obligations_count=_subq_count(
+                    ContractObligation.objects.filter(is_fulfilled=False, due_date__lt=today_date)
+                ),
+            ).first()
+            or {}
         )
-        domain_counts = {
-            "total_prs": PurchaseRequisition.objects.count(),
-            "total_sourcing_events": SourcingEvent.objects.count(),
-            "total_bids": VendorBid.objects.count(),
-            "total_pos": PurchaseOrder.objects.count(),
-            "total_invoices": SupplierInvoice.objects.count(),
-            "total_contracts": Contract.objects.count(),
-            "total_vendors": v_stats["total"] or 0,
-            "open_exceptions_count": MatchException.objects.filter(status="OPEN").count(),
-            "suspended_vendors_count": v_stats["suspended"] or 0,
-            "overdue_obligations_count": ContractObligation.objects.filter(
-                is_fulfilled=False, due_date__lt=timezone.now().date()
-            ).count(),
-        }
+        domain_counts.pop("id", None)
 
     return {
         "metrics": metrics,

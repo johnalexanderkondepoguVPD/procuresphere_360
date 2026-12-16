@@ -47,6 +47,85 @@ def verify_isolated_test_database():
         )
 
 
+@pytest.fixture(autouse=True, scope="session")
+def pg_audit_immutable_flush_support():
+    """
+    Allows Django's TransactionTestCase flush() teardown on PostgreSQL test databases
+    to clean all non-audit tables without violating audit/0005's BEFORE TRUNCATE trigger
+    or weakening AuditLog immutability enforcement.
+    """
+    from django.db.backends.postgresql.operations import DatabaseOperations
+
+    orig_execute_sql_flush = DatabaseOperations.execute_sql_flush
+
+    def _safe_execute_sql_flush(self, sql_list):
+        import re
+
+        joined = " ".join(sql_list or [])
+        db_name = str(self.connection.settings_dict.get("NAME", ""))
+        is_test_db = "test" in db_name.lower()
+        if not is_test_db or '"audit_auditlog"' not in joined:
+            return orig_execute_sql_flush(self, sql_list)
+
+        tables = []
+        for stmt in sql_list:
+            if stmt.lstrip().upper().startswith("TRUNCATE "):
+                tables.extend(re.findall(r'"([^"]+)"', stmt))
+        if "audit_auditlog" not in tables:
+            return orig_execute_sql_flush(self, sql_list)
+
+        from django.db import transaction
+
+        with self.connection.cursor() as cur:
+            cur.execute("""
+                SELECT DISTINCT c.conrelid::regclass::text AS src, c.confrelid::regclass::text AS dst
+                FROM pg_constraint c
+                JOIN pg_namespace n ON n.oid = c.connamespace
+                WHERE c.contype = 'f' AND n.nspname = 'public'
+                """)
+            edges = cur.fetchall()
+
+        adj = {}
+        for src, dst in edges:
+            adj.setdefault(src, set()).add(dst)
+
+        ancestors = set()
+        stack = ["audit_auditlog"]
+        seen = {"audit_auditlog"}
+        while stack:
+            node = stack.pop()
+            for dst in adj.get(node, ()):
+                if dst not in seen:
+                    seen.add(dst)
+                    ancestors.add(dst)
+                    stack.append(dst)
+
+        table_set = set(tables)
+        ancestors &= table_set
+        truncatable = [t for t in tables if t != "audit_auditlog" and t not in ancestors]
+        restart_clause = (
+            " RESTART IDENTITY" if any("RESTART IDENTITY" in s for s in sql_list) else ""
+        )
+
+        with transaction.atomic(using=self.connection.alias):
+            with self.connection.cursor() as cur:
+                if truncatable:
+                    quoted = ", ".join(self.quote_name(t) for t in truncatable)
+                    cur.execute(f"TRUNCATE {quoted}{restart_clause};")
+                # Detach actor FK via audit/0004's explicit ON DELETE SET NULL carve-out
+                cur.execute("UPDATE audit_auditlog SET actor_id = NULL WHERE actor_id IS NOT NULL;")
+                if ancestors:
+                    cur.execute("SET CONSTRAINTS ALL DEFERRED;")
+                    for tbl in sorted(ancestors):
+                        cur.execute(f"DELETE FROM {self.quote_name(tbl)};")
+
+    DatabaseOperations.execute_sql_flush = _safe_execute_sql_flush
+    try:
+        yield
+    finally:
+        DatabaseOperations.execute_sql_flush = orig_execute_sql_flush
+
+
 @pytest.fixture
 def api_client():
     return APIClient()

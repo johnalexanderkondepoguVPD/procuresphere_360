@@ -146,10 +146,15 @@ def vendor_dashboard_overview_view(request):
     except Exception:
         pass
 
-    metrics = get_vendor_dashboard_metrics(vendor, request.user)
+    from apps.notifications.context_processors import notifications_processor
+
+    metrics = get_vendor_dashboard_metrics(
+        vendor, request.user, sync_windows=False, include_onboarding_counts=True
+    )
+    onboarding_counts = metrics.pop("_onboarding_counts", None)
 
     # Section A: Recent RFQ/RFP Invitations (Invited events)
-    recent_invitations = (
+    recent_invitations = list(
         BidInvite.objects.exclude(event__status=SourcingEvent.STATUS_DRAFT)
         .filter(vendor=vendor)
         .select_related("event")
@@ -157,37 +162,50 @@ def vendor_dashboard_overview_view(request):
     )
 
     # Section B: Upcoming Bid Deadlines (Events closing within 7 days)
-    upcoming_events = (
-        SourcingEvent.objects.exclude(status=SourcingEvent.STATUS_DRAFT)
-        .filter(
-            invitations__vendor=vendor,
-            status__in=[SourcingEvent.STATUS_BID_WINDOW, SourcingEvent.STATUS_PUBLISHED],
-            bid_end_date__gte=now,
+    if metrics["active_rfq_invitations"] == 0:
+        upcoming_events = []
+    else:
+        upcoming_events = list(
+            SourcingEvent.objects.exclude(status=SourcingEvent.STATUS_DRAFT)
+            .filter(
+                invitations__vendor=vendor,
+                status__in=[SourcingEvent.STATUS_BID_WINDOW, SourcingEvent.STATUS_PUBLISHED],
+                bid_end_date__gte=now,
+            )
+            .order_by("bid_end_date")[:5]
         )
-        .order_by("bid_end_date")[:5]
-    )
 
     # Section C: Recent Bid Activity
-    recent_bids = (
+    recent_bids = list(
         VendorBid.objects.filter(vendor=vendor).select_related("event").order_by("-updated_at")[:5]
     )
 
     # Section D: Pending Actions
-    pending_pos = PurchaseOrder.objects.filter(
-        vendor=vendor, status=PurchaseOrder.STATUS_ISSUED
-    ).order_by("-created_at")[:5]
+    recent_pos = list(PurchaseOrder.objects.filter(vendor=vendor).order_by("-created_at")[:5])
+    if metrics["pos_requiring_ack"] == 0:
+        pending_pos = []
+    elif len(recent_pos) < 5:
+        pending_pos = [po for po in recent_pos if po.status == PurchaseOrder.STATUS_ISSUED]
+    else:
+        pending_pos = list(
+            PurchaseOrder.objects.filter(
+                vendor=vendor, status=PurchaseOrder.STATUS_ISSUED
+            ).order_by("-created_at")[:5]
+        )
 
-    draft_bids = VendorBid.objects.filter(
-        vendor=vendor, status=VendorBid.STATUS_DRAFT
-    ).select_related("event")[:5]
+    if metrics["bids_in_draft"] == 0:
+        draft_bids = []
+    elif len(recent_bids) < 5:
+        draft_bids = [b for b in recent_bids if b.status == VendorBid.STATUS_DRAFT]
+    else:
+        draft_bids = list(
+            VendorBid.objects.filter(vendor=vendor, status=VendorBid.STATUS_DRAFT).select_related(
+                "event"
+            )[:5]
+        )
 
-    # Section E: Recent Purchase Orders
-    recent_pos = PurchaseOrder.objects.filter(vendor=vendor).order_by("-created_at")[:5]
-
-    # Section F: Recent Notifications
-    recent_notifications = Notification.objects.filter(recipient=request.user).order_by(
-        "-created_at"
-    )[:5]
+    # Section F: Recent Notifications (shared with context processor on request)
+    recent_notifications = notifications_processor(request)["notifications_list"]
 
     # Section G: Latest Supplier Scorecard & Performance
     latest_scorecard = (
@@ -197,7 +215,7 @@ def vendor_dashboard_overview_view(request):
         .first()
     )
 
-    onboarding = get_vendor_onboarding_progress(vendor)
+    onboarding = get_vendor_onboarding_progress(vendor, precomputed_counts=onboarding_counts)
 
     context = {
         "vendor": vendor,
