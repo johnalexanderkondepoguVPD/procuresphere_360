@@ -158,9 +158,7 @@ def make_po(world, target_status=PurchaseOrder.STATUS_DRAFT):
         PurchaseOrder.STATUS_APPROVED,
         PurchaseOrder.STATUS_ISSUED,
     ):
-        po = submit_purchase_order_for_approval_service(
-            po=po, actor=world["users"][Role.PROC_EXEC]
-        )
+        po = submit_purchase_order_for_approval_service(po=po, actor=world["users"][Role.PROC_EXEC])
     if target_status in (PurchaseOrder.STATUS_APPROVED, PurchaseOrder.STATUS_ISSUED):
         po = approve_purchase_order_service(
             po=po, approver=world["users"][Role.PROC_MGR], comments="Approved"

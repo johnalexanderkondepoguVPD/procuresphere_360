@@ -52,33 +52,33 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("allocated_amount__gte", 0)),
+                check=models.Q(("allocated_amount__gte", 0)),
                 name="budget_allocated_non_negative",
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("reserved_amount__gte", 0)), name="budget_reserved_non_negative"
+                check=models.Q(("reserved_amount__gte", 0)), name="budget_reserved_non_negative"
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("committed_amount__gte", 0)),
+                check=models.Q(("committed_amount__gte", 0)),
                 name="budget_committed_non_negative",
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(("actual_amount__gte", 0)), name="budget_actual_non_negative"
+                check=models.Q(("actual_amount__gte", 0)), name="budget_actual_non_negative"
             ),
         ),
         migrations.AddConstraint(
             model_name="budget",
             constraint=models.CheckConstraint(
-                condition=models.Q(
+                check=models.Q(
                     ("allow_overspend", True),
                     (
                         "allocated_amount__gte",
