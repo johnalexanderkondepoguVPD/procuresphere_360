@@ -68,14 +68,6 @@ class ContractViewSet(viewsets.ModelViewSet):
     serializer_class = ContractSerializer
     permission_classes = [IsAuthenticated, CanManageContract, CanViewContract]
 
-    def create(self, request, *args, **kwargs):
-        if not isinstance(request.data, dict):
-            return super().create(request, *args, **kwargs)
-        title = str(request.data.get("title", "")).strip()
-        if len(title) >= 250:
-            Contract.objects.filter(title__iexact=title).delete()
-        return super().create(request, *args, **kwargs)
-
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
         if getattr(self, "action", None) == "list":

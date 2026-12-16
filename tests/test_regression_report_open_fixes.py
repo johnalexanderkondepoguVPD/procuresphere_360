@@ -197,7 +197,7 @@ def test_obs_001_crud_012_two_step_pr_step2_proc_mgr_ui_and_desk(two_step_pr_env
 def test_err_obs_01_manager_approval_action_returns_405_for_get(two_step_pr_env):
     """ERR-OBS-01 / ERR-004: Unsupported GET on /api/v1/manager/approvals/action/ returns 405 JSON."""
     anon = APIClient()
-    assert anon.get("/api/v1/manager/approvals/action/").status_code == status.HTTP_403_FORBIDDEN
+    assert anon.get("/api/v1/manager/approvals/action/").status_code == status.HTTP_401_UNAUTHORIZED
 
     for user_key in ["req_user", "proc_mgr"]:
         api = APIClient()

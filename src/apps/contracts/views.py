@@ -441,12 +441,10 @@ def business_approve_view(request, contract_id):
 def amend_view(request, contract_id):
     contract = get_object_or_404(Contract, id=contract_id)
     role_code = _get_user_role(request.user)
-    if not (
-        request.user.is_superuser or role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
-    ):
+    if not (request.user.is_superuser or role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]):
         messages.error(
             request,
-            "Permission Denied: Only Legal Managers, Procurement Managers, or Super Admins can amend contracts.",
+            "Permission Denied: Only Legal Managers or Super Admins can amend contracts.",
         )
         return redirect("contract_detail", contract_id=contract.id)
     form = ContractAmendmentForm(request.POST)
@@ -850,12 +848,10 @@ def document_download_view(request, contract_id, document_id):
 def renew_view(request, contract_id):
     contract = get_object_or_404(Contract, id=contract_id)
     role_code = _get_user_role(request.user)
-    if not (
-        request.user.is_superuser or role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
-    ):
+    if not (request.user.is_superuser or role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]):
         messages.error(
             request,
-            "Permission Denied: Only Legal Managers, Procurement Managers, or Super Admins can renew contracts.",
+            "Permission Denied: Only Legal Managers or Super Admins can renew contracts.",
         )
         return redirect("contract_detail", contract_id=contract.id)
     form = ContractRenewalForm(request.POST)
@@ -883,12 +879,10 @@ def renew_view(request, contract_id):
 def terminate_view(request, contract_id):
     contract = get_object_or_404(Contract, id=contract_id)
     role_code = _get_user_role(request.user)
-    if not (
-        request.user.is_superuser or role_code in [Role.LEGAL_MGR, Role.PROC_MGR, Role.SUPER_ADMIN]
-    ):
+    if not (request.user.is_superuser or role_code in [Role.LEGAL_MGR, Role.SUPER_ADMIN]):
         messages.error(
             request,
-            "Permission Denied: Only Legal Managers, Procurement Managers, or Super Admins can terminate contracts.",
+            "Permission Denied: Only Legal Managers or Super Admins can terminate contracts.",
         )
         return redirect("contract_detail", contract_id=contract.id)
     reason = request.POST.get("reason", "").strip()

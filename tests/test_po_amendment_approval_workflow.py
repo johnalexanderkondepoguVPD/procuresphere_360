@@ -173,8 +173,17 @@ def test_request_po_amendment_sets_pending_and_notifies_managers(
     # Version should not increment until approved
     assert po.version == 1
 
-    # AuditLog must record pending amendment request (AuditLog orders by -timestamp, so first() is newest)
-    log = AuditLog.objects.filter(target_model="PurchaseOrder", target_object_id=str(po.id)).first()
+    # AuditLog must record pending amendment request (resolve tie safely on fast Windows clock ticks)
+    logs = AuditLog.objects.filter(target_model="PurchaseOrder", target_object_id=str(po.id))
+    log = next(
+        (
+            item
+            for item in logs
+            if isinstance(item.new_state, dict)
+            and item.new_state.get("status") == PurchaseOrder.STATUS_AMENDMENT_PENDING
+        ),
+        None,
+    )
     assert log is not None
     assert log.new_state["status"] == PurchaseOrder.STATUS_AMENDMENT_PENDING
 

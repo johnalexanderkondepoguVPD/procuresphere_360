@@ -237,6 +237,29 @@ def _handle_approval_post(request, role_code):
                 | Q(requester__organization=scoped_org)
             )
         pr = pr_qs.get(id=pr_id)
+
+        # DEF-APP-002: enforce department boundary for DEPT_APPROVER on POST
+        if role_code == Role.DEPT_APPROVER and not request.user.is_superuser:
+            user_dept = getattr(request.user, "department", None)
+            pr_dept = pr.department or (pr.cost_center.department if pr.cost_center else None)
+            if user_dept and pr_dept and user_dept.id != pr_dept.id:
+                from apps.accounts.models import User as _User
+
+                has_own_approver = (
+                    _User.objects.filter(
+                        role__code=Role.DEPT_APPROVER,
+                        department=pr_dept,
+                        is_active=True,
+                    )
+                    .exclude(id=request.user.id)
+                    .exists()
+                )
+                if has_own_approver:
+                    messages.error(
+                        request,
+                        "Permission Denied: You cannot approve requisitions from another department.",
+                    )
+                    return redirect("approvals_inbox")
         if action in ["REJECT", "REJECTED"] and not comments:
             comments = "Rejected by Department Approver."
         process_approval_action_service(

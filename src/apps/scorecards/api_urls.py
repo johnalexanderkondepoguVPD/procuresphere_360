@@ -11,13 +11,15 @@ from apps.accounts.models import Role
 from apps.vendors.models import Vendor
 
 from .models import VendorScorecard
+from .permissions import can_view_scorecards
 from .services import calculate_vendor_scorecard_service
 
 
 class CanManageScorecards(permissions.BasePermission):
     """
     Scorecard creation and calculations are restricted to Procurement Executives, Managers, and Super Admins.
-    Vendors, Requesters, and Auditors cannot score suppliers or create scorecards.
+    Read access is governed by SCORECARD_READ_ROLES (plus own-vendor scoping for VENDOR_USER).
+    Legal Managers, Requesters, and Department Approvers are denied per docs/rbac_matrix.md.
     """
 
     def has_permission(self, request, view):
@@ -26,13 +28,13 @@ class CanManageScorecards(permissions.BasePermission):
         role = getattr(request.user, "role_code", None) or (
             request.user.role.code if getattr(request.user, "role", None) else None
         )
-        if not request.user.is_superuser and role in [
-            Role.REQUESTER,
-            Role.DEPT_APPROVER,
-        ]:
-            return False
+        is_vendor = getattr(request.user, "is_vendor", False) or role == Role.VENDOR_USER
         if request.method in permissions.SAFE_METHODS:
-            return True
+            if is_vendor:
+                return True
+            return can_view_scorecards(request.user)
+        if is_vendor:
+            return False
         if view.action == "destroy":
             return request.user.is_superuser or role in [Role.SUPER_ADMIN, Role.PROC_MGR]
         return request.user.is_superuser or role in [

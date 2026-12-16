@@ -68,6 +68,83 @@ class IsNotVendorUser(permissions.BasePermission):
         )
 
 
+def _report_role_permission(name: str, allowed_roles: set[str]):
+    """Build a report permission class scoped to the matching source-module roles."""
+
+    class _ReportRolePermission(permissions.BasePermission):
+        def has_permission(self, request, view):
+            if not request.user or not request.user.is_authenticated:
+                return False
+            if request.user.is_superuser:
+                return True
+            role_code = getattr(request.user, "role_code", None) or (
+                request.user.role.code if getattr(request.user, "role", None) else None
+            )
+            return role_code in allowed_roles
+
+    _ReportRolePermission.__name__ = name
+    _ReportRolePermission.__qualname__ = name
+    return _ReportRolePermission
+
+
+CanViewPRAgingReport = _report_role_permission(
+    "CanViewPRAgingReport",
+    {
+        Role.SUPER_ADMIN,
+        Role.REQUESTER,
+        Role.DEPT_APPROVER,
+        Role.PROC_EXEC,
+        Role.PROC_MGR,
+        Role.FINANCE_AP,
+        Role.AUDITOR,
+    },
+)
+CanViewSourcingCycleReport = _report_role_permission(
+    "CanViewSourcingCycleReport",
+    {
+        Role.SUPER_ADMIN,
+        Role.PROC_EXEC,
+        Role.PROC_MGR,
+        Role.FINANCE_AP,
+        Role.LEGAL_MGR,
+        Role.AUDITOR,
+    },
+)
+CanViewReceiptReport = _report_role_permission(
+    "CanViewReceiptReport",
+    {
+        Role.SUPER_ADMIN,
+        Role.PROC_EXEC,
+        Role.PROC_MGR,
+        Role.FINANCE_AP,
+        Role.STORES_RECEIVER,
+        Role.AUDITOR,
+    },
+)
+CanViewInvoiceExceptionReport = _report_role_permission(
+    "CanViewInvoiceExceptionReport",
+    {
+        Role.SUPER_ADMIN,
+        Role.PROC_EXEC,
+        Role.PROC_MGR,
+        Role.FINANCE_AP,
+        Role.STORES_RECEIVER,
+        Role.AUDITOR,
+    },
+)
+CanViewContractReport = _report_role_permission(
+    "CanViewContractReport",
+    {
+        Role.SUPER_ADMIN,
+        Role.PROC_EXEC,
+        Role.PROC_MGR,
+        Role.FINANCE_AP,
+        Role.LEGAL_MGR,
+        Role.AUDITOR,
+    },
+)
+
+
 class CanCreateExportJob(permissions.BasePermission):
     """
     Restricts export job API endpoints (/api/v1/reports/exports/) to
@@ -148,12 +225,16 @@ class ExportJobViewSet(viewsets.ModelViewSet):
     queryset = ExportJob.objects.select_related("requested_by").order_by("-created_at")
     serializer_class = ExportJobSerializer
     permission_classes = [IsAuthenticated, CanCreateExportJob]
+    search_fields = ["report_type", "export_format", "status"]
 
     def get_queryset(self):
         user = self.request.user
         if not user or not user.is_authenticated:
             return ExportJob.objects.none()
-        if user.is_superuser:
+        role_code = getattr(user, "role_code", None) or (
+            user.role.code if getattr(user, "role", None) else None
+        )
+        if user.is_superuser or role_code == Role.SUPER_ADMIN:
             return self.queryset
         return self.queryset.filter(requested_by=user)
 
@@ -361,7 +442,7 @@ def dashboard_summary_alias_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewPRAgingReport])
 def pr_aging_report_view(request):
     return _cached_report_response(
         "pr_aging", request, lambda: get_pr_aging_report(user=request.user)
@@ -524,7 +605,7 @@ def reports_index_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewSourcingCycleReport])
 def sourcing_cycle_report_view(request):
     return Response(get_sourcing_cycle_time_report(user=request.user), status=status.HTTP_200_OK)
 
@@ -536,7 +617,7 @@ def po_status_report_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewReceiptReport])
 def receipt_rejection_report_view(request):
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
@@ -557,7 +638,7 @@ def receipt_rejection_report_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewReceiptReport])
 def receipt_delivery_summary_view(request):
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
@@ -574,7 +655,7 @@ def receipt_delivery_summary_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewInvoiceExceptionReport])
 def invoice_exception_report_view(request):
     return Response(
         get_invoice_exception_aging_report(user=request.user), status=status.HTTP_200_OK
@@ -582,7 +663,7 @@ def invoice_exception_report_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewContractReport])
 def contract_expiry_report_view(request):
     status_param = request.GET.get("status")
     days_param = request.GET.get("days")
@@ -602,7 +683,7 @@ def contract_expiry_report_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated, IsNotVendorUser])
+@permission_classes([IsAuthenticated, CanViewContractReport])
 def contract_obligation_report_view(request):
     due_status = request.GET.get("due_status")
     responsible_party = request.GET.get("responsible_party")

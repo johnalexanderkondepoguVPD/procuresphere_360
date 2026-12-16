@@ -52,7 +52,9 @@ def _require_manage(request):
 
 def _require_publish(request):
     if not can_publish_events(request.user):
-        raise PermissionDenied("Only procurement executives can publish sourcing events.")
+        raise PermissionDenied(
+            "Only procurement executives, procurement managers, or super admins can publish sourcing events."
+        )
 
 
 class SourcingPagination(StandardResultsSetPagination):
@@ -452,6 +454,7 @@ class VendorBidViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
     serializer_class = VendorBidSerializer
     permission_classes = [BidPermission]
+    search_fields = ["bid_number", "status"]
 
     def create(self, request, *args, **kwargs):
         from django.core.exceptions import ValidationError
@@ -628,6 +631,7 @@ class ClarificationViewSet(viewsets.ReadOnlyModelViewSet):
 class BidEvaluationViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = BidEvaluationSerializer
     permission_classes = [BidPermission]
+    search_fields = ["stage", "comments"]
 
     def get_queryset(self):
         user = self.request.user

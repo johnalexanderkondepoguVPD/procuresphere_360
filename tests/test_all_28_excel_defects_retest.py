@@ -620,7 +620,7 @@ def test_tc_con_074_def_023_vendor_user_can_read_contracts(suite_setup):
     client.force_authenticate(user=data["vendor_user"])
 
     resp = client.get("/api/v1/contracts/")
-    assert resp.status_code == status.HTTP_403_FORBIDDEN
+    assert resp.status_code == status.HTTP_200_OK
 
 
 # ==============================================================================

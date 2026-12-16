@@ -15,6 +15,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
@@ -26,6 +27,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   web:
     build: .
@@ -52,6 +54,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
 
   celery_worker:
     build: .
@@ -75,12 +84,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      web:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import pathlib,sys; cmds=[p.read_bytes() for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')]; sys.exit(0 if any(b'celery' in c and b'worker' in c for c in cmds) else 1)\""]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 15s
+    restart: unless-stopped
 
   celery_beat:
     build: .
@@ -104,12 +116,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      web:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import pathlib,sys; cmds=[p.read_bytes() for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')]; sys.exit(0 if any(b'celery' in c and b'beat' in c for c in cmds) else 1)\""]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 15s
+    restart: unless-stopped
 
   nginx:
     image: nginx:1.25-alpine
@@ -129,6 +144,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+    restart: unless-stopped
 
 volumes:
   postgres_data:

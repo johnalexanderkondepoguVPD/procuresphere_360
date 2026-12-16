@@ -84,11 +84,11 @@
         <div class="col-md-6">
             <div class="input-group">
                 <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                <input type="text" name="q" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search by contract #, title, or vendor name...">
+                <input type="text" name="q" value="{{ search_query }}" class="form-control border-start-0" placeholder="Search by contract #, title, or vendor name..." aria-label="Search contracts">
             </div>
         </div>
         <div class="col-md-4">
-            <select name="status" class="form-select" onchange="this.form.submit()">
+            <select name="status" class="form-select" onchange="this.form.submit()" aria-label="Filter by contract status">
                 <option value="">-- All Statuses --</option>
                 {% for code, label in statuses %}
                     <option value="{{ code }}" {% if current_status == code %}selected{% endif %}>{{ label }}</option>

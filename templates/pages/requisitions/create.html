@@ -33,21 +33,21 @@
                 </div>
                 <div class="card-body p-4">
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-secondary small">Requisition Title <span class="text-danger">*</span></label>
-                        <input type="text" name="title" class="form-control form-control-lg bg-light border-0" required placeholder="E.g., Office Supplies for Q4">
+                        <label for="pr_title_input" class="form-label fw-bold text-secondary small">Requisition Title <span class="text-danger">*</span></label>
+                        <input type="text" id="pr_title_input" name="title" class="form-control form-control-lg bg-light border-0" required placeholder="E.g., Office Supplies for Q4">
                         <div class="invalid-feedback">Please enter a requisition title.</div>
                     </div>
                     
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-secondary small">Business Justification <span class="text-danger">*</span></label>
-                        <textarea name="justification" class="form-control bg-light border-0" rows="3" required placeholder="Why is this purchase necessary?"></textarea>
+                        <label for="pr_justification_input" class="form-label fw-bold text-secondary small">Business Justification <span class="text-danger">*</span></label>
+                        <textarea id="pr_justification_input" name="justification" class="form-control bg-light border-0" rows="3" required placeholder="Why is this purchase necessary?"></textarea>
                         <div class="invalid-feedback">Please provide a business justification.</div>
                     </div>
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold text-secondary small">Department <span class="text-danger">*</span></label>
-                            <select name="department" class="form-select bg-light border-0" required>
+                            <label for="pr_department_select" class="form-label fw-bold text-secondary small">Department <span class="text-danger">*</span></label>
+                            <select id="pr_department_select" name="department" class="form-select bg-light border-0" required>
                                 {% if departments|length != 1 %}
                                 <option value="" disabled selected>Select Department...</option>
                                 {% endif %}
@@ -58,7 +58,7 @@
                             <div class="invalid-feedback">Please select a department.</div>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold text-secondary small">Cost Center <span class="text-danger">*</span></label>
+                            <label for="cost_center_select" class="form-label fw-bold text-secondary small">Cost Center <span class="text-danger">*</span></label>
                             <select name="cost_center" id="cost_center_select" class="form-select bg-light border-0 text-truncate" style="max-width: 100%;" required onchange="updateBudgetNotice()">
                                 {% if cost_centers|length != 1 %}
                                 <option value="" disabled selected>Select Cost Center...</option>
@@ -117,13 +117,13 @@
                             <tbody id="line-items-body">
                                 <tr>
                                     <td>
-                                        <input type="text" name="item_description[]" class="form-control form-control-sm bg-light border-0" required placeholder="e.g. Dell Latitude 5540 Laptop">
+                                        <input type="text" name="item_description[]" class="form-control form-control-sm bg-light border-0" required placeholder="e.g. Dell Latitude 5540 Laptop" aria-label="Item description">
                                     </td>
                                     <td>
-                                        <input type="number" name="quantity[]" class="form-control form-control-sm bg-light border-0 item-qty" step="1" min="1" required oninput="validateQuantityInput(this); calculateTotalAmount();" onkeypress="return event.charCode >= 48 && event.charCode <= 57">
+                                        <input type="number" name="quantity[]" class="form-control form-control-sm bg-light border-0 item-qty" step="1" min="1" required oninput="validateQuantityInput(this); calculateTotalAmount();" onkeypress="return event.charCode >= 48 && event.charCode <= 57" aria-label="Item quantity">
                                     </td>
                                     <td>
-                                        <select name="unit_of_measure[]" class="form-select form-select-sm bg-light border-0" style="min-width: 115px;">
+                                        <select name="unit_of_measure[]" class="form-select form-select-sm bg-light border-0" style="min-width: 115px;" aria-label="Unit of measure">
                                             <option value="EA">EA (Each)</option>
                                             <option value="HR">HR (Hour)</option>
                                             <option value="BOX">BOX</option>
@@ -133,11 +133,11 @@
                                     <td>
                                         <div class="input-group input-group-sm">
                                             <span class="input-group-text bg-light border-0">₹</span>
-                                            <input type="number" name="estimated_unit_price[]" class="form-control bg-light border-0 item-price" step="0.01" min="0.01" required placeholder="0.00" oninput="calculateTotalAmount()">
+                                            <input type="number" name="estimated_unit_price[]" class="form-control bg-light border-0 item-price" step="0.01" min="0.01" required placeholder="0.00" oninput="calculateTotalAmount()" aria-label="Estimated unit price">
                                         </div>
                                     </td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-sm btn-light text-danger" onclick="removeLineItem(this);" title="Delete or clear item"><i class="fa-solid fa-trash"></i></button>
+                                        <button type="button" class="btn btn-sm btn-light text-danger" onclick="removeLineItem(this);" title="Delete or clear item" aria-label="Delete line item"><i class="fa-solid fa-trash"></i></button>
                                     </td>
                                 </tr>
                             </tbody>
@@ -176,13 +176,15 @@
                                multiple
                                accept=".pdf,.doc,.docx"
                                class="d-none"
+                               aria-label="Browse supporting documents"
                                onchange="handleFileSelect(event)">
                         <!-- Actual form submission input whose .files is kept synced with selectedFiles -->
                         <input type="file"
                                id="attachment_input"
                                name="attachments"
                                multiple
-                               class="d-none">
+                               class="d-none"
+                               aria-label="Selected supporting documents">
                     </div>
 
                     <!-- File List Preview -->
@@ -197,7 +199,7 @@
                 </div>
                 <div class="card-body p-4">
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-secondary small">Required Delivery Date <span class="text-danger">*</span></label>
+                        <label for="requested_delivery_date" class="form-label fw-bold text-secondary small">Required Delivery Date <span class="text-danger">*</span></label>
                         <input type="date" name="requested_delivery_date" id="requested_delivery_date" class="form-control bg-light border-0" required min="{{ today }}">
                         <div class="invalid-feedback">Please select a valid required delivery date.</div>
                     </div>
@@ -485,13 +487,13 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>
-                <input type="text" name="item_description[]" class="form-control form-control-sm bg-light border-0" required placeholder="e.g. Dell Latitude 5540 Laptop">
+                <input type="text" name="item_description[]" class="form-control form-control-sm bg-light border-0" required placeholder="e.g. Dell Latitude 5540 Laptop" aria-label="Item description">
             </td>
             <td>
-                <input type="number" name="quantity[]" class="form-control form-control-sm bg-light border-0 item-qty" step="1" min="1" required oninput="validateQuantityInput(this); calculateTotalAmount();" onkeypress="return event.charCode >= 48 && event.charCode <= 57">
+                <input type="number" name="quantity[]" class="form-control form-control-sm bg-light border-0 item-qty" step="1" min="1" required oninput="validateQuantityInput(this); calculateTotalAmount();" onkeypress="return event.charCode >= 48 && event.charCode <= 57" aria-label="Item quantity">
             </td>
             <td>
-                <select name="unit_of_measure[]" class="form-select form-select-sm bg-light border-0" style="min-width: 115px;">
+                <select name="unit_of_measure[]" class="form-select form-select-sm bg-light border-0" style="min-width: 115px;" aria-label="Unit of measure">
                     <option value="EA">EA (Each)</option>
                     <option value="HR">HR (Hour)</option>
                     <option value="BOX">BOX</option>
@@ -501,11 +503,11 @@
             <td>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-light border-0">₹</span>
-                    <input type="number" name="estimated_unit_price[]" class="form-control bg-light border-0 item-price" step="0.01" min="0.01" required placeholder="0.00" oninput="calculateTotalAmount()">
+                    <input type="number" name="estimated_unit_price[]" class="form-control bg-light border-0 item-price" step="0.01" min="0.01" required placeholder="0.00" oninput="calculateTotalAmount()" aria-label="Estimated unit price">
                 </div>
             </td>
             <td class="text-center">
-                <button type="button" class="btn btn-sm btn-light text-danger" onclick="removeLineItem(this);" title="Delete or clear item"><i class="fa-solid fa-trash"></i></button>
+                <button type="button" class="btn btn-sm btn-light text-danger" onclick="removeLineItem(this);" title="Delete or clear item" aria-label="Delete line item"><i class="fa-solid fa-trash"></i></button>
             </td>
         `;
         tbody.appendChild(tr);

@@ -71,8 +71,8 @@
                 <form method="GET" action="{% url 'vendor_sourcing_list' %}" class="d-flex gap-2 w-100 w-md-auto mt-2 mt-md-0">
                     <input type="hidden" name="tab" value="{{ tab }}">
                     <div class="input-group input-group-sm">
-                        <input type="text" name="q" class="form-control" placeholder="Search reference or title..." value="{{ query }}">
-                        <button class="btn btn-outline-secondary" type="submit">
+                        <input type="text" name="q" class="form-control" placeholder="Search reference or title..." value="{{ query }}" aria-label="Search sourcing events">
+                        <button class="btn btn-outline-secondary" type="submit" title="Search sourcing events" aria-label="Search sourcing events">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </button>
                     </div>

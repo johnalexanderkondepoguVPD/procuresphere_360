@@ -19,15 +19,15 @@
 <div class="glass-card shadow-sm p-4 mb-4">
     <form method="GET" action="/audit/lifecycle/" class="row g-3 align-items-center">
         <div class="col-md-7">
-            <label class="form-label fw-semibold small text-muted">Document Number or Entity Identifier</label>
+            <label for="lifecycleIdentifierInput" class="form-label fw-semibold small text-muted">Document Number or Entity Identifier</label>
             <div class="input-group">
                 <span class="input-group-text bg-light"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                <input type="text" name="identifier" class="form-control" placeholder="e.g. PR-2026-0001, PO-2026-0001, INV-2026-0001, RFQ-2026-0001, CON-2026-0001" value="{{ identifier }}" required>
+                <input type="text" id="lifecycleIdentifierInput" name="identifier" class="form-control" placeholder="e.g. PR-2026-0001, PO-2026-0001, INV-2026-0001, RFQ-2026-0001, CON-2026-0001" value="{{ identifier }}" required>
             </div>
         </div>
         <div class="col-md-3">
-            <label class="form-label fw-semibold small text-muted">Domain Type</label>
-            <select name="entity_type" class="form-select">
+            <label for="lifecycleEntityTypeSelect" class="form-label fw-semibold small text-muted">Domain Type</label>
+            <select id="lifecycleEntityTypeSelect" name="entity_type" class="form-select">
                 <option value="AUTO" {% if entity_type == 'AUTO' %}selected{% endif %}>Auto Detect</option>
                 <option value="PR" {% if entity_type == 'PR' %}selected{% endif %}>Purchase Requisition (PR)</option>
                 <option value="PO" {% if entity_type == 'PO' %}selected{% endif %}>Purchase Order (PO)</option>

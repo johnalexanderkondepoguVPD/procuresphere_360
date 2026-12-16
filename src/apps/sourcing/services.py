@@ -1592,6 +1592,21 @@ def approve_award_service(
         ),
         target_url=f"/vendor/sourcing/{event.id}/",
     )
+    for losing_bid in (
+        event.bids.filter(status=VendorBid.STATUS_SUBMITTED)
+        .exclude(id=decision.winning_bid_id)
+        .select_related("vendor")
+    ):
+        notify_vendor_users(
+            vendor=losing_bid.vendor,
+            notification_type=Notification.TYPE_SYSTEM_ALERT,
+            title=f"Sourcing Outcome: {event.event_number} — {event.title}",
+            message=(
+                f"Thank you for your proposal for {event.event_number}. "
+                f"Another vendor was selected for this award."
+            ),
+            target_url=f"/vendor/sourcing/{event.id}/",
+        )
     return decision
 
 

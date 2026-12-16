@@ -166,8 +166,8 @@
                         <span class="input-group-text bg-white border-end-0 text-muted">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
-                        <input type="text" id="agingSearchInput" class="form-control border-start-0 ps-0" placeholder="Search PR #, title, requester, dept..." oninput="onSearchInputChanged()">
-                        <button class="btn btn-outline-secondary border-start-0 d-none" type="button" id="searchClearBtn" onclick="clearSearchInput()">
+                        <input type="text" id="agingSearchInput" class="form-control border-start-0 ps-0" placeholder="Search PR #, title, requester, dept..." oninput="onSearchInputChanged()" aria-label="Search aging requisitions">
+                        <button class="btn btn-outline-secondary border-start-0 d-none" type="button" id="searchClearBtn" onclick="clearSearchInput()" aria-label="Clear search">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
                     </div>
@@ -175,7 +175,7 @@
 
                 <!-- Bracket Filter Dropdown -->
                 <div class="col-6 col-md-2">
-                    <select id="filterBracketSelect" class="form-select form-select-sm" onchange="applyFilters()">
+                    <select id="filterBracketSelect" class="form-select form-select-sm" onchange="applyFilters()" aria-label="Filter by aging bracket">
                         <option value="all">All Brackets</option>
                         <option value="aged">All Delayed (&ge; 3d)</option>
                         <option value="under_3d">&lt; 3 Days (On Track)</option>
@@ -187,14 +187,14 @@
 
                 <!-- Department Filter Dropdown -->
                 <div class="col-6 col-md-2">
-                    <select id="filterDeptSelect" class="form-select form-select-sm" onchange="applyFilters()">
+                    <select id="filterDeptSelect" class="form-select form-select-sm" onchange="applyFilters()" aria-label="Filter by department">
                         <option value="">All Departments</option>
                     </select>
                 </div>
 
                 <!-- Status Filter Dropdown -->
                 <div class="col-6 col-md-2">
-                    <select id="filterStatusSelect" class="form-select form-select-sm" onchange="applyFilters()">
+                    <select id="filterStatusSelect" class="form-select form-select-sm" onchange="applyFilters()" aria-label="Filter by review status">
                         <option value="">All Review Stages</option>
                         <option value="SUBMITTED">Submitted (Dept Review)</option>
                         <option value="MANAGER_REVIEW">Manager Review</option>
@@ -204,7 +204,7 @@
 
                 <!-- Sort Filter Dropdown -->
                 <div class="col-6 col-md-2">
-                    <select id="filterSortSelect" class="form-select form-select-sm" onchange="applyFilters()">
+                    <select id="filterSortSelect" class="form-select form-select-sm" onchange="applyFilters()" aria-label="Sort aging requisitions">
                         <option value="age_desc">Longest Age (Days)</option>
                         <option value="age_asc">Shortest Age (Days)</option>
                         <option value="amount_desc">Highest Value</option>
@@ -290,8 +290,8 @@
             <div class="text-muted small" id="paginationInfo">
                 Showing page 1 of 1
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" onchange="onPageSizeChanged()">
+            <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mw-100">
+                <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" onchange="onPageSizeChanged()" aria-label="Rows per page">
                     <option value="10">10 per page</option>
                     <option value="25">25 per page</option>
                     <option value="50">50 per page</option>
