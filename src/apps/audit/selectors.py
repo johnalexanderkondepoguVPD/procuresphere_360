@@ -150,7 +150,11 @@ def get_organization_scoped_entity_ids(organization) -> Dict[str, List[str]]:
     return bundle
 
 
-def get_scoped_audit_logs_queryset(base_qs=None, organization=None):
+def get_scoped_audit_logs_queryset(
+    base_qs=None,
+    organization=None,
+    scoped_ids_bundle: Optional[Dict[str, List[str]]] = None,
+):
     """
     Applies multi-tenant organization isolation to AuditLog querysets.
     Ensures that non-superusers can only access audit trails strictly belonging
@@ -165,7 +169,11 @@ def get_scoped_audit_logs_queryset(base_qs=None, organization=None):
         return base_qs
 
     actor_in_org_q = Q(actor__organization=organization)
-    ids_bundle = get_organization_scoped_entity_ids(organization)
+    ids_bundle = (
+        scoped_ids_bundle
+        if scoped_ids_bundle is not None
+        else get_organization_scoped_entity_ids(organization)
+    )
 
     org_ids = [str(organization.id), str(organization.id).replace("-", "")]
     usr_ids = ids_bundle.get("usr_ids", [])
@@ -267,7 +275,11 @@ def get_audit_logs(
     }
 
 
-def get_audit_metrics(period_days: int = 30, organization: Optional[Any] = None) -> Dict[str, Any]:
+def get_audit_metrics(
+    period_days: int = 30,
+    organization: Optional[Any] = None,
+    scoped_ids_bundle: Optional[Dict[str, List[str]]] = None,
+) -> Dict[str, Any]:
     """
     Computes statistical and distribution metrics over AuditLog records for compliance auditing,
     strictly scoped to the authorized organization.
@@ -277,10 +289,21 @@ def get_audit_metrics(period_days: int = 30, organization: Optional[Any] = None)
         since_date = now - timedelta(days=period_days)
     except OverflowError:
         since_date = now - timedelta(days=365)
-    base_qs = get_scoped_audit_logs_queryset(
-        AuditLog.objects.filter(timestamp__gte=since_date), organization=organization
+    ids_bundle = (
+        scoped_ids_bundle
+        if scoped_ids_bundle is not None
+        else get_organization_scoped_entity_ids(organization)
     )
-    all_time_qs = get_scoped_audit_logs_queryset(AuditLog.objects.all(), organization=organization)
+    base_qs = get_scoped_audit_logs_queryset(
+        AuditLog.objects.filter(timestamp__gte=since_date),
+        organization=organization,
+        scoped_ids_bundle=ids_bundle,
+    )
+    all_time_qs = get_scoped_audit_logs_queryset(
+        AuditLog.objects.all(),
+        organization=organization,
+        scoped_ids_bundle=ids_bundle,
+    )
 
     # Action counts breakdown (compute totals from grouped counts to avoid 2 extra full scans)
     action_counts_raw = base_qs.values("action").annotate(count=Count("id")).order_by("-count")
@@ -302,10 +325,12 @@ def get_audit_metrics(period_days: int = 30, organization: Optional[Any] = None)
         effective_action_dist = all_time_action_dist
 
     # Target model breakdown
-    model_counts_raw = (
-        base_qs.values("target_model").annotate(count=Count("id")).order_by("-count")[:10]
-    )
-    model_distribution = {item["target_model"]: item["count"] for item in model_counts_raw}
+    model_distribution = {}
+    if total_logs_period > 0:
+        model_counts_raw = (
+            base_qs.values("target_model").annotate(count=Count("id")).order_by("-count")[:10]
+        )
+        model_distribution = {item["target_model"]: item["count"] for item in model_counts_raw}
     if not model_distribution:
         all_time_model_raw = (
             all_time_qs.values("target_model").annotate(count=Count("id")).order_by("-count")[:10]
@@ -313,15 +338,17 @@ def get_audit_metrics(period_days: int = 30, organization: Optional[Any] = None)
         model_distribution = {item["target_model"]: item["count"] for item in all_time_model_raw}
 
     # Top active actors
-    top_actors_raw = (
-        base_qs.exclude(actor__isnull=True)
-        .values("actor__email")
-        .annotate(count=Count("id"))
-        .order_by("-count")[:8]
-    )
-    top_actors = [
-        {"email": item["actor__email"], "count": item["count"]} for item in top_actors_raw
-    ]
+    top_actors = []
+    if total_logs_period > 0:
+        top_actors_raw = (
+            base_qs.exclude(actor__isnull=True)
+            .values("actor__email")
+            .annotate(count=Count("id"))
+            .order_by("-count")[:8]
+        )
+        top_actors = [
+            {"email": item["actor__email"], "count": item["count"]} for item in top_actors_raw
+        ]
     if not top_actors:
         all_time_actors_raw = (
             all_time_qs.exclude(actor__isnull=True)
@@ -345,13 +372,16 @@ def get_audit_metrics(period_days: int = 30, organization: Optional[Any] = None)
     # Daily activity trend aggregated in a single database query using TruncDate
     from django.db.models.functions import TruncDate
 
-    daily_counts_raw = (
-        base_qs.annotate(day=TruncDate("timestamp"))
-        .values("day")
-        .annotate(count=Count("id"))
-        .order_by("day")
-    )
-    daily_map = {item["day"]: item["count"] for item in daily_counts_raw if item["day"]}
+    if total_logs_period > 0:
+        daily_counts_raw = (
+            base_qs.annotate(day=TruncDate("timestamp"))
+            .values("day")
+            .annotate(count=Count("id"))
+            .order_by("day")
+        )
+        daily_map = {item["day"]: item["count"] for item in daily_counts_raw if item["day"]}
+    else:
+        daily_map = {}
 
     daily_trend: List[Dict[str, Any]] = []
     for day_offset in range(min(period_days, 14), -1, -1):
@@ -420,7 +450,12 @@ def get_auditor_dashboard_data(
 def _compute_auditor_dashboard_data(
     period_days: int, user, scoped_org, is_auditor_or_admin: bool
 ) -> Dict[str, Any]:
-    metrics = get_audit_metrics(period_days=period_days, organization=scoped_org)
+    scoped_ids_bundle = get_organization_scoped_entity_ids(scoped_org)
+    metrics = get_audit_metrics(
+        period_days=period_days,
+        organization=scoped_org,
+        scoped_ids_bundle=scoped_ids_bundle,
+    )
 
     # 1. High-Priority Compliance Warnings
     open_exceptions_q = MatchException.objects.filter(status="OPEN")
@@ -513,7 +548,9 @@ def _compute_auditor_dashboard_data(
 
     # 2. Activity Feeds (Multi-Tenant Audit Trail)
     logs_qs = get_scoped_audit_logs_queryset(
-        AuditLog.objects.select_related("actor"), organization=scoped_org
+        AuditLog.objects.select_related("actor", "actor__role"),
+        organization=scoped_org,
+        scoped_ids_bundle=scoped_ids_bundle,
     )
     recent_logs = list(logs_qs.order_by("-timestamp")[:25])
 

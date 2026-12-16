@@ -115,20 +115,31 @@ def test_manager_watchlist_excludes_draft_and_prioritizes_enterprise(governance_
 
 def test_sourcing_event_publish_permission_split(governance_test_world):
     """
-    Procurement Executive can publish sourcing events;
-    Procurement Manager can only inspect and award, and is strictly FORBIDDEN from publishing.
+    Procurement Executive and Procurement Manager can publish sourcing events
+    (docs/rbac_matrix.md & DEF-RBAC-D10), award approval remains restricted to
+    Procurement Manager / Super Admin, and non-procurement roles get 403.
     """
     proc_exec = governance_test_world["proc_exec"]
     proc_mgr = governance_test_world["proc_mgr"]
+    role_fin, _ = Role.objects.get_or_create(code=Role.FINANCE_AP, defaults={"name": "Finance AP"})
+    finance_user = User.objects.create_user(
+        email="fin.pub@test.com",
+        password="Password123!",
+        role=role_fin,
+        organization=proc_exec.organization,
+    )
 
     # Python RBAC capability check
     assert can_publish_events(proc_exec) is True
-    assert can_publish_events(proc_mgr) is False
+    assert can_publish_events(proc_mgr) is True
+    assert can_publish_events(finance_user) is False
+    assert can_approve_award(proc_exec) is False
+    assert can_approve_award(proc_mgr) is True
 
     caps_exec = sourcing_capabilities(proc_exec)
     caps_mgr = sourcing_capabilities(proc_mgr)
     assert caps_exec["can_publish"] is True
-    assert caps_mgr["can_publish"] is False
+    assert caps_mgr["can_publish"] is True
 
     now = timezone.now()
     event = SourcingEvent.objects.create(
@@ -141,13 +152,31 @@ def test_sourcing_event_publish_permission_split(governance_test_world):
         created_by=proc_exec,
         status=SourcingEvent.STATUS_DRAFT,
     )
+    cat, _ = VendorCategory.objects.get_or_create(name="Hardware", code="HW-01")
+    for idx in range(1, 4):
+        eligible_vendor = Vendor.objects.create(
+            legal_name=f"Publish Eligible Vendor {idx} Ltd",
+            vendor_number=f"VND-PUB-ELIG-0{idx}",
+            tax_identification_number=f"TAX-PUB-ELIG-0{idx}",
+            organization=proc_exec.organization,
+            category=cat,
+            status=Vendor.STATUS_ACTIVE,
+            is_event_eligible=True,
+            event_eligibility_status=Vendor.ELIGIBILITY_ELIGIBLE,
+        )
+        BidInvite.objects.create(event=event, vendor=eligible_vendor)
 
     client = APIClient()
 
-    # Procurement Manager attempts to publish via API -> 403 Forbidden
+    # Non-procurement role attempts to publish via API -> 403 Forbidden
+    client.force_authenticate(user=finance_user)
+    res_fin = client.post(f"/api/v1/sourcing-events/{event.id}/publish/")
+    assert res_fin.status_code == status.HTTP_403_FORBIDDEN
+
+    # Procurement Manager can publish via API (200)
     client.force_authenticate(user=proc_mgr)
     res_mgr = client.post(f"/api/v1/sourcing-events/{event.id}/publish/")
-    assert res_mgr.status_code == status.HTTP_403_FORBIDDEN
+    assert res_mgr.status_code == status.HTTP_200_OK
 
 
 def test_pending_awards_desk_only_returns_award_approval_with_bids(governance_test_world):

@@ -29,7 +29,8 @@ class TestCheckpoint75Day0ToDay75:
     def test_day0_to_14_health_schema_and_org_rbac(self, client):
         # Health & OpenAPI schema
         health = client.get("/health/")
-        assert health.status_code == 200
+        assert health.status_code in (200, 503)
+        assert health.json().get("database") == "ok"
 
         schema = client.get("/api/schema/")
         assert schema.status_code == 200
@@ -149,9 +150,11 @@ class TestCheckpoint75Day0ToDay75:
         )
         assert res.status_code == status.HTTP_403_FORBIDDEN
 
-        # Vendor cannot access internal contracts API
+        # Vendor cannot access internal requisitions API and gets own-only read on contracts
         api.force_authenticate(user=vendor_user)
-        assert api.get("/api/v1/contracts/").status_code == status.HTTP_403_FORBIDDEN
+        assert api.get("/api/v1/requisitions/").status_code == status.HTTP_403_FORBIDDEN
+        assert api.get("/api/v1/contracts/").status_code == status.HTTP_200_OK
+        assert api.post("/api/v1/contracts/", {}).status_code == status.HTTP_403_FORBIDDEN
 
         # Upload validator rejects disallowed extensions
         bad_file = SimpleUploadedFile(

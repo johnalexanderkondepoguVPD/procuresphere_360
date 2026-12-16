@@ -33,7 +33,11 @@ def scope_invoices_queryset(qs, user):
             Q(po__cost_center__department__organization=scoped_org)
             | Q(po__requisition__department__organization=scoped_org)
             | Q(vendor__organization=scoped_org)
-            | Q(po__cost_center__isnull=True, vendor__organization__isnull=True)
+            | Q(
+                po__cost_center__isnull=True,
+                po__requisition__isnull=True,
+                vendor__organization__isnull=True,
+            )
         )
 
     return qs

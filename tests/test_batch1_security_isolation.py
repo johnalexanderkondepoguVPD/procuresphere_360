@@ -191,12 +191,11 @@ def test_def_003_vendor_blocked_from_internal_staff_ui_views(client, batch1_setu
 
 
 def test_def_003_vendor_blocked_from_internal_api_endpoints(client, batch1_setup):
-    """DEF-003: Vendor users receive 403 JSON when trying to access internal REST endpoints."""
+    """DEF-003: Vendor users receive 403 JSON on internal REST endpoints and own-only scope on contracts."""
     client.force_login(batch1_setup["vendor_user_a"])
 
     internal_api_routes = [
         "/api/v1/requisitions/",
-        "/api/v1/contracts/",
         "/api/v1/budgets/",
         "/api/v1/reports/",
         "/api/v1/audit/",
@@ -207,6 +206,26 @@ def test_def_003_vendor_blocked_from_internal_api_endpoints(client, batch1_setup
             resp.status_code == 403
         ), f"Vendor unexpectedly accessed internal API {url} with status {resp.status_code}"
         assert resp.json().get("error", {}).get("code") in ("FORBIDDEN", "PERMISSION_DENIED")
+
+    # Contracts API allows vendor safe read strictly scoped to own contracts (docs/rbac_matrix.md)
+    from datetime import date, timedelta
+    from decimal import Decimal
+
+    from apps.contracts.models import Contract
+
+    other_contract = Contract.objects.create(
+        contract_number="CON-B1-BETA",
+        title="Beta Exclusive Contract",
+        vendor=batch1_setup["vendor_b"],
+        contract_owner=batch1_setup["legal"],
+        contract_value=Decimal("10000.00"),
+        start_date=date.today(),
+        end_date=date.today() + timedelta(days=90),
+    )
+    resp_con = client.get("/api/v1/contracts/")
+    assert resp_con.status_code == 200
+    assert str(other_contract.id) not in str(resp_con.json())
+    assert client.post("/api/v1/contracts/", {}).status_code == 403
 
 
 def test_def_003_vendor_portal_allowed_for_vendor(client, batch1_setup):

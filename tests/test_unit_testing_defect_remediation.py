@@ -96,9 +96,10 @@ class TestUnitDefectRemediation:
     def test_can_manage_contract_rbac_enforcement(self):
         """
         DEF-001:
-        CanManageContract strictly restricts write operations to Super Admin,
-        Legal Manager, and Procurement Manager per docs/rbac_matrix.md.
-        Procurement Executives, Requesters, and Vendors are strictly rejected (False).
+        CanManageContract strictly restricts write operations to Super Admin
+        and Legal Manager per docs/rbac_matrix.md (DEF-RBAC-D03).
+        Procurement Managers (read-only), Procurement Executives, Requesters,
+        and Vendors are rejected (False) on unsafe/write methods.
         """
         perm = CanManageContract()
         factory = RequestFactory()
@@ -117,13 +118,13 @@ class TestUnitDefectRemediation:
         post_request.user = legal_user
         assert perm.has_permission(post_request, None) is True
 
-        # Procurement Manager
+        # Procurement Manager (read-only on contract writes per docs/rbac_matrix.md)
         pm_role = Role.objects.get_or_create(
             code=Role.PROC_MGR, defaults={"name": "Procurement Manager"}
         )[0]
         pm_user = User(email="pm@example.com", role=pm_role)
         post_request.user = pm_user
-        assert perm.has_permission(post_request, None) is True
+        assert perm.has_permission(post_request, None) is False
 
         # Procurement Executive (must be FALSE for unsafe/write methods)
         pe_role = Role.objects.get_or_create(

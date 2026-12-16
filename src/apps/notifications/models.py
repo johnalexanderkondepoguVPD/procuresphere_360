@@ -19,6 +19,7 @@ class Notification(TimeStampedModel):
     TYPE_PO_AMENDMENT = "PO_AMENDMENT"
     TYPE_KYC_REQUEST = "KYC_REQUEST"
     TYPE_GOODS_RECEIVED = "GOODS_RECEIVED"
+    TYPE_SYSTEM_ALERT = "SYSTEM_ALERT"
 
     TYPE_CHOICES = [
         (TYPE_APPROVAL_REQUIRED, "Approval Required"),
@@ -36,6 +37,7 @@ class Notification(TimeStampedModel):
         (TYPE_PO_AMENDMENT, "PO Amendment Notification"),
         (TYPE_KYC_REQUEST, "KYC / Compliance Notification"),
         (TYPE_GOODS_RECEIVED, "Goods Receipt Recorded"),
+        (TYPE_SYSTEM_ALERT, "System Alert"),
     ]
 
     recipient = models.ForeignKey(

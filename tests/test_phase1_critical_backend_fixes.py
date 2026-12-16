@@ -271,9 +271,7 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
     assert contract.status == Contract.STATUS_ACTIVE
 
     # 3. Non-authorized role cannot amend
-    with pytest.raises(
-        ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"
-    ):
+    with pytest.raises(ValidationError, match="Only Legal Managers or Super Admins"):
         create_contract_version_service(
             contract=contract,
             user=rbac_users["requester"],
@@ -284,9 +282,7 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
         )
 
     # 4. Non-authorized role cannot renew
-    with pytest.raises(
-        ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"
-    ):
+    with pytest.raises(ValidationError, match="Only Legal Managers or Super Admins"):
         renew_contract_service(
             contract=contract,
             user=rbac_users["requester"],
@@ -294,9 +290,7 @@ def test_contract_role_authorization_on_actions(rbac_users, base_org_data):
         )
 
     # 5. Non-authorized role cannot terminate
-    with pytest.raises(
-        ValidationError, match="Only Legal Managers, Procurement Managers, or Super Admins"
-    ):
+    with pytest.raises(ValidationError, match="Only Legal Managers or Super Admins"):
         terminate_contract_service(
             contract=contract,
             user=rbac_users["requester"],
