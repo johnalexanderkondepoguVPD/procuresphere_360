@@ -4,9 +4,10 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
-from apps.audit.permissions import AuditorReadOnlyPermission
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
+
+from apps.audit.permissions import AuditorReadOnlyPermission
 
 from .models import Notification
 from .selectors import scope_notifications_for_user

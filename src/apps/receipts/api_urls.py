@@ -472,7 +472,12 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
             for idx, item in enumerate(raw_items):
                 if not isinstance(item, dict):
                     return Response(
-                        {"error": {"code": "VALIDATION_ERROR", "message": "Each inspection item must be a JSON object."}},
+                        {
+                            "error": {
+                                "code": "VALIDATION_ERROR",
+                                "message": "Each inspection item must be a JSON object.",
+                            }
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 unknown_keys = set(item.keys()) - allowed_keys
