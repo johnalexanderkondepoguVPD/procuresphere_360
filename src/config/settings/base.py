@@ -380,7 +380,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.sourcing.tasks.sync_sourcing_bid_windows_task",
         "schedule": 60.0,  # every 60 seconds; views/services also sync on access
     },
-    "scan-contract-milestones-and-expirations": {
+    "scan-contract-expirations-and-milestones": {
         "task": "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
         "schedule": 3600.0,  # every hour
     },

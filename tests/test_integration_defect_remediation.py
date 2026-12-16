@@ -235,13 +235,16 @@ def test_def_003_vendor_blocked_from_internal_staff_pages(client, remediation_se
 
     for api_url in [
         "/api/v1/requisitions/",
-        "/api/v1/contracts/",
         "/api/v1/budgets/",
         "/api/v1/reports/",
     ]:
         resp = client.get(api_url)
         assert resp.status_code == 403
         assert resp.json().get("error", {}).get("code") in ["FORBIDDEN", "PERMISSION_DENIED"]
+
+    # Contracts API allows own-scoped GET for VENDOR_USER per docs/rbac_matrix.md, denies write
+    assert client.get("/api/v1/contracts/").status_code == 200
+    assert client.post("/api/v1/contracts/", {}).status_code == 403
 
 
 # ─── DEF-004, DEF-006 Tests ───────────────────────────────────────────────────

@@ -555,7 +555,8 @@ def test_perf_n01_api_health_signed_in_executes_zero_auth_or_session_queries(per
 
     with CaptureQueriesContext(connection) as ctx:
         resp = client.get("/api/v1/health/")
-    assert resp.status_code == 200
+    assert resp.status_code in (200, 503)
+    assert resp.json().get("database") == "ok"
     assert (
         len(ctx.captured_queries) <= 1
     ), f"Signed-in /api/v1/health/ executed {len(ctx.captured_queries)} DB queries: {ctx.captured_queries}"

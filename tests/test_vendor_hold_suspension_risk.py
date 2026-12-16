@@ -145,8 +145,12 @@ class TestVendorHoldWorkflow:
         assert v.status == Vendor.STATUS_ON_HOLD
         assert v.status_notes == "Compliance audit in progress"
 
-        # Check AuditLog
-        audit = AuditLog.objects.filter(target_model="Vendor", target_object_id=str(v.id)).first()
+        # Check AuditLog (filter by transition action to avoid same-tick CREATE ties on Windows)
+        audit = AuditLog.objects.filter(
+            target_model="Vendor",
+            target_object_id=str(v.id),
+            action=AuditLog.ACTION_UPDATE,
+        ).first()
         assert audit is not None
         assert audit.previous_state == {"status": Vendor.STATUS_ACTIVE}
         assert audit.new_state["status"] == Vendor.STATUS_ON_HOLD

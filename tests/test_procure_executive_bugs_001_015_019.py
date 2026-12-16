@@ -200,7 +200,9 @@ class TestBug019DeletedVendorRemovedFromSearchAndApi:
         assert list(post_by_num.context["vendors"]) == []
         assert "QA Vendor Alpha Ltd" not in post_by_num.content.decode()
 
-    def test_api_delete_routes_through_delete_vendor_service(self, client, procurement_world):
+    def test_api_delete_routes_through_delete_vendor_service(
+        self, client, procurement_world, super_admin_user
+    ):
         v = register_vendor_service(
             legal_name="API Delete Corp",
             tax_identification_number="TAX-APIDEL-01",
@@ -209,7 +211,12 @@ class TestBug019DeletedVendorRemovedFromSearchAndApi:
             address="12 Test Ave",
             created_by_user=procurement_world["exec"],
         )
+        # PROC_EXEC is denied API DELETE per docs/rbac_matrix.md (DEF-RBAC-D14)
         client.force_login(procurement_world["exec"])
+        assert client.delete(f"/api/v1/vendors/{v.id}/").status_code == 403
+
+        # SUPER_ADMIN deletes cleanly through delete_vendor_service
+        client.force_login(super_admin_user)
         resp = client.delete(f"/api/v1/vendors/{v.id}/")
         assert resp.status_code == 204
         assert not Vendor.objects.filter(pk=v.pk).exists()

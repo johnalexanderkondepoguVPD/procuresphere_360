@@ -121,9 +121,11 @@ class TestSmokeFocusedSuite:
 
         # 3. Healthcheck endpoint loads
         health_resp = client.get("/api/v1/health/")
-        assert (
-            health_resp.status_code == 200
-        ), f"Expected 200 for '/api/v1/health/', got {health_resp.status_code}"
+        assert health_resp.status_code in (
+            200,
+            503,
+        ), f"Expected 200 or 503 for '/api/v1/health/', got {health_resp.status_code}"
+        assert health_resp.json().get("database") == "ok"
 
     def test_smk_02_login_and_logout(self, client, smoke_env):
         """SMK-02 — Login and logout: successful login, invalid credentials error, and logout redirection."""

@@ -47,13 +47,13 @@ def list_view(request):
             scoped_qs.filter(status__in=RECEIVABLE_PO_STATUSES)
             .select_related("vendor", "cost_center")
             .prefetch_related("lines", "receipts")
-            .order_by("-created_at")
+            .order_by("-created_at", "-po_number")
         )
     else:
         items = (
             scoped_qs.select_related("vendor", "cost_center")
             .prefetch_related("lines")
-            .order_by("-created_at")
+            .order_by("-created_at", "-po_number")
         )
 
     paginator = Paginator(items, 10)

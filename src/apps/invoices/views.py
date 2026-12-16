@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -25,8 +26,10 @@ from apps.invoices.services import (
     run_3_way_match_service,
 )
 from apps.orders.models import PurchaseOrder
+from apps.orders.selectors import scope_purchase_orders_queryset
 from apps.receipts.models import GoodsReceipt
 from apps.vendors.models import Vendor
+from apps.vendors.selectors import scope_vendors_queryset
 
 from .selectors import scope_invoices_queryset
 
@@ -284,6 +287,8 @@ def validate_invoice_view(request, invoice_id):
         try:
             run_3_way_match_service(invoice=invoice, user=request.user)
             messages.success(request, f"Invoice {invoice.invoice_number} validated successfully.")
+        except Http404:
+            raise
         except Exception as e:
             messages.error(request, f"Validation failed: {str(e)}")
     return redirect("invoice_detail", invoice_id=invoice.id)
@@ -338,6 +343,8 @@ def resolve_exception_view(request, exception_id):
             )
             messages.success(request, f"Exception successfully {action.lower()}d.")
             return redirect("exceptions_list")
+        except Http404:
+            raise
         except Exception as e:
             messages.error(request, f"Error: {str(e)}")
             return redirect("exception_detail", exception_id=exception_id)
@@ -389,6 +396,8 @@ def pay_invoice_view(request, invoice_id):
             else:
                 err_msg = str(ve).strip("[]'\"")
             messages.error(request, f"Payment Validation Error: {err_msg}")
+        except Http404:
+            raise
         except Exception as e:
             messages.error(request, f"Error paying invoice: {str(e)}")
 
@@ -423,6 +432,8 @@ def approve_invoice_view(request, invoice_id):
             messages.error(
                 request, f"Approval Failed: {ve.message if hasattr(ve, 'message') else str(ve)}"
             )
+        except Http404:
+            raise
         except Exception as e:
             messages.error(request, f"Approval Error: {str(e)}")
     return redirect("invoice_detail", invoice_id=invoice.id)
@@ -457,6 +468,8 @@ def reject_invoice_view(request, invoice_id):
             messages.error(
                 request, f"Rejection Failed: {ve.message if hasattr(ve, 'message') else str(ve)}"
             )
+        except Http404:
+            raise
         except Exception as e:
             messages.error(request, f"Rejection Error: {str(e)}")
     return redirect("invoice_detail", invoice_id=invoice.id)
@@ -495,6 +508,8 @@ def request_correction_view(request, invoice_id):
                 request,
                 f"Correction Request Failed: {ve.message if hasattr(ve, 'message') else str(ve)}",
             )
+        except Http404:
+            raise
         except Exception as e:
             messages.error(request, f"Error: {str(e)}")
     return redirect("invoice_detail", invoice_id=invoice.id)
@@ -672,8 +687,18 @@ def create_invoice_view(request):
             )
 
         try:
-            vendor = get_object_or_404(Vendor, id=vendor_id)
-            po = get_object_or_404(PurchaseOrder, id=po_id)
+            vendor = get_object_or_404(
+                scope_vendors_queryset(Vendor.objects.all(), request.user), id=vendor_id
+            )
+            scoped_pos = scope_purchase_orders_queryset(PurchaseOrder.objects.all(), request.user)
+            if scoped_org:
+                scoped_pos = scoped_pos.filter(
+                    Q(cost_center__department__organization=scoped_org)
+                    | Q(requisition__department__organization=scoped_org)
+                    | Q(vendor__organization=scoped_org)
+                    | Q(cost_center__isnull=True, requisition__isnull=True, vendor=vendor)
+                )
+            po = get_object_or_404(scoped_pos, id=po_id)
 
             if po.vendor_id != vendor.id:
                 messages.error(
@@ -749,6 +774,8 @@ def create_invoice_view(request):
                 "pages/invoices/create.html",
                 {"vendors": vendors, "pos": pos, "form_data": form_data},
             )
+        except Http404:
+            raise
         except Exception as e:
             logger.exception("Unexpected error while creating supplier invoice")
             err_msg = str(e).strip("[]'\"")

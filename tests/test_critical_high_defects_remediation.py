@@ -345,6 +345,12 @@ def test_def_017_018_po_draft_only_modification_and_deletion(defect_test_data):
     res = client.patch(f"/api/v1/purchase-orders/{po.id}/", {"terms_and_conditions": "New Terms"})
     assert res.status_code == status.HTTP_400_BAD_REQUEST
 
+    # Procurement Executive cannot delete POs per docs/rbac_matrix.md (DEF-RBAC-D14)
+    res_del_exec = client.delete(f"/api/v1/purchase-orders/{po.id}/")
+    assert res_del_exec.status_code == status.HTTP_403_FORBIDDEN
+
+    # Super Admin attempting to delete an ISSUED PO receives 400 (draft-only deletion)
+    client.force_authenticate(user=defect_test_data["admin_user"])
     res = client.delete(f"/api/v1/purchase-orders/{po.id}/")
     assert res.status_code == status.HTTP_400_BAD_REQUEST
 
