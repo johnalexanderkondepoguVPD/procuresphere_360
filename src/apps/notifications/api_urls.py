@@ -229,7 +229,9 @@ class NotificationViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @action(detail=True, methods=["post"], url_path="mark-read")
+    @action(
+        detail=True, methods=["post"], url_path="mark-read", permission_classes=[IsAuthenticated]
+    )
     def mark_read(self, request, pk=None):
         """
         POST /api/v1/notifications/<uuid:pk>/mark-read/
@@ -247,7 +249,9 @@ class NotificationViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @action(detail=True, methods=["post"], url_path="mark-unread")
+    @action(
+        detail=True, methods=["post"], url_path="mark-unread", permission_classes=[IsAuthenticated]
+    )
     def mark_unread(self, request, pk=None):
         """
         POST /api/v1/notifications/<uuid:pk>/mark-unread/
@@ -265,7 +269,12 @@ class NotificationViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @action(detail=False, methods=["post"], url_path="mark-all-read")
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="mark-all-read",
+        permission_classes=[IsAuthenticated],
+    )
     def mark_all_read(self, request):
         """
         POST /api/v1/notifications/mark-all-read/
