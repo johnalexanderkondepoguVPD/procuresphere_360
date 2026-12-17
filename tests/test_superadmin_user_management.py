@@ -212,7 +212,7 @@ def test_user_create_modal_auto_credentials_email_and_active_switch(
     assert '<input type="hidden" name="send_welcome_email_present" value="1">' in content
     # Active User Account switch is checked by default
     assert (
-        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" checked>'
         in content
     )
 
@@ -303,7 +303,7 @@ def test_user_edit_enabling_and_disabling(superadmin_client, sample_roles_and_de
     assert res_get_enabled.status_code == 200
     content_enabled = res_get_enabled.content.decode("utf-8")
     assert (
-        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" checked>'
+        '<input type="checkbox" name="is_active" class="form-check-input" id="id_is_active" aria-label="Account active status" checked>'
         in content_enabled
     )
 

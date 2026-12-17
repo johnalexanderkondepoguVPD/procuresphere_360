@@ -31,6 +31,8 @@ CACHES = {
     }
 }
 
+SESSION_ENGINE = "apps.core.session_backend"
+
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 # Fast password hashing for tests

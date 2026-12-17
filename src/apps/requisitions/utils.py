@@ -1,17 +1,6 @@
 import os
 
 from django.conf import settings
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import (
-    HRFlowable,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
 
 
 def generate_supporting_document_pdf(attachment, file_path: str) -> str:
@@ -20,6 +9,18 @@ def generate_supporting_document_pdf(attachment, file_path: str) -> str:
     Ensures that any missing attachment file on disk is gracefully reconstructed with
     accurate requisition context and verification metadata.
     """
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import (
+        HRFlowable,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
 
     doc = SimpleDocTemplate(

@@ -164,18 +164,25 @@ def requester_dashboard_view(request):
 
         raise PermissionDenied("Permission Denied: Requester access required.")
 
-    my_prs = PurchaseRequisition.objects.filter(requester=user).prefetch_related(
-        "purchase_orders", "sourcing_events"
+    base_prs = PurchaseRequisition.objects.filter(requester=user)
+    pr_counts = base_prs.aggregate(
+        total=Count("id"),
+        pending=Count(
+            "id",
+            filter=Q(status__in=["SUBMITTED", "MANAGER_REVIEW", "BUDGET_REVIEW"]),
+        ),
+        approved=Count("id", filter=Q(status="APPROVED")),
     )
+    my_recent_prs = base_prs.prefetch_related("purchase_orders", "sourcing_events").order_by(
+        "-created_at"
+    )[:10]
     context = {
         "metrics": {
-            "total_my_prs": my_prs.count(),
-            "pending_prs": my_prs.filter(
-                status__in=["SUBMITTED", "MANAGER_REVIEW", "BUDGET_REVIEW"]
-            ).count(),
-            "approved_prs": my_prs.filter(status="APPROVED").count(),
+            "total_my_prs": pr_counts["total"] or 0,
+            "pending_prs": pr_counts["pending"] or 0,
+            "approved_prs": pr_counts["approved"] or 0,
         },
-        "my_recent_prs": my_prs.order_by("-created_at")[:10],
+        "my_recent_prs": my_recent_prs,
     }
     return render(request, "pages/dashboards/requester_dashboard.html", context)
 
@@ -244,7 +251,7 @@ def finance_dashboard_view(request):
 
     from apps.budgets.models import SpendLedger
     from apps.invoices.models import MatchException, SupplierInvoice
-    from apps.notifications.models import Notification
+    from apps.notifications.context_processors import notifications_processor
     from apps.organization.models import CostCenter, Department
 
     raw_dept = (
@@ -339,7 +346,7 @@ def finance_dashboard_view(request):
         .order_by("-updated_at")
     )
     from apps.approvals.models import ApprovalAction, ApprovalPolicy, ApprovalStep
-    from apps.approvals.services import evaluate_approval_chain
+    from apps.approvals.services import evaluate_approval_chain, load_active_policies_for_module
 
     user_approved_pr_ids = ApprovalAction.objects.filter(
         actor=request.user,
@@ -371,26 +378,26 @@ def finance_dashboard_view(request):
     committed_spend_qs = SpendLedger.objects.filter(entry_type=SpendLedger.ENTRY_COMMITMENT)
     actual_spend_qs = SpendLedger.objects.filter(entry_type=SpendLedger.ENTRY_ACTUAL)
 
-    # Apply organizational scoping before any chain evaluation
+    # Apply organizational scoping before any chain evaluation (all filters traverse ManyToOne FKs)
     if scoped_org:
         open_match_exceptions = open_match_exceptions.filter(
             Q(invoice__po__cost_center__department__organization=scoped_org)
             | Q(invoice__po__requisition__department__organization=scoped_org)
             | Q(invoice__vendor__organization=scoped_org)
-        ).distinct()
+        )
         open_budget_exceptions = open_budget_exceptions.filter(
             Q(department__organization=scoped_org)
             | Q(cost_center__department__organization=scoped_org)
-        ).distinct()
+        )
         pending_finance_prs = pending_finance_prs.filter(
             Q(department__organization=scoped_org)
             | Q(cost_center__department__organization=scoped_org)
-        ).distinct()
+        )
         ready_for_payment_qs = ready_for_payment_qs.filter(
             Q(po__cost_center__department__organization=scoped_org)
             | Q(po__requisition__department__organization=scoped_org)
             | Q(vendor__organization=scoped_org)
-        ).distinct()
+        )
         committed_spend_qs = committed_spend_qs.filter(
             budget__cost_center__department__organization=scoped_org
         )
@@ -409,20 +416,20 @@ def finance_dashboard_view(request):
     if selected_dept_id:
         open_budget_exceptions = open_budget_exceptions.filter(
             Q(department_id=selected_dept_id) | Q(cost_center__department_id=selected_dept_id)
-        ).distinct()
+        )
         pending_finance_prs = pending_finance_prs.filter(
             Q(department_id=selected_dept_id) | Q(cost_center__department_id=selected_dept_id)
-        ).distinct()
+        )
         open_match_exceptions = open_match_exceptions.filter(
             Q(invoice__po__cost_center__department_id=selected_dept_id)
             | Q(invoice__po__requisition__department_id=selected_dept_id)
             | Q(invoice__po__requisition__cost_center__department_id=selected_dept_id)
-        ).distinct()
+        )
         ready_for_payment_qs = ready_for_payment_qs.filter(
             Q(po__cost_center__department_id=selected_dept_id)
             | Q(po__requisition__department_id=selected_dept_id)
             | Q(po__requisition__cost_center__department_id=selected_dept_id)
-        ).distinct()
+        )
         committed_spend_qs = committed_spend_qs.filter(
             budget__cost_center__department_id=selected_dept_id
         )
@@ -436,10 +443,10 @@ def finance_dashboard_view(request):
         open_match_exceptions = open_match_exceptions.filter(
             Q(invoice__po__cost_center_id=selected_cc_id)
             | Q(invoice__po__requisition__cost_center_id=selected_cc_id)
-        ).distinct()
+        )
         ready_for_payment_qs = ready_for_payment_qs.filter(
             Q(po__cost_center_id=selected_cc_id) | Q(po__requisition__cost_center_id=selected_cc_id)
-        ).distinct()
+        )
         committed_spend_qs = committed_spend_qs.filter(budget__cost_center_id=selected_cc_id)
         actual_spend_qs = actual_spend_qs.filter(budget__cost_center_id=selected_cc_id)
 
@@ -451,7 +458,8 @@ def finance_dashboard_view(request):
     ).exists()
 
     if not has_finance_step:
-        pending_finance_prs = pending_finance_prs.none()
+        pending_pr_approvals_count = 0
+        pending_finance_prs_list = []
     else:
         candidate_prs = list(pending_finance_prs[:50])
         candidate_pr_ids = [cand.id for cand in candidate_prs]
@@ -468,6 +476,8 @@ def finance_dashboard_view(request):
                 .annotate(cnt=Count("id"))
                 .values_list("target_object_id", "cnt")
             }
+            preloaded_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
+            delegate_cache = {}
             for cand in candidate_prs:
                 cand_org = (
                     getattr(getattr(cand, "department", None), "organization", None)
@@ -484,17 +494,38 @@ def finance_dashboard_view(request):
                     department=cand.department,
                     cost_center=cand.cost_center,
                     organization=cand_org,
+                    preloaded_policies=preloaded_policies,
+                    delegate_cache=delegate_cache,
                 )
                 idx = step_counts.get(str(cand.id), 0)
                 if chain and idx < len(chain):
                     if chain[idx]["approver_role"].code == Role.FINANCE_AP:
                         finance_pr_ids.append(cand.id)
-            pending_finance_prs = pending_finance_prs.filter(id__in=finance_pr_ids)
+        if len(candidate_prs) < 50:
+            finance_id_set = set(finance_pr_ids)
+            matching_prs = [cand for cand in candidate_prs if cand.id in finance_id_set]
+            pending_pr_approvals_count = len(matching_prs)
+            pending_finance_prs_list = matching_prs[:10]
         else:
-            pending_finance_prs = pending_finance_prs.none()
+            filtered_prs = pending_finance_prs.filter(id__in=finance_pr_ids)
+            pending_pr_approvals_count = filtered_prs.count()
+            pending_finance_prs_list = list(filtered_prs[:10])
 
-    committed_spend = committed_spend_qs.aggregate(total=Sum("amount"))["total"] or 0
-    actual_spend = actual_spend_qs.aggregate(total=Sum("amount"))["total"] or 0
+    ledger_base = SpendLedger.objects.filter(
+        entry_type__in=[SpendLedger.ENTRY_COMMITMENT, SpendLedger.ENTRY_ACTUAL]
+    )
+    if scoped_org:
+        ledger_base = ledger_base.filter(budget__cost_center__department__organization=scoped_org)
+    if selected_dept_id:
+        ledger_base = ledger_base.filter(budget__cost_center__department_id=selected_dept_id)
+    if selected_cc_id:
+        ledger_base = ledger_base.filter(budget__cost_center_id=selected_cc_id)
+    spend_totals = ledger_base.aggregate(
+        committed=Sum("amount", filter=Q(entry_type=SpendLedger.ENTRY_COMMITMENT)),
+        actual=Sum("amount", filter=Q(entry_type=SpendLedger.ENTRY_ACTUAL)),
+    )
+    committed_spend = spend_totals["committed"] or 0
+    actual_spend = spend_totals["actual"] or 0
 
     user_org_name = (
         scoped_org.name
@@ -508,20 +539,27 @@ def finance_dashboard_view(request):
     exceptions_page = exceptions_paginator.get_page(page_num)
     total_pending_exceptions = exceptions_paginator.count
 
+    open_budget_exceptions_list = list(open_budget_exceptions[:10])
+    pending_budget_exceptions_count = (
+        len(open_budget_exceptions_list)
+        if len(open_budget_exceptions_list) < 10
+        else open_budget_exceptions.count()
+    )
+
     context = {
         "metrics": {
             "pending_match_exceptions": total_pending_exceptions,
-            "pending_budget_exceptions": open_budget_exceptions.count(),
-            "pending_pr_approvals": pending_finance_prs.count(),
+            "pending_budget_exceptions": pending_budget_exceptions_count,
+            "pending_pr_approvals": pending_pr_approvals_count,
             "ready_for_payment": ready_for_payment_qs.count(),
             "committed_spend": float(committed_spend),
             "actual_spend": float(actual_spend),
         },
         "open_match_exceptions": exceptions_page,
         "match_exceptions_page": exceptions_page,
-        "open_budget_exceptions": open_budget_exceptions[:10],
-        "pending_finance_prs": pending_finance_prs[:10],
-        "departments": departments,
+        "open_budget_exceptions": open_budget_exceptions_list,
+        "pending_finance_prs": pending_finance_prs_list,
+        "departments": list(departments),
         "cost_centers": filtered_cost_centers,
         "all_cost_centers": all_cost_centers,
         "selected_dept_id": selected_dept_id if selected_dept_obj else "",
@@ -529,9 +567,9 @@ def finance_dashboard_view(request):
         "selected_dept_obj": selected_dept_obj,
         "selected_cc_obj": selected_cc_obj,
         "user_org_name": user_org_name,
-        "unread_notifications_count": Notification.objects.filter(
-            recipient=request.user, is_read=False
-        ).count(),
+        "unread_notifications_count": notifications_processor(request)[
+            "unread_notifications_count"
+        ],
     }
     return render(request, "pages/dashboards/finance_dashboard.html", context)
 
@@ -551,7 +589,7 @@ def procurement_dashboard_view(request):
     from django.core.cache import cache
 
     from apps.core.cache import is_test_runtime
-    from apps.notifications.models import Notification
+    from apps.notifications.context_processors import notifications_processor
     from apps.sourcing.selectors import get_sourcing_dashboard_metrics
     from apps.sourcing.services import sync_all_event_windows
     from apps.vendors.selectors import get_governance_metrics, get_governance_vendor_queryset
@@ -568,49 +606,94 @@ def procurement_dashboard_view(request):
         if _proc_org and not getattr(user, "is_superuser", False)
         else Q()
     )
-    closing_soon = (
-        SourcingEvent.objects.filter(
-            _event_org_filter,
-            status=SourcingEvent.STATUS_BID_WINDOW,
-            bid_end_date__gt=now,
-            bid_end_date__lte=now + timezone.timedelta(days=3),
+    sourcing_metrics = get_sourcing_dashboard_metrics(user=user)
+    governance_metrics = get_governance_metrics()
+
+    if sourcing_metrics.get("closing_soon", 0) == 0:
+        closing_soon = []
+    else:
+        closing_soon = list(
+            SourcingEvent.objects.filter(
+                _event_org_filter,
+                status=SourcingEvent.STATUS_BID_WINDOW,
+                bid_end_date__gt=now,
+                bid_end_date__lte=now + timezone.timedelta(days=3),
+            )
+            .annotate(invite_count=Count("invitations"))
+            .order_by("bid_end_date")[:8]
         )
-        .annotate(invite_count=Count("invitations"))
-        .order_by("bid_end_date")[:8]
+
+    action_queue_count = (
+        sourcing_metrics.get("draft", 0)
+        + sourcing_metrics.get("awaiting_evaluation", 0)
+        + sourcing_metrics.get("awaiting_award", 0)
     )
-    action_queue = SourcingEvent.objects.filter(
-        _event_org_filter,
-        status__in=[
-            SourcingEvent.STATUS_DRAFT,
-            SourcingEvent.STATUS_TECHNICAL_REVIEW,
-            SourcingEvent.STATUS_COMMERCIAL_REVIEW,
-            SourcingEvent.STATUS_AWARD_APPROVAL,
-        ],
-    ).order_by("-updated_at")[:10]
-    attention_vendors = (
-        get_governance_vendor_queryset(user=request.user)
-        .filter(
-            Q(status=Vendor.STATUS_ON_HOLD)
-            | Q(latest_risk_level="HIGH")
-            | Q(latest_composite_score__lt=70)
+    if action_queue_count == 0:
+        action_queue = []
+    else:
+        action_queue = list(
+            SourcingEvent.objects.filter(
+                _event_org_filter,
+                status__in=[
+                    SourcingEvent.STATUS_DRAFT,
+                    SourcingEvent.STATUS_TECHNICAL_REVIEW,
+                    SourcingEvent.STATUS_COMMERCIAL_REVIEW,
+                    SourcingEvent.STATUS_AWARD_APPROVAL,
+                ],
+            ).order_by("-updated_at")[:10]
         )
-        .order_by("-updated_at")[:8]
-    )
-    awarded_without_po = (
-        SourcingEvent.objects.filter(_event_org_filter, status=SourcingEvent.STATUS_AWARDED)
-        .exclude(
-            purchase_orders__status__in=[
-                PurchaseOrder.STATUS_DRAFT,
-                PurchaseOrder.STATUS_APPROVAL,
-                PurchaseOrder.STATUS_ISSUED,
-                PurchaseOrder.STATUS_ACKNOWLEDGED,
-                PurchaseOrder.STATUS_PARTIAL_RECEIPT,
-                PurchaseOrder.STATUS_COMPLETED,
-            ]
+
+    if (
+        governance_metrics.get("on_hold", 0) == 0
+        and governance_metrics.get("high_risk", 0) == 0
+        and governance_metrics.get("performance_issues", 0) == 0
+    ):
+        attention_vendors = []
+    else:
+        attention_vendors = list(
+            get_governance_vendor_queryset(user=request.user)
+            .filter(
+                Q(status=Vendor.STATUS_ON_HOLD)
+                | Q(latest_risk_level="HIGH")
+                | Q(latest_composite_score__lt=70)
+            )
+            .order_by("-updated_at")[:8]
         )
-        .order_by("-updated_at")[:8]
-    )
-    avg_scorecard = VendorScorecard.objects.aggregate(avg=Avg("composite_score"))["avg"]
+
+    if sourcing_metrics.get("awarded", 0) == 0:
+        awarded_without_po = []
+    else:
+        awarded_without_po = list(
+            SourcingEvent.objects.filter(_event_org_filter, status=SourcingEvent.STATUS_AWARDED)
+            .exclude(
+                purchase_orders__status__in=[
+                    PurchaseOrder.STATUS_DRAFT,
+                    PurchaseOrder.STATUS_APPROVAL,
+                    PurchaseOrder.STATUS_ISSUED,
+                    PurchaseOrder.STATUS_ACKNOWLEDGED,
+                    PurchaseOrder.STATUS_PARTIAL_RECEIPT,
+                    PurchaseOrder.STATUS_COMPLETED,
+                ]
+            )
+            .order_by("-updated_at")[:8]
+        )
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import FloatField, IntegerField, Subquery, Value
+    from django.db.models.functions import Coalesce
+
+    def _subq_count(qs):
+        return Coalesce(
+            Subquery(
+                qs.order_by()
+                .annotate(_g=Value(1))
+                .values("_g")
+                .annotate(_c=Count("pk"))
+                .values("_c")[:1],
+                output_field=IntegerField(),
+            ),
+            Value(0),
+        )
+
     _prs_org_filter = (
         (
             Q(department__organization=_proc_org)
@@ -620,26 +703,52 @@ def procurement_dashboard_view(request):
         if _proc_org and not getattr(user, "is_superuser", False)
         else Q()
     )
-    ready_prs_count = PurchaseRequisition.objects.filter(
-        _prs_org_filter,
-        status=PurchaseRequisition.STATUS_APPROVED,
-    ).count()
+    avg_subq = Subquery(
+        VendorScorecard.objects.order_by()
+        .annotate(_g=Value(1))
+        .values("_g")
+        .annotate(_a=Avg("composite_score"))
+        .values("_a")[:1],
+        output_field=FloatField(),
+    )
+    kpis = (
+        ContentType.objects.order_by("id")
+        .values("id")
+        .annotate(
+            ready_prs_count=_subq_count(
+                PurchaseRequisition.objects.filter(
+                    _prs_org_filter,
+                    status=PurchaseRequisition.STATUS_APPROVED,
+                )
+            ),
+            open_pos=_subq_count(
+                PurchaseOrder.objects.filter(
+                    status__in=[
+                        PurchaseOrder.STATUS_ISSUED,
+                        PurchaseOrder.STATUS_ACKNOWLEDGED,
+                        PurchaseOrder.STATUS_PARTIAL_RECEIPT,
+                    ]
+                )
+            ),
+            pending_clarifications=_subq_count(
+                Clarification.objects.filter(status="PENDING").exclude(
+                    event__status__in=["AWARDED", "CANCELLED"]
+                )
+            ),
+            avg_scorecard=avg_subq,
+        )
+        .first()
+        or {}
+    )
+    avg_scorecard = kpis.get("avg_scorecard")
     context = {
-        "sourcing": get_sourcing_dashboard_metrics(user=user),
-        "governance": get_governance_metrics(),
-        "ready_prs_count": ready_prs_count,
-        "open_pos": PurchaseOrder.objects.filter(
-            status__in=[
-                PurchaseOrder.STATUS_ISSUED,
-                PurchaseOrder.STATUS_ACKNOWLEDGED,
-                PurchaseOrder.STATUS_PARTIAL_RECEIPT,
-            ]
-        ).count(),
-        "pending_clarifications": Clarification.objects.filter(status="PENDING")
-        .exclude(event__status__in=["AWARDED", "CANCELLED"])
-        .count(),
+        "sourcing": sourcing_metrics,
+        "governance": governance_metrics,
+        "ready_prs_count": kpis.get("ready_prs_count", 0),
+        "open_pos": kpis.get("open_pos", 0),
+        "pending_clarifications": kpis.get("pending_clarifications", 0),
         "avg_scorecard": round(float(avg_scorecard), 1) if avg_scorecard is not None else None,
-        "unread_notifications": Notification.objects.filter(recipient=user, is_read=False).count(),
+        "unread_notifications": notifications_processor(request)["unread_notifications_count"],
         "closing_soon": closing_soon,
         "action_queue": action_queue,
         "attention_vendors": attention_vendors,
@@ -690,31 +799,30 @@ def approver_dashboard_view(request):
         user_department.organization if user_department else None
     )
     if user_department:
+        from django.db.models import Subquery
+
         depts_with_approvers = Department.objects.filter(
             organization=user_org,
             users__role__code=Role.DEPT_APPROVER,
             users__is_active=True,
         ).exclude(id=user_department.id)
 
-        dept_prs = (
-            PurchaseRequisition.objects.filter(
-                Q(department=user_department)
-                | Q(cost_center__manager=user)
-                | (Q(department__organization=user_org) & ~Q(department__in=depts_with_approvers))
+        dept_prs = PurchaseRequisition.objects.filter(
+            Q(department=user_department)
+            | Q(cost_center__manager=user)
+            | (
+                Q(department__organization=user_org)
+                & ~Q(department_id__in=Subquery(depts_with_approvers.values("id")))
             )
-            .exclude(status=PurchaseRequisition.STATUS_DRAFT)
-            .distinct()
-        )
+        ).exclude(status=PurchaseRequisition.STATUS_DRAFT)
     elif user_org:
-        dept_prs = (
-            PurchaseRequisition.objects.filter(
-                Q(department__organization=user_org) | Q(cost_center__manager=user)
-            )
-            .exclude(status=PurchaseRequisition.STATUS_DRAFT)
-            .distinct()
-        )
+        dept_prs = PurchaseRequisition.objects.filter(
+            Q(department__organization=user_org) | Q(cost_center__manager=user)
+        ).exclude(status=PurchaseRequisition.STATUS_DRAFT)
     else:
         dept_prs = PurchaseRequisition.objects.none()
+
+    from django.db.models import Subquery as _Subquery
 
     from apps.approvals.models import ApprovalAction
 
@@ -724,14 +832,27 @@ def approver_dashboard_view(request):
         action__in=[ApprovalAction.ACTION_APPROVE, ApprovalAction.ACTION_REJECT],
     ).values_list("target_object_id", flat=True)
 
+    pending_statuses = ["SUBMITTED", "MANAGER_REVIEW", "BUDGET_REVIEW"]
     pending_prs_qs = (
-        dept_prs.filter(status__in=["SUBMITTED", "MANAGER_REVIEW", "BUDGET_REVIEW"])
-        .exclude(id__in=user_approved_pr_ids)
+        dept_prs.filter(status__in=pending_statuses)
+        .exclude(id__in=_Subquery(user_approved_pr_ids))
         .order_by("-updated_at")
         .prefetch_related("attachments")
     )
-    budget_overrun_qs = pending_prs_qs.filter(status=PurchaseRequisition.STATUS_BUDGET_REVIEW)
-    budget_overrun_count = budget_overrun_qs.count()
+    pr_metrics = dept_prs.aggregate(
+        total_prs_count=Count("id"),
+        approved_count=Count("id", filter=Q(status="APPROVED")),
+        pending_count=Count(
+            "id",
+            filter=Q(status__in=pending_statuses) & ~Q(id__in=_Subquery(user_approved_pr_ids)),
+        ),
+        budget_overrun_count=Count(
+            "id",
+            filter=Q(status=PurchaseRequisition.STATUS_BUDGET_REVIEW)
+            & ~Q(id__in=_Subquery(user_approved_pr_ids)),
+        ),
+    )
+    budget_overrun_count = pr_metrics["budget_overrun_count"] or 0
     has_budget_overrun = budget_overrun_count > 0
 
     now = timezone.now()
@@ -739,43 +860,45 @@ def approver_dashboard_view(request):
     user_org = getattr(user, "organization", None) or (
         user_department.organization if user_department else None
     )
-    period_filter = Q(start_date__lte=today_date, end_date__gte=today_date, is_closed=False)
-    if user_org:
-        has_open_period = FiscalPeriod.objects.filter(period_filter, organization=user_org).exists()
-    else:
-        has_open_period = FiscalPeriod.objects.filter(period_filter).exists()
-
     if user_department:
         dept_ccs = CostCenter.objects.filter(
             Q(department=user_department)
             | Q(manager=user)
-            | (Q(department__organization=user_org) & ~Q(department__in=depts_with_approvers))
-        ).distinct()
+            | (
+                Q(department__organization=user_org)
+                & ~Q(department_id__in=Subquery(depts_with_approvers.values("id")))
+            )
+        )
     elif user_org:
         dept_ccs = CostCenter.objects.filter(department__organization=user_org)
     else:
         dept_ccs = CostCenter.objects.filter(manager=user)
 
-    # Query active budgets directly for department cost centers (consistent with
-    # detail_view / validate_budget_availability_service) instead of binding to a
-    # single arbitrary FiscalPeriod.first().
-    budgets = list(
+    # Query active budgets directly for department cost centers (single query, current period preferred).
+    all_open_budgets = list(
         Budget.objects.filter(
             cost_center__in=dept_ccs,
-            fiscal_period__start_date__lte=today_date,
-            fiscal_period__end_date__gte=today_date,
             fiscal_period__is_closed=False,
-        )
+        ).select_related("fiscal_period")
     )
-    if not budgets:
-        budgets = list(
-            Budget.objects.filter(
-                cost_center__in=dept_ccs,
-                fiscal_period__is_closed=False,
-            )
-        )
-    if not has_open_period:
-        has_open_period = bool(budgets) or FiscalPeriod.objects.filter(is_closed=False).exists()
+    current_budgets = [
+        b
+        for b in all_open_budgets
+        if b.fiscal_period.start_date <= today_date <= b.fiscal_period.end_date
+    ]
+    budgets = current_budgets or all_open_budgets
+    if current_budgets:
+        has_open_period = True
+    else:
+        period_filter = Q(start_date__lte=today_date, end_date__gte=today_date, is_closed=False)
+        if user_org:
+            has_open_period = FiscalPeriod.objects.filter(
+                period_filter, organization=user_org
+            ).exists()
+        else:
+            has_open_period = FiscalPeriod.objects.filter(period_filter).exists()
+        if not has_open_period:
+            has_open_period = bool(budgets) or FiscalPeriod.objects.filter(is_closed=False).exists()
 
     raw_available_budget = sum((b.available_amount for b in budgets), Decimal("0.00"))
     available_budget = max(Decimal("0.00"), raw_available_budget)
@@ -784,7 +907,7 @@ def approver_dashboard_view(request):
     budget_overrun_amount = abs(raw_available_budget) if is_budget_overdrawn else Decimal("0.00")
 
     # Budget validation for pending PR queue to prevent unauthorized approval of over-budget or unfunded PRs
-    pending_list = list(pending_prs_qs[:10])
+    pending_list = list(pending_prs_qs[:10]) if (pr_metrics["pending_count"] or 0) > 0 else []
     cc_ids = [pr.cost_center_id for pr in pending_list if pr.cost_center_id]
     active_budgets = {}
     if cc_ids:
@@ -832,9 +955,9 @@ def approver_dashboard_view(request):
         "has_budget_overrun": has_budget_overrun,
         "budget_overrun_count": budget_overrun_count,
         "metrics": {
-            "total_prs_count": dept_prs.count(),
-            "pending_count": pending_prs_qs.count(),
-            "approved_count": dept_prs.filter(status="APPROVED").count(),
+            "total_prs_count": pr_metrics["total_prs_count"] or 0,
+            "pending_count": pr_metrics["pending_count"] or 0,
+            "approved_count": pr_metrics["approved_count"] or 0,
             "available_budget": float(available_budget),
             "is_budget_overdrawn": is_budget_overdrawn,
             "budget_overrun_amount": float(budget_overrun_amount),

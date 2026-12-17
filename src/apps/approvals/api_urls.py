@@ -193,7 +193,7 @@ class ApprovalStepSerializer(serializers.ModelSerializer):
 class ApprovalStepViewSet(viewsets.ModelViewSet):
     queryset = ApprovalStep.objects.select_related(
         "policy", "approver_role", "specific_approver"
-    ).all()
+    ).exclude(description__startswith="[ARCHIVED]")
     serializer_class = ApprovalStepSerializer
     permission_classes = [IsAuthenticated, CanManageApprovalPolicy]
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]

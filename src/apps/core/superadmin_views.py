@@ -2,7 +2,6 @@ import csv
 import json
 from functools import wraps
 
-import openpyxl
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -2691,6 +2690,7 @@ def audit_export_view(request):
         return response
 
     elif format_type == "xlsx":
+        import openpyxl
 
         response = HttpResponse(
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

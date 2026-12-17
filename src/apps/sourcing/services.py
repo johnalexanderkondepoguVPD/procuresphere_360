@@ -456,16 +456,30 @@ def sync_event_window_status(*, event: SourcingEvent, now=None) -> SourcingEvent
 
 def sync_all_event_windows(now=None) -> int:
     """Applies sync_event_window_status to every event whose window state may be stale."""
+    from django.db.models import Q
+
+    from apps.core.middleware import _request_context
+
+    req_id = getattr(_request_context, "request_id", None)
+    if req_id and getattr(_request_context, "synced_event_windows_req_id", None) == req_id:
+        return 0
+
     now = now or timezone.now()
-    due = SourcingEvent.objects.filter(
-        status=SourcingEvent.STATUS_PUBLISHED, bid_start_date__lte=now
-    ) | SourcingEvent.objects.filter(status=SourcingEvent.STATUS_BID_WINDOW, bid_end_date__lte=now)
+    due_ids = list(
+        SourcingEvent.objects.filter(
+            Q(status=SourcingEvent.STATUS_PUBLISHED, bid_start_date__lte=now)
+            | Q(status=SourcingEvent.STATUS_BID_WINDOW, bid_end_date__lte=now)
+        ).values_list("id", flat=True)
+    )
     changed = 0
-    for event in due:
-        before = event.status
-        sync_event_window_status(event=event, now=now)
-        if event.status != before:
-            changed += 1
+    if due_ids:
+        for event in SourcingEvent.objects.filter(id__in=due_ids):
+            before = event.status
+            sync_event_window_status(event=event, now=now)
+            if event.status != before:
+                changed += 1
+    if req_id:
+        _request_context.synced_event_windows_req_id = req_id
     return changed
 
 

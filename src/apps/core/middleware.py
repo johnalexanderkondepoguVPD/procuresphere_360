@@ -65,6 +65,7 @@ def clear_request_context():
     _request_context.request_id = None
     _request_context.client_ip = None
     _request_context.user = None
+    _request_context.synced_event_windows_req_id = None
 
 
 class RequestIDMiddleware:
@@ -84,6 +85,7 @@ class RequestIDMiddleware:
         )
         request.request_id = request_id
         _request_context.request_id = request_id
+        _request_context.synced_event_windows_req_id = None
 
         # Determine client IP address
         x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
@@ -101,6 +103,7 @@ class RequestIDMiddleware:
             _request_context.request_id = None
             _request_context.client_ip = None
             _request_context.user_agent = None
+            _request_context.synced_event_windows_req_id = None
         response["X-Request-ID"] = request_id
         response["Server"] = "ProcureSphere360"
         return response

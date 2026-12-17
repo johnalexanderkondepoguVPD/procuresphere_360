@@ -4,7 +4,6 @@ from django.shortcuts import redirect
 from django.urls import include, path, re_path
 from django.views.decorators.http import require_GET
 from django.views.generic.base import RedirectView
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.accounts.api_views import (
     SessionExitBeaconView,
@@ -43,6 +42,18 @@ from apps.vendors import views as vendors_views
 from .healthchecks import health, readyz
 
 
+def _spectacular_schema_view(request, *args, **kwargs):
+    from drf_spectacular.views import SpectacularAPIView
+
+    return SpectacularAPIView.as_view()(request, *args, **kwargs)
+
+
+def _spectacular_swagger_view(request, *args, **kwargs):
+    from drf_spectacular.views import SpectacularSwaggerView
+
+    return SpectacularSwaggerView.as_view(url_name="schema")(request, *args, **kwargs)
+
+
 @require_GET
 def api_schema_dispatch_view(request):
     """
@@ -54,8 +65,8 @@ def api_schema_dispatch_view(request):
     if format_param in ["json", "yaml"] or (
         "application/json" in accept_header and "text/html" not in accept_header
     ):
-        return SpectacularAPIView.as_view()(request)
-    return SpectacularSwaggerView.as_view(url_name="schema")(request)
+        return _spectacular_schema_view(request)
+    return _spectacular_swagger_view(request)
 
 
 @require_GET
@@ -245,14 +256,14 @@ urlpatterns = [
     path("api/v1/manager/", include("apps.core.manager_api_urls")),
     path("api/v1/", include("apps.core.dashboard_api_urls")),
     # OpenAPI Schema & Documentation
-    path("api/schema", SpectacularAPIView.as_view()),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs", SpectacularSwaggerView.as_view(url_name="schema")),
-    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    path("api/schema", _spectacular_schema_view),
+    path("api/schema/", _spectacular_schema_view, name="schema"),
+    path("api/docs", _spectacular_swagger_view),
+    path("api/docs/", _spectacular_swagger_view, name="swagger-ui"),
     path("api/v1/schema", api_schema_dispatch_view),
     path("api/v1/schema/", api_schema_dispatch_view, name="v1-schema"),
-    path("api/v1/docs", SpectacularSwaggerView.as_view(url_name="schema")),
-    path("api/v1/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="v1-swagger-ui"),
+    path("api/v1/docs", _spectacular_swagger_view),
+    path("api/v1/docs/", _spectacular_swagger_view, name="v1-swagger-ui"),
     # Catch-all for unknown /api/ routes ensuring consistent JSON error response
     re_path(r"^api/.*$", custom_api_404_view, name="api_not_found"),
     # Protected Media Serving (Audit-controlled access)
