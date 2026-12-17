@@ -1582,7 +1582,7 @@ def recommend_award_service(
 
 def _pending_decision(event: SourcingEvent) -> AwardDecision:
     decision = (
-        AwardDecision.objects.select_for_update()
+        AwardDecision.objects.select_for_update(of=("self",))
         .select_related("winning_bid__vendor")
         .filter(event=event, status=AwardDecision.STATUS_PENDING)
         .first()

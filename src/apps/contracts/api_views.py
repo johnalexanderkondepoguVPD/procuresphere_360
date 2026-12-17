@@ -70,6 +70,11 @@ class ContractViewSet(viewsets.ModelViewSet):
     serializer_class = ContractSerializer
     permission_classes = [IsAuthenticated, CanManageContract, CanViewContract]
 
+    def get_serializer_class(self):
+        if getattr(self, "action", None) == "amend":
+            return ContractAmendSerializer
+        return super().get_serializer_class()
+
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
         if getattr(self, "action", None) == "list":
@@ -272,12 +277,23 @@ class ContractViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        summary = request.data.get("amendment_summary")
+        summary = (
+            request.data.get("amendment_summary")
+            or request.data.get("summary")
+            or request.data.get("reason")
+            or request.data.get("title")
+        )
         value = request.data.get("contract_value")
         start_date = request.data.get("start_date")
         end_date = request.data.get("end_date")
 
-        if not summary or value in (None, "") or not start_date or not end_date:
+        if (
+            not summary
+            or not str(summary).strip()
+            or value in (None, "")
+            or not start_date
+            or not end_date
+        ):
             return Response(
                 {
                     "error": {
@@ -288,14 +304,39 @@ class ContractViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        amend_serializer = ContractAmendSerializer(
+            data={
+                "amendment_summary": str(summary).strip(),
+                "contract_value": value,
+                "start_date": start_date,
+                "end_date": end_date,
+            }
+        )
+        if not amend_serializer.is_valid():
+            return Response(
+                {
+                    "error": {
+                        "code": "INVALID_AMENDMENT",
+                        "message": _clean_error_message(
+                            next(iter(amend_serializer.errors.values()))[0]
+                            if isinstance(amend_serializer.errors, dict) and amend_serializer.errors
+                            else "Invalid contract amendment payload."
+                        ),
+                        "details": amend_serializer.errors,
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        validated = amend_serializer.validated_data
         try:
             version = create_contract_version_service(
                 contract=contract,
                 user=request.user,
-                amendment_summary=summary,
-                contract_value=value,
-                start_date=start_date,
-                end_date=end_date,
+                amendment_summary=validated["amendment_summary"],
+                contract_value=validated["contract_value"],
+                start_date=validated["start_date"],
+                end_date=validated["end_date"],
             )
             return Response(ContractVersionSerializer(version).data, status=status.HTTP_201_CREATED)
         except ValidationError as e:

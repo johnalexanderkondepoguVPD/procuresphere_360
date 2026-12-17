@@ -1,3 +1,4 @@
+import logging
 import os
 from decimal import Decimal
 
@@ -15,7 +16,7 @@ from apps.accounts.models import Role, User
 from apps.approvals.models import ApprovalAction
 from apps.approvals.services import process_approval_action_service
 from apps.budgets.models import Budget
-from apps.budgets.services import validate_budget_availability_service
+from apps.budgets.services import BudgetOverrunException, validate_budget_availability_service
 from apps.core.validators import validate_pr_attachment
 from apps.organization.models import CostCenter, Department
 from apps.requisitions.models import PRAttachment, PRLine, PurchaseRequisition
@@ -23,6 +24,16 @@ from apps.requisitions.services import (
     create_purchase_requisition_service,
     submit_purchase_requisition_service,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _clean_ui_error(exc: Exception) -> str:
+    if hasattr(exc, "messages") and exc.messages:
+        return str(exc.messages[0])
+    if hasattr(exc, "message") and exc.message:
+        return str(exc.message)
+    return str(exc).strip("[]'\"")
 
 
 def _resolve_requisition_layout(user, role_code):
@@ -372,8 +383,15 @@ def create_view(request):
                 )
 
             return redirect("requisition_detail", pk=pr.pk)
-        except Exception as e:
-            messages.error(request, f"Error creating requisition: {str(e)}")
+        except (ValidationError, BudgetOverrunException, ValueError) as ve:
+            messages.error(request, f"Error creating requisition: {_clean_ui_error(ve)}")
+            return redirect("requisition_create")
+        except Exception:
+            logger.exception("Unexpected error creating requisition")
+            messages.error(
+                request,
+                "An unexpected error occurred while creating the requisition. Please try again.",
+            )
             return redirect("requisition_create")
 
     # GET Request
@@ -601,8 +619,14 @@ def edit_view(request, pk):
 
             messages.success(request, f"Requisition {pr.pr_number} updated successfully.")
             return redirect("requisition_detail", pk=pr.pk)
-        except Exception as e:
-            messages.error(request, f"Error updating requisition: {str(e)}")
+        except (ValidationError, BudgetOverrunException, ValueError) as ve:
+            messages.error(request, f"Error updating requisition: {_clean_ui_error(ve)}")
+        except Exception:
+            logger.exception("Unexpected error updating requisition %s", pr.pk)
+            messages.error(
+                request,
+                "An unexpected error occurred while updating the requisition. Please try again.",
+            )
 
     # GET Request
     if getattr(request.user, "department", None):
@@ -1007,8 +1031,14 @@ def submit_view(request, pk):
             messages.success(
                 request, f"Requisition {pr.pr_number} submitted for approval successfully."
             )
-    except Exception as e:
-        messages.error(request, f"Error submitting requisition: {str(e)}")
+    except (ValidationError, BudgetOverrunException, ValueError) as ve:
+        messages.error(request, f"Error submitting requisition: {_clean_ui_error(ve)}")
+    except Exception:
+        logger.exception("Unexpected error submitting requisition %s", pr.pk)
+        messages.error(
+            request,
+            "An unexpected error occurred while submitting the requisition. Please try again.",
+        )
 
     return redirect("requisition_detail", pk=pr.pk)
 
@@ -1154,16 +1184,14 @@ def approve_view(request, pk):
                 target_object=pr, actor=request.user, action="APPROVED", comments=comments
             )
             messages.success(request, f"Requisition {pr.pr_number} approved successfully!")
-        except ValidationError as ve:
-            err_msg = (
-                ve.messages[0]
-                if hasattr(ve, "messages") and ve.messages
-                else (ve.message if hasattr(ve, "message") else str(ve).strip("[]'\""))
+        except (ValidationError, BudgetOverrunException, ValueError) as ve:
+            messages.error(request, f"Approval blocked: {_clean_ui_error(ve)}")
+        except Exception:
+            logger.exception("Unexpected error approving requisition %s", pr.pk)
+            messages.error(
+                request,
+                "An unexpected error occurred while approving the requisition. Please try again.",
             )
-            messages.error(request, f"Approval blocked: {err_msg}")
-        except Exception as e:
-            err_msg = str(e).strip("[]'\"")
-            messages.error(request, f"Approval error: {err_msg}")
     referer = request.META.get("HTTP_REFERER")
     if referer:
         return redirect(referer)
@@ -1274,8 +1302,14 @@ def reject_view(request, pk):
                 target_object=pr, actor=request.user, action="REJECTED", comments=comments
             )
             messages.success(request, f"Requisition {pr.pr_number} rejected.")
-        except Exception as e:
-            messages.error(request, f"Rejection error: {str(e)}")
+        except (ValidationError, BudgetOverrunException, ValueError) as ve:
+            messages.error(request, f"Rejection error: {_clean_ui_error(ve)}")
+        except Exception:
+            logger.exception("Unexpected error rejecting requisition %s", pr.pk)
+            messages.error(
+                request,
+                "An unexpected error occurred while rejecting the requisition. Please try again.",
+            )
     referer = request.META.get("HTTP_REFERER")
     if referer:
         return redirect(referer)
@@ -1334,8 +1368,14 @@ def cancel_view(request, pk):
                 )
 
             messages.success(request, f"Requisition {pr.pr_number} has been cancelled.")
-        except Exception as e:
-            messages.error(request, f"Error cancelling requisition: {str(e)}")
+        except (ValidationError, BudgetOverrunException, ValueError) as ve:
+            messages.error(request, f"Error cancelling requisition: {_clean_ui_error(ve)}")
+        except Exception:
+            logger.exception("Unexpected error cancelling requisition %s", pr.pk)
+            messages.error(
+                request,
+                "An unexpected error occurred while cancelling the requisition. Please try again.",
+            )
 
         return redirect("requisition_detail", pk=pr.pk)
 

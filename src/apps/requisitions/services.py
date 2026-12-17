@@ -195,7 +195,7 @@ def submit_purchase_requisition_service(
     3. Transitions PR status to SUBMITTED / MANAGER_REVIEW.
     """
     requisition = (
-        PurchaseRequisition.objects.select_for_update()
+        PurchaseRequisition.objects.select_for_update(of=("self",))
         .select_related(
             "requester",
             "requester__organization",
@@ -384,7 +384,7 @@ def approve_purchase_requisition_service(
         PurchaseRequisition.STATUS_BUDGET_REVIEW,
     ]
     requisition = (
-        PurchaseRequisition.objects.select_for_update()
+        PurchaseRequisition.objects.select_for_update(of=("self",))
         .select_related(
             "requester",
             "requester__organization",
@@ -748,7 +748,7 @@ def reject_purchase_requisition_service(
         PurchaseRequisition.STATUS_MANAGER_REVIEW,
         PurchaseRequisition.STATUS_BUDGET_REVIEW,
     ]
-    requisition = PurchaseRequisition.objects.select_for_update().get(id=requisition.id)
+    requisition = PurchaseRequisition.objects.select_for_update(of=("self",)).get(id=requisition.id)
     if requisition.status not in allowed_statuses:
         raise ValidationError(f"Cannot reject requisition in status '{requisition.status}'.")
 

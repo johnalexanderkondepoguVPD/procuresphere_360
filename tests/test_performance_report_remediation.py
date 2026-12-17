@@ -630,7 +630,8 @@ def test_perf_def_011_requisitions_and_orders_list_payloads(procurement_world, a
     assert len(pr_ctx) <= 6
     pr_items = pr_resp.json()["results"]
     assert len(pr_items) >= 20
-    assert "lines" not in pr_items[0]
+    assert len(pr_items[0]["lines"]) == 3
+    assert "approval_actions" not in pr_items[0]
     assert pr_items[0]["lines_count"] == 3
 
     with CaptureQueriesContext(connection) as po_ctx:
@@ -639,7 +640,7 @@ def test_perf_def_011_requisitions_and_orders_list_payloads(procurement_world, a
     assert len(po_ctx) <= 6
     po_items = po_resp.json()["results"]
     assert len(po_items) >= 20
-    assert "lines" not in po_items[0]
+    assert len(po_items[0]["lines"]) == 3
     assert "amendments" not in po_items[0]
     assert po_items[0]["lines_count"] == 3
 

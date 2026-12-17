@@ -579,9 +579,8 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
 
 
 class PurchaseOrderListSerializer(PurchaseOrderSerializer):
-    """Lightweight list serializer omitting nested arrays (available via detail endpoint)."""
+    """Lightweight list serializer retaining prefetched lines while omitting heavier nested arrays (available via detail endpoint)."""
 
-    lines = None
     amendments = None
     delivery_schedules = None
     invoices = None
@@ -590,7 +589,7 @@ class PurchaseOrderListSerializer(PurchaseOrderSerializer):
         fields = [
             f
             for f in PurchaseOrderSerializer.Meta.fields
-            if f not in ("lines", "amendments", "delivery_schedules", "invoices")
+            if f not in ("amendments", "delivery_schedules", "invoices")
         ]
 
 
@@ -894,7 +893,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             _amendments_count=Coalesce(amd_count_sq, Value(0)),
             _latest_amendment_reason=amd_reason_sq,
             _latest_amendment_date=amd_date_sq,
-        )
+        ).prefetch_related("lines")
 
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request):
