@@ -198,60 +198,17 @@ class GoodsReceiptSerializer(serializers.ModelSerializer):
                             }
                         )
 
-                raw_acc = item.get("quantity_accepted")
-                if raw_acc is not None and str(raw_acc).strip() != "":
-                    try:
-                        qty_acc = Decimal(str(raw_acc))
-                    except (TypeError, ValueError, ArithmeticError, Exception):
-                        raise serializers.ValidationError(
-                            {
-                                "lines": [
-                                    f"Quantity accepted must be a valid numeric value for line {idx + 1}."
-                                ]
-                            }
-                        )
-                    if qty_acc < Decimal("0.00"):
-                        raise serializers.ValidationError(
-                            {"lines": [f"Quantity accepted cannot be negative for line {idx + 1}."]}
-                        )
-                    if qty_acc > qty_recv:
-                        raise serializers.ValidationError(
-                            {
-                                "lines": [
-                                    f"Quantity accepted ({qty_acc}) cannot exceed quantity received ({qty_recv}) for line {idx + 1}."
-                                ]
-                            }
-                        )
-                else:
-                    qty_acc = qty_recv
+                from apps.receipts.services import resolve_receipt_line_quantities
 
-                raw_rej = item.get("quantity_rejected") or item.get("rejected")
-                if raw_rej is not None and str(raw_rej).strip() != "":
-                    try:
-                        qty_rej = Decimal(str(raw_rej))
-                    except (TypeError, ValueError, ArithmeticError, Exception):
-                        raise serializers.ValidationError(
-                            {
-                                "lines": [
-                                    f"Quantity rejected must be a valid numeric value for line {idx + 1}."
-                                ]
-                            }
-                        )
-                    if qty_rej < Decimal("0.00"):
-                        raise serializers.ValidationError(
-                            {"lines": [f"Quantity rejected cannot be negative for line {idx + 1}."]}
-                        )
-                else:
-                    qty_rej = qty_recv - qty_acc
-
-                if qty_acc + qty_rej > qty_recv:
-                    raise serializers.ValidationError(
-                        {
-                            "lines": [
-                                f"Accepted quantity ({qty_acc}) plus rejected quantity ({qty_rej}) cannot exceed received quantity ({qty_recv}) for line {idx + 1}."
-                            ]
-                        }
+                try:
+                    qty_acc, qty_rej = resolve_receipt_line_quantities(
+                        item=item,
+                        qty_received=qty_recv,
+                        item_label=f"line {idx + 1}",
                     )
+                except ValidationError as exc:
+                    msg = exc.messages if hasattr(exc, "messages") else [str(exc)]
+                    raise serializers.ValidationError({"lines": msg})
 
                 rej_reason = (
                     item.get("rejection_reason") or item.get("reason") or item.get("notes") or ""

@@ -887,11 +887,18 @@ def allowed_governance_transitions(vendor: Vendor, user: User) -> list:
 
     checks = {"operate": can_operate_governance(user), "suspend": can_suspend_vendor(user)}
 
-    return [
+    transitions = [
         to_status
         for (from_status, to_status), capability in VENDOR_GOVERNANCE_TRANSITIONS.items()
         if from_status == vendor.status and checks[capability]
     ]
+    if (
+        vendor.status in (Vendor.STATUS_DRAFT, Vendor.STATUS_CHANGES_REQUIRED)
+        and getattr(user, "vendor_id", None) == vendor.id
+        and Vendor.STATUS_SUBMITTED not in transitions
+    ):
+        transitions.append(Vendor.STATUS_SUBMITTED)
+    return transitions
 
 
 @transaction.atomic

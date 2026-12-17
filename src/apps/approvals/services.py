@@ -252,6 +252,7 @@ def evaluate_approval_chain(
             .prefetch_related(
                 "departments", "cost_centers", "steps__approver_role", "steps__specific_approver"
             )
+            .order_by("created_at", "id")
         )
 
         if organization:
