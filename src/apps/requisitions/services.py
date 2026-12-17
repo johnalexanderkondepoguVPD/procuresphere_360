@@ -172,6 +172,18 @@ def create_purchase_requisition_service(
     return pr
 
 
+def resolve_requisition_organization(requisition: PurchaseRequisition):
+    """Resolve the effective organization for a PurchaseRequisition consistently across preview and execution."""
+    dept = getattr(requisition, "department", None)
+    if dept and getattr(dept, "organization", None):
+        return dept.organization
+    cc = getattr(requisition, "cost_center", None)
+    if cc and getattr(cc, "department", None) and getattr(cc.department, "organization", None):
+        return cc.department.organization
+    requester = getattr(requisition, "requester", None)
+    return getattr(requester, "effective_organization", None) if requester else None
+
+
 @transaction.atomic
 def submit_purchase_requisition_service(
     *, requisition: PurchaseRequisition, user: User, allow_budget_exception: bool = False
@@ -210,15 +222,7 @@ def submit_purchase_requisition_service(
         raise ValidationError("Requisition total amount must be greater than zero.")
 
     # Evaluate approval policy (PR-08 fail-closed on missing policy)
-    req_org = (
-        requisition.department.organization
-        if requisition.department and requisition.department.organization
-        else (
-            requisition.cost_center.department.organization
-            if requisition.cost_center and requisition.cost_center.department
-            else getattr(requisition.requester, "effective_organization", None)
-        )
-    )
+    req_org = resolve_requisition_organization(requisition)
     preloaded_pr_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
     delegate_cache = {}
     chain = evaluate_approval_chain(
@@ -488,15 +492,7 @@ def approve_purchase_requisition_service(
         return requisition
 
     # Evaluate approval chain for this requisition
-    req_org = (
-        requisition.department.organization
-        if requisition.department and requisition.department.organization
-        else (
-            requisition.cost_center.department.organization
-            if requisition.cost_center and requisition.cost_center.department
-            else getattr(requisition.requester, "effective_organization", None)
-        )
-    )
+    req_org = resolve_requisition_organization(requisition)
     preloaded_pr_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
     delegate_cache = {}
     chain = evaluate_approval_chain(

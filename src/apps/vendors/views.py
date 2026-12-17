@@ -53,6 +53,9 @@ from .services import (
 PAGE_SIZE = 20
 
 TRANSITION_LABELS = {
+    Vendor.STATUS_DRAFT: ("Return to Draft", "secondary"),
+    Vendor.STATUS_SUBMITTED: ("Submit for KYC review", "primary"),
+    Vendor.STATUS_KYC_REVIEW: ("Start KYC review", "info"),
     Vendor.STATUS_ON_HOLD: ("Place on hold", "warning"),
     Vendor.STATUS_ACTIVE: ("Release / reinstate to Active", "success"),
     Vendor.STATUS_SUSPENDED: ("Suspend / blacklist", "danger"),
@@ -371,10 +374,11 @@ def _redirect_detail(vendor, anchor="", section=""):
 
 
 def _page_transitions(vendor, user):
-    return [
-        {"status": s, "label": TRANSITION_LABELS[s][0], "tone": TRANSITION_LABELS[s][1]}
-        for s in allowed_governance_transitions(vendor, user)
-    ]
+    transitions = []
+    for s in allowed_governance_transitions(vendor, user):
+        label, tone = TRANSITION_LABELS.get(s, (s.replace("_", " ").title(), "secondary"))
+        transitions.append({"status": s, "label": label, "tone": tone})
+    return transitions
 
 
 def _vendor_awards(vendor, limit=20):

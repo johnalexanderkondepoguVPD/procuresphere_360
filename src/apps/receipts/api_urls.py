@@ -439,6 +439,14 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
 
         return qs
 
+    def _has_completed_inspection(self, receipt) -> bool:
+        lines = list(receipt.lines.select_related("inspection").all())
+        if not lines:
+            return False
+        if receipt.overall_inspection_status == "PASSED":
+            return True
+        return all(getattr(line, "inspection", None) is not None for line in lines)
+
     @action(detail=True, methods=["post"], url_path="inspect")
     def inspect(self, request, pk=None):
         receipt = self.get_object()
@@ -447,17 +455,56 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
             or request.data.get("inspection_items")
             or request.data.get("lines")
         )
+        if (
+            not raw_items
+            and isinstance(request.data, dict)
+            and any(
+                k in request.data
+                for k in (
+                    "passed",
+                    "accepted_quantity",
+                    "rejected_quantity",
+                    "inspection_notes",
+                    "notes",
+                    "rejection_reason",
+                )
+            )
+        ):
+            raw_items = [request.data]
         lines = list(receipt.lines.all())
         if not raw_items:
-            raw_items = [
-                {
-                    "receipt_line_id": line.id,
-                    "passed": True,
-                    "rejected_quantity": Decimal("0.00"),
-                    "inspection_notes": "Inspection PASSED",
-                }
-                for line in lines
-            ]
+            raw_items = []
+            for line in lines:
+                existing_rejected = line.quantity_rejected or Decimal("0.00")
+                if existing_rejected > Decimal("0.00"):
+                    latest_rej = getattr(line, "latest_rejection", None)
+                    existing_reason = (
+                        latest_rej.rejection_reason
+                        if latest_rej and latest_rej.rejection_reason
+                        else (line.notes or "Partial quality rejection recorded on receipt")
+                    )
+                    raw_items.append(
+                        {
+                            "receipt_line_id": line.id,
+                            "passed": False,
+                            "rejected_quantity": existing_rejected,
+                            "accepted_quantity": line.quantity_accepted,
+                            "rejection_reason": existing_reason,
+                            "inspection_notes": (
+                                line.notes
+                                or f"Inspection recorded: {line.quantity_accepted} accepted, {existing_rejected} rejected"
+                            ),
+                        }
+                    )
+                else:
+                    raw_items.append(
+                        {
+                            "receipt_line_id": line.id,
+                            "passed": True,
+                            "rejected_quantity": Decimal("0.00"),
+                            "inspection_notes": "Inspection PASSED",
+                        }
+                    )
         else:
             allowed_keys = {
                 "receipt_line_id",
@@ -465,6 +512,7 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
                 "passed",
                 "rejected_quantity",
                 "accepted_quantity",
+                "rejection_reason",
                 "inspection_notes",
                 "notes",
             }
@@ -529,7 +577,7 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="handoff")
     def handoff(self, request, pk=None):
         receipt = self.get_object()
-        if receipt.overall_inspection_status != "PASSED":
+        if not self._has_completed_inspection(receipt):
             return Response(
                 {
                     "error": {
@@ -571,7 +619,7 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="confirm")
     def confirm(self, request, pk=None):
         receipt = self.get_object()
-        if receipt.overall_inspection_status != "PASSED":
+        if not self._has_completed_inspection(receipt):
             return Response(
                 {
                     "error": {

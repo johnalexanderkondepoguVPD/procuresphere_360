@@ -1173,15 +1173,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             reject_purchase_order_service, po=po, approver=request.user, reason=reason
         )
 
-    @action(detail=True, methods=["post"], url_path="vendor-reject")
-    def vendor_reject(self, request, pk=None):
-        """Vendor rejects an ISSUED purchase order with a mandatory reason."""
-        po = PurchaseOrder.objects.filter(pk=pk).first()
-        if not po:
-            return Response(
-                {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{pk}' not found."}},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+    def _validate_vendor_issued_po_action(self, request, po, verb: str):
         is_vendor = (
             getattr(request.user, "is_vendor", False)
             or getattr(request.user, "role_code", None) == Role.VENDOR_USER
@@ -1191,7 +1183,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 {
                     "error": {
                         "code": "PERMISSION_DENIED",
-                        "message": "Only the assigned vendor user can reject this purchase order.",
+                        "message": f"Only the assigned vendor user can {verb} this purchase order.",
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -1205,21 +1197,49 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                     {
                         "error": {
                             "code": "PERMISSION_DENIED",
-                            "message": "You can only reject purchase orders issued to your vendor.",
+                            "message": f"You can only {verb} purchase orders issued to your vendor.",
                         }
                     },
                     status=status.HTTP_403_FORBIDDEN,
                 )
             if po.status != PurchaseOrder.STATUS_ISSUED and not request.user.is_superuser:
+                if po.status in (
+                    PurchaseOrder.STATUS_DRAFT,
+                    PurchaseOrder.STATUS_APPROVAL,
+                    PurchaseOrder.STATUS_APPROVED,
+                ):
+                    return Response(
+                        {
+                            "error": {
+                                "code": "PERMISSION_DENIED",
+                                "message": f"Cannot {verb} Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
+                            }
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
                 return Response(
                     {
                         "error": {
-                            "code": "PERMISSION_DENIED",
-                            "message": f"Cannot reject Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
+                            "code": "INVALID_STATE",
+                            "message": f"Cannot {verb} Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
                         }
                     },
-                    status=status.HTTP_403_FORBIDDEN,
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
+        return None
+
+    @action(detail=True, methods=["post"], url_path="vendor-reject")
+    def vendor_reject(self, request, pk=None):
+        """Vendor rejects an ISSUED purchase order with a mandatory reason."""
+        po = PurchaseOrder.objects.filter(pk=pk).first()
+        if not po:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{pk}' not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        err_resp = self._validate_vendor_issued_po_action(request, po, "reject")
+        if err_resp:
+            return err_resp
         reason = str(request.data.get("reason", "")).strip()
         if not reason:
             return Response(
@@ -1246,44 +1266,9 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{pk}' not found."}},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        is_vendor = (
-            getattr(request.user, "is_vendor", False)
-            or getattr(request.user, "role_code", None) == Role.VENDOR_USER
-        )
-        if not is_vendor and not request.user.is_superuser:
-            return Response(
-                {
-                    "error": {
-                        "code": "PERMISSION_DENIED",
-                        "message": "Only the assigned vendor user can acknowledge this purchase order.",
-                    }
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        if is_vendor:
-            user_vendor_id = getattr(request.user, "vendor_id", None)
-            if (
-                not user_vendor_id or user_vendor_id != po.vendor_id
-            ) and not request.user.is_superuser:
-                return Response(
-                    {
-                        "error": {
-                            "code": "PERMISSION_DENIED",
-                            "message": "You can only acknowledge purchase orders issued to your vendor.",
-                        }
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            if po.status != PurchaseOrder.STATUS_ISSUED and not request.user.is_superuser:
-                return Response(
-                    {
-                        "error": {
-                            "code": "PERMISSION_DENIED",
-                            "message": f"Cannot acknowledge Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
-                        }
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+        err_resp = self._validate_vendor_issued_po_action(request, po, "acknowledge")
+        if err_resp:
+            return err_resp
         notes = request.data.get("acknowledgement_notes", request.data.get("notes", ""))
         try:
             updated_po = acknowledge_purchase_order_service(

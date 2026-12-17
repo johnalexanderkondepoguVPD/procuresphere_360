@@ -858,6 +858,10 @@ VENDOR_GOVERNANCE_TRANSITIONS = {
     # Suspended Transitions
     (Vendor.STATUS_SUSPENDED, Vendor.STATUS_ACTIVE): "suspend",
     (Vendor.STATUS_SUSPENDED, Vendor.STATUS_ON_HOLD): "suspend",
+    # Onboarding & KYC Review
+    (Vendor.STATUS_DRAFT, Vendor.STATUS_SUBMITTED): "operate",
+    (Vendor.STATUS_CHANGES_REQUIRED, Vendor.STATUS_SUBMITTED): "operate",
+    (Vendor.STATUS_SUBMITTED, Vendor.STATUS_KYC_REVIEW): "operate",
     # KYC Review & Changes Required
     (Vendor.STATUS_SUBMITTED, Vendor.STATUS_REJECTED): "operate",
     (Vendor.STATUS_KYC_REVIEW, Vendor.STATUS_REJECTED): "operate",
