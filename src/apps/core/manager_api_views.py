@@ -1,12 +1,17 @@
 import hashlib
+import logging
 from collections import defaultdict
 from decimal import Decimal
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -24,6 +29,8 @@ from apps.requisitions.models import PurchaseRequisition
 from apps.scorecards.models import VendorScorecard
 from apps.sourcing.models import SourcingEvent
 from apps.vendors.models import Vendor, VendorRiskRecord
+
+logger = logging.getLogger(__name__)
 
 
 def get_user_org(user):
@@ -2669,8 +2676,6 @@ class ManagerApprovalActionAPIView(APIView):
 
         try:
             if item_type == "PR":
-                from django.core.exceptions import ValidationError as DjangoValidationError
-
                 from apps.requisitions.services import (
                     approve_purchase_requisition_service,
                     reject_purchase_requisition_service,
@@ -2897,16 +2902,51 @@ class ManagerApprovalActionAPIView(APIView):
             PurchaseRequisition.DoesNotExist,
             POAmendment.DoesNotExist,
             PurchaseOrder.DoesNotExist,
-            ValueError,
         ):
             return Response(
                 {"error": f"Target {item_type} record with ID {item_id} not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        except Exception as e:
+        except (DjangoPermissionDenied, DRFPermissionDenied) as pe:
             return Response(
-                {"error": str(e)},
-                status=status.HTTP_400_BAD_REQUEST,
+                {"error": str(pe)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        except (DjangoValidationError, DRFValidationError, ValueError) as ve:
+            if isinstance(ve, ValueError) and (
+                "badly formed hexadecimal UUID" in str(ve) or "is not a valid UUID" in str(ve)
+            ):
+                return Response(
+                    {"error": f"Target {item_type} record with ID {item_id} not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            err_msg = (
+                ve.messages[0]
+                if hasattr(ve, "messages") and ve.messages
+                else str(ve).strip("[]'\"")
+            )
+            is_perm = any(
+                k in err_msg
+                for k in [
+                    "Permission Denied",
+                    "Access Denied",
+                    "not authorized",
+                    "Segregation",
+                ]
+            )
+            return Response(
+                {"error": err_msg},
+                status=(status.HTTP_403_FORBIDDEN if is_perm else status.HTTP_400_BAD_REQUEST),
+            )
+        except Exception:
+            logger.exception(
+                "Unexpected error executing manager approval action (%s:%s)", item_type, item_id
+            )
+            return Response(
+                {
+                    "error": "An unexpected server error occurred while processing this approval action."
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
 

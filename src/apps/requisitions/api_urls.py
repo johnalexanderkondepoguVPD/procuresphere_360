@@ -1,5 +1,9 @@
+import logging
 from decimal import Decimal
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -11,8 +15,34 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts.models import Role, User
 from apps.audit.permissions import AuditorReadOnlyPermission
+from apps.budgets.services import BudgetOverrunException
 
 from .models import PRAttachment, PRLine, PurchaseRequisition
+
+logger = logging.getLogger(__name__)
+
+
+def _extract_validation_error_payload(exc):
+    if hasattr(exc, "messages") and exc.messages:
+        msg = str(exc.messages[0])
+        details = exc.messages
+    elif hasattr(exc, "message") and exc.message:
+        msg = str(exc.message)
+        details = msg
+    else:
+        msg = str(exc)
+        if (msg.startswith("['") and msg.endswith("']")) or (
+            msg.startswith('["') and msg.endswith('"]')
+        ):
+            msg = msg[2:-2]
+        details = msg
+    return {
+        "error": {
+            "code": "VALIDATION_ERROR",
+            "message": msg,
+            "details": details,
+        }
+    }
 
 
 class PRLineSerializer(serializers.ModelSerializer):
@@ -504,6 +534,7 @@ class PurchaseRequisitionDropdownSerializer(serializers.ModelSerializer):
 class PurchaseRequisitionListSerializer(serializers.ModelSerializer):
     requester_email = serializers.CharField(source="requester.email", read_only=True)
     department_name = serializers.CharField(source="department.name", read_only=True)
+    lines = PRLineSerializer(many=True, read_only=True)
     lines_count = serializers.IntegerField(read_only=True, default=0)
     attachments_count = serializers.IntegerField(read_only=True, default=0)
 
@@ -522,6 +553,7 @@ class PurchaseRequisitionListSerializer(serializers.ModelSerializer):
             "requested_delivery_date",
             "total_amount",
             "status",
+            "lines",
             "lines_count",
             "attachments_count",
             "created_at",
@@ -753,7 +785,7 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
                 qs = qs.annotate(
                     lines_count=Coalesce(lines_sq, Value(0)),
                     attachments_count=Coalesce(att_sq, Value(0)),
-                )
+                ).prefetch_related("lines")
             else:
                 qs = qs.prefetch_related("lines", "attachments")
         else:
@@ -856,16 +888,28 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
 
         try:
             updated_pr = submit_purchase_requisition_service(requisition=pr, user=request.user)
-        except Exception as e:
+        except (permissions.exceptions.PermissionDenied, DjangoPermissionDenied):
+            raise
+        except (
+            DjangoValidationError,
+            serializers.ValidationError,
+            BudgetOverrunException,
+            ValueError,
+        ) as e:
+            return Response(
+                _extract_validation_error_payload(e),
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception:
+            logger.exception("Unexpected error submitting requisition %s", pr.id)
             return Response(
                 {
                     "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": str(e),
-                        "details": e.messages if hasattr(e, "messages") else str(e),
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred while submitting the requisition.",
                     }
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
         if hasattr(pr, "_prefetched_objects_cache") and not hasattr(
             updated_pr, "_prefetched_objects_cache"
@@ -937,16 +981,28 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
             updated_pr = approve_purchase_requisition_service(
                 requisition=pr, approver=user, comments=comments
             )
-        except Exception as e:
+        except (permissions.exceptions.PermissionDenied, DjangoPermissionDenied):
+            raise
+        except (
+            DjangoValidationError,
+            serializers.ValidationError,
+            BudgetOverrunException,
+            ValueError,
+        ) as e:
+            return Response(
+                _extract_validation_error_payload(e),
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception:
+            logger.exception("Unexpected error approving requisition %s", pr.id)
             return Response(
                 {
                     "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": str(e),
-                        "details": e.messages if hasattr(e, "messages") else str(e),
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred while approving the requisition.",
                     }
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
         if hasattr(pr, "_prefetched_objects_cache") and not hasattr(
             updated_pr, "_prefetched_objects_cache"
@@ -1030,21 +1086,35 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
             )
         from apps.requisitions.services import release_budget_reservation_service
 
-        previous_status = pr.status
-        pr.status = PurchaseRequisition.STATUS_CANCELLED
-        pr.save(update_fields=["status", "updated_at"])
-        release_budget_reservation_service(requisition=pr, user=user, reason="PR cancelled by user")
+        with transaction.atomic():
+            pr = PurchaseRequisition.objects.select_for_update(of=("self",)).get(id=pr.id)
+            if pr.status in [
+                PurchaseRequisition.STATUS_PO_ISSUED,
+                PurchaseRequisition.STATUS_CANCELLED,
+                PurchaseRequisition.STATUS_SOURCING,
+                PurchaseRequisition.STATUS_REJECTED,
+            ]:
+                raise serializers.ValidationError(
+                    {"status": f"Cannot cancel requisition in '{pr.status}' status."}
+                )
 
-        from apps.audit.models import AuditLog
+            previous_status = pr.status
+            pr.status = PurchaseRequisition.STATUS_CANCELLED
+            pr.save(update_fields=["status", "updated_at"])
+            release_budget_reservation_service(
+                requisition=pr, user=user, reason="PR cancelled by user"
+            )
 
-        AuditLog.objects.create(
-            actor=user if user and user.is_authenticated else None,
-            action=AuditLog.ACTION_UPDATE,
-            target_model="PurchaseRequisition",
-            target_object_id=str(pr.id),
-            previous_state={"status": previous_status},
-            new_state={"status": PurchaseRequisition.STATUS_CANCELLED},
-        )
+            from apps.audit.models import AuditLog
+
+            AuditLog.objects.create(
+                actor=user if user and user.is_authenticated else None,
+                action=AuditLog.ACTION_UPDATE,
+                target_model="PurchaseRequisition",
+                target_object_id=str(pr.id),
+                previous_state={"status": previous_status},
+                new_state={"status": PurchaseRequisition.STATUS_CANCELLED},
+            )
         return Response(self.get_serializer(pr).data, status=status.HTTP_200_OK)
 
     def destroy(self, request, *args, **kwargs):

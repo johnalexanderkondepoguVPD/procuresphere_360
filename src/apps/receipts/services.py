@@ -640,7 +640,7 @@ def _apply_single_line_inspection(
 
     try:
         receipt_line = (
-            ReceiptLine.objects.select_for_update()
+            ReceiptLine.objects.select_for_update(of=("self",))
             .select_related("po_line")
             .get(id=receipt_line_id)
         )
@@ -1051,7 +1051,9 @@ def handoff_goods_to_stock_service(
 
     receipt = GoodsReceipt.objects.select_for_update().get(id=receipt.id)
     lines = list(
-        ReceiptLine.objects.select_for_update().select_related("po_line").filter(receipt=receipt)
+        ReceiptLine.objects.select_for_update(of=("self",))
+        .select_related("po_line")
+        .filter(receipt=receipt)
     )
 
     if not lines:
@@ -1140,14 +1142,14 @@ def process_vendor_return_service(
 
     if rejection_record:
         rejection_record = (
-            RejectionRecord.objects.select_for_update()
+            RejectionRecord.objects.select_for_update(of=("self",))
             .select_related("receipt_line__receipt__po", "receipt_line__po_line")
             .get(id=rejection_record.id)
         )
         receipt_line = rejection_record.receipt_line
     else:
         receipt_line = (
-            ReceiptLine.objects.select_for_update()
+            ReceiptLine.objects.select_for_update(of=("self",))
             .select_related("receipt__po", "po_line")
             .get(id=receipt_line.id)
         )
@@ -1262,7 +1264,7 @@ def correct_receipt_line_quantity_service(
         raise ValidationError("Corrected quantity received must be greater than 0.")
 
     receipt_line = (
-        ReceiptLine.objects.select_for_update()
+        ReceiptLine.objects.select_for_update(of=("self",))
         .select_related("receipt__po", "po_line")
         .get(id=receipt_line.id)
     )
