@@ -173,7 +173,7 @@
                         </td>
                         <td>{{ grn.delivery_note_number|default:"N/A" }}</td>
                         <td class="text-center">
-                            <span class="badge bg-secondary-subtle text-secondary border">{{ grn.lines.count }} line{{ grn.lines.count|pluralize }}</span>
+                            <span class="badge bg-secondary-subtle text-secondary border">{{ grn.lines.all|length }} line{{ grn.lines.all|length|pluralize }}</span>
                         </td>
                         <td class="text-center">
                             {% if grn.overall_inspection_status == 'PASSED' %}

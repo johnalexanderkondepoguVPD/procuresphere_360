@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -124,11 +126,16 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
         )
 
         request_obj = self.context.get("request")
-        preloaded_policies = self.context.get("_preloaded_pr_policies")
-        delegate_cache = self.context.get("_delegate_cache")
+        precomputed_chain = getattr(obj, "_evaluated_chain", None)
+        preloaded_policies = getattr(obj, "_preloaded_pr_policies", None) or self.context.get(
+            "_preloaded_pr_policies"
+        )
+        delegate_cache = getattr(obj, "_delegate_cache", None) or self.context.get(
+            "_delegate_cache"
+        )
         if preloaded_policies is None and request_obj is not None:
             preloaded_policies = getattr(request_obj, "_preloaded_pr_policies", None)
-            if preloaded_policies is None:
+            if preloaded_policies is None and precomputed_chain is None:
                 preloaded_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
                 setattr(request_obj, "_preloaded_pr_policies", preloaded_policies)
         if delegate_cache is None and request_obj is not None:
@@ -138,13 +145,17 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
                 setattr(request_obj, "_delegate_cache", delegate_cache)
 
         try:
-            chain = evaluate_approval_chain(
-                module=ApprovalPolicy.MODULE_PR,
-                amount=amount,
-                department=dept,
-                cost_center=cc,
-                preloaded_policies=preloaded_policies,
-                delegate_cache=delegate_cache,
+            chain = (
+                precomputed_chain
+                if precomputed_chain is not None
+                else evaluate_approval_chain(
+                    module=ApprovalPolicy.MODULE_PR,
+                    amount=amount,
+                    department=dept,
+                    cost_center=cc,
+                    preloaded_policies=preloaded_policies,
+                    delegate_cache=delegate_cache,
+                )
             )
             steps = []
             for s in chain:
@@ -464,6 +475,55 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
         return instance
 
 
+class PurchaseRequisitionDropdownSerializer(serializers.ModelSerializer):
+    requester_email = serializers.CharField(source="requester.email", read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True)
+
+    class Meta:
+        model = PurchaseRequisition
+        fields = [
+            "id",
+            "pr_number",
+            "title",
+            "status",
+            "total_amount",
+            "department",
+            "department_name",
+            "cost_center",
+            "requester_email",
+            "requested_delivery_date",
+            "created_at",
+        ]
+
+
+class PurchaseRequisitionListSerializer(serializers.ModelSerializer):
+    requester_email = serializers.CharField(source="requester.email", read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True)
+    lines_count = serializers.IntegerField(read_only=True, default=0)
+    attachments_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = PurchaseRequisition
+        fields = [
+            "id",
+            "pr_number",
+            "title",
+            "justification",
+            "requester",
+            "requester_email",
+            "department",
+            "department_name",
+            "cost_center",
+            "requested_delivery_date",
+            "total_amount",
+            "status",
+            "lines_count",
+            "attachments_count",
+            "created_at",
+            "updated_at",
+        ]
+
+
 class CanCreateRequisitionPermission(permissions.BasePermission):
     """
     Requisition RBAC:
@@ -522,13 +582,15 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
         PurchaseRequisition.objects.select_related(
             "requester",
             "requester__organization",
+            "requester__department",
+            "requester__department__organization",
+            "requester__cost_center__department__organization",
             "department",
             "department__organization",
             "cost_center",
             "cost_center__department",
             "cost_center__department__organization",
         )
-        .prefetch_related("lines", "attachments")
         .all()
         .order_by("-created_at")
     )
@@ -538,6 +600,16 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
         AuditorReadOnlyPermission,
         CanCreateRequisitionPermission,
     ]
+
+    def get_serializer_class(self):
+        if getattr(self, "action", None) == "list":
+            dropdown_param = self.request.query_params.get("dropdown", "").lower()
+            if dropdown_param in ("true", "1", "yes"):
+                return PurchaseRequisitionDropdownSerializer
+            include_details = self.request.query_params.get("include_details", "").lower()
+            if include_details not in ("true", "1", "yes"):
+                return PurchaseRequisitionListSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         user = self.request.user
@@ -650,6 +722,38 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
                 )
             qs = qs.filter(status=status_param)
 
+        action_name = getattr(self, "action", None)
+        dropdown_param = self.request.query_params.get("dropdown", "").lower()
+        include_details = self.request.query_params.get("include_details", "").lower()
+        if action_name == "list":
+            if dropdown_param in ("true", "1", "yes"):
+                qs = qs.select_related(None).select_related("requester", "department")
+            elif include_details not in ("true", "1", "yes"):
+                lines_sq = Subquery(
+                    PRLine.objects.filter(requisition_id=OuterRef("pk"))
+                    .order_by()
+                    .values("requisition_id")
+                    .annotate(c=Count("id"))
+                    .values("c")[:1],
+                    output_field=IntegerField(),
+                )
+                att_sq = Subquery(
+                    PRAttachment.objects.filter(requisition_id=OuterRef("pk"))
+                    .order_by()
+                    .values("requisition_id")
+                    .annotate(c=Count("id"))
+                    .values("c")[:1],
+                    output_field=IntegerField(),
+                )
+                qs = qs.annotate(
+                    lines_count=Coalesce(lines_sq, Value(0)),
+                    attachments_count=Coalesce(att_sq, Value(0)),
+                )
+            else:
+                qs = qs.prefetch_related("lines", "attachments")
+        else:
+            qs = qs.prefetch_related("lines", "attachments")
+
         return qs
 
     def get_object(self):
@@ -758,6 +862,10 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if hasattr(pr, "_prefetched_objects_cache") and not hasattr(
+            updated_pr, "_prefetched_objects_cache"
+        ):
+            updated_pr._prefetched_objects_cache = pr._prefetched_objects_cache
         return Response(self.get_serializer(updated_pr).data, status=status.HTTP_200_OK)
 
     @extend_schema(exclude=True)
@@ -835,6 +943,10 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if hasattr(pr, "_prefetched_objects_cache") and not hasattr(
+            updated_pr, "_prefetched_objects_cache"
+        ):
+            updated_pr._prefetched_objects_cache = pr._prefetched_objects_cache
         return Response(self.get_serializer(updated_pr).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"], url_path="reject")

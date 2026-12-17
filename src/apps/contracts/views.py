@@ -129,7 +129,7 @@ def _can_view_contract(user, contract):
     ]:
         if role_code == Role.SUPER_ADMIN:
             return True
-        return get_contracts_qs(user=user).filter(id=contract.id).exists()
+        return get_contracts_qs(user=user, prefetch_details=False).filter(id=contract.id).exists()
     return False
 
 
@@ -181,7 +181,9 @@ def list_view(request):
     status_filter = request.GET.get("status", "").strip()
     search_query = request.GET.get("q", "").strip()
 
-    items = get_contracts_qs(user=request.user, status=status_filter, search=search_query)
+    items = get_contracts_qs(
+        user=request.user, status=status_filter, search=search_query, prefetch_details=False
+    )
     metrics = get_legal_dashboard_metrics(user=request.user)
 
     paginator = Paginator(items, 10)

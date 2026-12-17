@@ -1,4 +1,7 @@
-from django.db.models import Q, Sum
+from decimal import Decimal
+
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.accounts.models import Role
@@ -34,21 +37,21 @@ def _scope_contract_children_by_org(qs, user=None, prefix="contract"):
     return qs
 
 
-def get_contracts_qs(user=None, status=None, search=None):
+def get_contracts_qs(user=None, status=None, search=None, prefetch_details=True):
     """
     Returns filtered and scoped contracts QuerySet.
     """
-    qs = Contract.objects.select_related(
-        "vendor", "contract_owner", "sourcing_event", "po"
-    ).prefetch_related(
-        "milestones",
-        "obligations",
-        "documents",
-        "documents__uploaded_by",
-        "alerts",
-        "versions",
-        "versions__approved_by",
-    )
+    qs = Contract.objects.select_related("vendor", "contract_owner", "sourcing_event", "po")
+    if prefetch_details:
+        qs = qs.prefetch_related(
+            "milestones",
+            "obligations",
+            "documents",
+            "documents__uploaded_by",
+            "alerts",
+            "versions",
+            "versions__approved_by",
+        )
 
     if user:
         role_code = getattr(user, "role_code", None) or (
@@ -232,17 +235,26 @@ def get_legal_dashboard_metrics(user=None):
             qs = qs.filter(vendor=vendor) if vendor else qs.none()
     qs = _scope_contracts_by_org(qs, user)
 
-    total_contracts = qs.count()
-    active_contracts = qs.filter(
-        status__in=[Contract.STATUS_ACTIVE, Contract.STATUS_RENEWED]
-    ).count()
-    pending_legal_review = qs.filter(status=Contract.STATUS_LEGAL_REVIEW).count()
-    expiring_soon = qs.filter(
-        status__in=[Contract.STATUS_ACTIVE, Contract.STATUS_RENEWAL_DUE],
-        end_date__lte=today + timezone.timedelta(days=30),
-    ).count()
-
-    total_value = qs.aggregate(total=Sum("contract_value"))["total"] or 0
+    agg = qs.aggregate(
+        total_contracts=Count("id"),
+        active_contracts=Count(
+            "id", filter=Q(status__in=[Contract.STATUS_ACTIVE, Contract.STATUS_RENEWED])
+        ),
+        pending_legal_review=Count("id", filter=Q(status=Contract.STATUS_LEGAL_REVIEW)),
+        expiring_soon=Count(
+            "id",
+            filter=Q(
+                status__in=[Contract.STATUS_ACTIVE, Contract.STATUS_RENEWAL_DUE],
+                end_date__lte=today + timezone.timedelta(days=30),
+            ),
+        ),
+        total_value=Coalesce(Sum("contract_value"), Decimal("0.00")),
+    )
+    total_contracts = agg["total_contracts"] or 0
+    active_contracts = agg["active_contracts"] or 0
+    pending_legal_review = agg["pending_legal_review"] or 0
+    expiring_soon = agg["expiring_soon"] or 0
+    total_value = agg["total_value"] or 0
 
     obligations_qs = ContractObligation.objects.all()
     milestones_qs = ContractMilestone.objects.all()
@@ -261,8 +273,12 @@ def get_legal_dashboard_metrics(user=None):
     obligations_qs = _scope_contract_children_by_org(obligations_qs, user)
     milestones_qs = _scope_contract_children_by_org(milestones_qs, user)
 
-    open_obligations = obligations_qs.filter(is_fulfilled=False).count()
-    overdue_obligations = obligations_qs.filter(is_fulfilled=False, due_date__lt=today).count()
+    ob_agg = obligations_qs.aggregate(
+        open_obligations=Count("id", filter=Q(is_fulfilled=False)),
+        overdue_obligations=Count("id", filter=Q(is_fulfilled=False, due_date__lt=today)),
+    )
+    open_obligations = ob_agg["open_obligations"] or 0
+    overdue_obligations = ob_agg["overdue_obligations"] or 0
     open_milestones = milestones_qs.filter(is_completed=False).count()
 
     from apps.organization.selectors import resolve_user_scope_organization as _resolve_org

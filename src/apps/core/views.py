@@ -836,6 +836,7 @@ def approver_dashboard_view(request):
     pending_prs_qs = (
         dept_prs.filter(status__in=pending_statuses)
         .exclude(id__in=_Subquery(user_approved_pr_ids))
+        .select_related("requester", "department", "cost_center")
         .order_by("-updated_at")
         .prefetch_related("attachments")
     )

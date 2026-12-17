@@ -806,9 +806,19 @@
         renderPOTable();
     }
 
-    function openPODetailModal(poId) {
-        const po = poDataCache.find(item => item.id === poId);
+    async function openPODetailModal(poId) {
+        let po = poDataCache.find(item => item.id === poId);
         if (!po) return;
+        if (!Array.isArray(po.lines)) {
+            try {
+                const detail = await fetchManagerAPI(`/api/v1/purchase-orders/${poId}/`);
+                if (detail && detail.id) {
+                    Object.assign(po, detail);
+                }
+            } catch (err) {
+                console.warn('Could not load full PO details:', err);
+            }
+        }
 
         document.getElementById('modalPoNumber').textContent = po.po_number;
         document.getElementById('modalPoVersion').textContent = `Version ${po.version || 1}`;

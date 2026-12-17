@@ -2,13 +2,26 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Count, Prefetch, Q
+from django.db.models import (
+    Case,
+    Count,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Value,
+    When,
+)
+from django.db.models.functions import Coalesce
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
@@ -388,6 +401,8 @@ class VendorSerializer(serializers.ModelSerializer):
         return float(total)
 
     def get_contacts_count(self, obj):
+        if hasattr(obj, "_contacts_count"):
+            return int(obj._contacts_count or 0)
         if (
             hasattr(obj, "_prefetched_objects_cache")
             and "contacts" in obj._prefetched_objects_cache
@@ -457,6 +472,21 @@ class VendorSerializer(serializers.ModelSerializer):
                 raise
 
 
+class VendorListSerializer(VendorSerializer):
+    """Lightweight vendor list serializer omitting nested detail arrays (available on retrieve/dossier)."""
+
+    documents = None
+    contacts = None
+    risk_records = None
+
+    class Meta(VendorSerializer.Meta):
+        fields = [
+            f
+            for f in VendorSerializer.Meta.fields
+            if f not in ("documents", "contacts", "risk_records")
+        ]
+
+
 class VendorRiskAndHistoryPermission(BasePermission):
     """Restricts vendor risk and history to procurement roles, auditor and super admin."""
 
@@ -485,31 +515,18 @@ class VendorRiskAndHistoryPermission(BasePermission):
 
 class VendorViewSet(viewsets.ModelViewSet):
     pagination_class = StandardResultsSetPagination
-    queryset = (
-        Vendor.objects.select_related("category")
-        .prefetch_related(
-            "documents",
-            "documents__verified_by",
-            "contacts",
-            "risk_records",
-            "risk_records__assessed_by",
-            "purchase_orders",
-            "scorecards",
-        )
-        .order_by("legal_name", "id")
-    )
+    queryset = Vendor.objects.select_related("category").order_by("legal_name", "id")
     serializer_class = VendorSerializer
     permission_classes = [IsAuthenticated, VendorAccessPermission]
-    search_fields = [
-        "legal_name",
-        "trade_name",
-        "vendor_number",
-        "tax_identification_number",
-        "pan_number",
-        "gstin",
-        "email",
-    ]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
     ordering_fields = ["created_at", "legal_name", "vendor_number", "status"]
+
+    def get_serializer_class(self):
+        if getattr(self, "action", None) == "list":
+            include_details = self.request.query_params.get("include_details", "").lower()
+            if include_details not in ("true", "1", "yes"):
+                return VendorListSerializer
+        return super().get_serializer_class()
 
     def get_permissions(self):
         if hasattr(self, "action") and self.action:
@@ -526,33 +543,72 @@ class VendorViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        base_qs = Vendor.objects.select_related("category").prefetch_related(
-            "documents",
-            "documents__verified_by",
-            "contacts",
-            Prefetch(
-                "risk_records",
-                queryset=VendorRiskRecord.objects.select_related("assessed_by").order_by(
-                    "-created_at"
-                ),
-            ),
-            Prefetch(
-                "scorecards",
-                queryset=VendorScorecard.objects.only(
-                    "id",
-                    "vendor_id",
-                    "composite_score",
-                    "evaluation_period",
-                    "created_at",
-                ).order_by("-created_at"),
-            ),
-            Prefetch(
-                "purchase_orders",
-                queryset=PurchaseOrder.objects.only("id", "vendor_id", "status", "total_amount"),
-            ),
+        action_name = getattr(self, "action", None)
+        include_details = self.request.query_params.get("include_details", "").lower() in (
+            "true",
+            "1",
+            "yes",
         )
-        base_qs = scope_vendors_queryset(base_qs, user)
-        qs = annotate_governance(base_qs)
+        base_qs = Vendor.objects.select_related("category")
+        if action_name == "list" and not include_details:
+            contacts_count_sq = Subquery(
+                VendorContact.objects.filter(vendor_id=OuterRef("pk"))
+                .order_by()
+                .values("vendor_id")
+                .annotate(c=Count("id"))
+                .values("c")[:1],
+                output_field=IntegerField(),
+            )
+            base_qs = base_qs.annotate(
+                _contacts_count=Coalesce(contacts_count_sq, Value(0))
+            ).prefetch_related(
+                Prefetch(
+                    "documents",
+                    queryset=VendorDocument.objects.only(
+                        "id", "vendor_id", "document_type", "is_verified", "expiry_date"
+                    ),
+                ),
+                Prefetch(
+                    "risk_records",
+                    queryset=VendorRiskRecord.objects.select_related("assessed_by")
+                    .only(
+                        "id",
+                        "vendor_id",
+                        "risk_level",
+                        "assessment_notes",
+                        "created_at",
+                        "assessed_by__email",
+                    )
+                    .order_by("-created_at"),
+                ),
+                Prefetch(
+                    "scorecards",
+                    queryset=VendorScorecard.objects.only(
+                        "id",
+                        "vendor_id",
+                        "composite_score",
+                        "evaluation_period",
+                        "created_at",
+                    ).order_by("-created_at"),
+                ),
+                Prefetch(
+                    "purchase_orders",
+                    queryset=PurchaseOrder.objects.only(
+                        "id", "vendor_id", "status", "total_amount"
+                    ),
+                ),
+            )
+        else:
+            base_qs = base_qs.prefetch_related(
+                "documents",
+                "documents__verified_by",
+                "contacts",
+                "risk_records",
+                "risk_records__assessed_by",
+                "purchase_orders",
+                "scorecards",
+            )
+        qs = scope_vendors_queryset(base_qs, user)
 
         # Multi-tenant organization scoping:
         user_org = getattr(user, "effective_organization", None) or getattr(
@@ -578,10 +634,22 @@ class VendorViewSet(viewsets.ModelViewSet):
                     v_org_filter |= Q(organization__isnull=True, created_by__isnull=True)
                 qs = qs.filter(v_org_filter)
 
-        filterset = VendorFilter(self.request.query_params, queryset=qs)
-        if not filterset.is_valid():
-            raise serializers.ValidationError(filterset.errors)
-        qs = filterset.qs
+        filter_param_keys = {
+            "q",
+            "category",
+            "status",
+            "approval_status",
+            "operational_status",
+            "risk_level",
+            "restriction",
+        }
+        if any(self.request.query_params.get(k) not in (None, "") for k in filter_param_keys):
+            if self.request.query_params.get("risk_level"):
+                qs = annotate_governance(qs)
+            filterset = VendorFilter(self.request.query_params, queryset=qs)
+            if not filterset.is_valid():
+                raise serializers.ValidationError(filterset.errors)
+            qs = filterset.qs
 
         # Search query
         search_query = self.request.query_params.get("search", "").strip()
@@ -631,8 +699,6 @@ class VendorViewSet(viewsets.ModelViewSet):
                 tie_breaker = "-id" if sort_by.startswith("-") else "id"
                 qs = qs.order_by(sort_by, tie_breaker)
         else:
-            from django.db.models import Case, IntegerField, Value, When
-
             qs = qs.annotate(
                 is_test_vendor=Case(
                     When(legal_name__istartswith="QA ", then=Value(1)),

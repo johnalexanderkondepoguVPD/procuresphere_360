@@ -8,7 +8,11 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.approvals.models import ApprovalAction, ApprovalPolicy
-from apps.approvals.services import evaluate_approval_chain, record_approval_action_service
+from apps.approvals.services import (
+    evaluate_approval_chain,
+    load_active_policies_for_module,
+    record_approval_action_service,
+)
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log_service
 from apps.budgets.services import (
@@ -178,7 +182,22 @@ def submit_purchase_requisition_service(
     2. Runs pre-approval budget check & locks reservation.
     3. Transitions PR status to SUBMITTED / MANAGER_REVIEW.
     """
-    requisition = PurchaseRequisition.objects.select_for_update().get(id=requisition.id)
+    requisition = (
+        PurchaseRequisition.objects.select_for_update()
+        .select_related(
+            "requester",
+            "requester__organization",
+            "requester__department",
+            "requester__department__organization",
+            "requester__cost_center__department__organization",
+            "department",
+            "department__organization",
+            "cost_center",
+            "cost_center__department",
+            "cost_center__department__organization",
+        )
+        .get(id=requisition.id)
+    )
     if requisition.status != PurchaseRequisition.STATUS_DRAFT:
         raise ValidationError(
             f"Cannot submit requisition in status '{requisition.status}'. Must be DRAFT."
@@ -200,13 +219,20 @@ def submit_purchase_requisition_service(
             else getattr(requisition.requester, "effective_organization", None)
         )
     )
+    preloaded_pr_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
+    delegate_cache = {}
     chain = evaluate_approval_chain(
         module=ApprovalPolicy.MODULE_PR,
         amount=requisition.total_amount,
         department=requisition.department,
         cost_center=requisition.cost_center,
         organization=req_org,
+        preloaded_policies=preloaded_pr_policies,
+        delegate_cache=delegate_cache,
     )
+    requisition._preloaded_pr_policies = preloaded_pr_policies
+    requisition._delegate_cache = delegate_cache
+    requisition._evaluated_chain = chain
     if not chain:
         dept_name = requisition.department.name if requisition.department else "Global"
         raise ValidationError(
@@ -272,25 +298,30 @@ def submit_purchase_requisition_service(
         )
     )
 
-    approvers = User.objects.filter(role__code=Role.DEPT_APPROVER, is_active=True)
+    approvers_qs = User.objects.filter(role__code=Role.DEPT_APPROVER, is_active=True)
+    approver_list = None
     if requisition.department:
-        dept_approvers = approvers.filter(department=requisition.department)
-        if dept_approvers.exists():
-            approvers = dept_approvers
+        dept_approver_list = list(approvers_qs.filter(department=requisition.department))
+        if dept_approver_list:
+            approver_list = dept_approver_list
         elif target_org:
-            approvers = approvers.filter(
-                Q(organization=target_org) | Q(department__organization=target_org)
+            approver_list = list(
+                approvers_qs.filter(
+                    Q(organization=target_org) | Q(department__organization=target_org)
+                )
             )
     elif target_org:
-        approvers = approvers.filter(
-            Q(organization=target_org) | Q(department__organization=target_org)
+        approver_list = list(
+            approvers_qs.filter(Q(organization=target_org) | Q(department__organization=target_org))
         )
+    if approver_list is None:
+        approver_list = list(approvers_qs)
 
-    approver_list = list(approvers)
-    if requisition.cost_center and requisition.cost_center.manager:
-        if requisition.cost_center.manager not in approver_list:
+    if requisition.cost_center and requisition.cost_center.manager_id:
+        if all(u.id != requisition.cost_center.manager_id for u in approver_list):
             approver_list.append(requisition.cost_center.manager)
 
+    notifications_to_create = []
     if requisition.status == PurchaseRequisition.STATUS_BUDGET_REVIEW:
         finance_users = User.objects.filter(role__code=Role.FINANCE_AP, is_active=True)
         if target_org:
@@ -298,30 +329,38 @@ def submit_purchase_requisition_service(
                 Q(organization=target_org) | Q(department__organization=target_org)
             )
         for fin_user in finance_users:
-            Notification.objects.create(
-                recipient=fin_user,
-                notification_type=Notification.TYPE_APPROVAL_REQUIRED,
-                title=f"Budget Exception Alert: PR {requisition.pr_number} Exceeds Budget",
-                message=f"Requisition {requisition.pr_number} (₹{requisition.total_amount:,.2f}) exceeds available budget for Cost Center {requisition.cost_center.code} and requires Finance AP budget exception approval.",
-                target_url=f"/requisitions/{requisition.id}/",
+            notifications_to_create.append(
+                Notification(
+                    recipient=fin_user,
+                    notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+                    title=f"Budget Exception Alert: PR {requisition.pr_number} Exceeds Budget",
+                    message=f"Requisition {requisition.pr_number} (₹{requisition.total_amount:,.2f}) exceeds available budget for Cost Center {requisition.cost_center.code} and requires Finance AP budget exception approval.",
+                    target_url=f"/requisitions/{requisition.id}/",
+                )
             )
         for approver in approver_list:
-            Notification.objects.create(
-                recipient=approver,
-                notification_type=Notification.TYPE_APPROVAL_REQUIRED,
-                title=f"Budget Alert: PR {requisition.pr_number} Exceeds Budget",
-                message=f"Requisition {requisition.pr_number} (₹{requisition.total_amount:,.2f}) exceeds available budget for Cost Center {requisition.cost_center.code} and is queued for Finance AP budget exception review.",
-                target_url=f"/requisitions/{requisition.id}/",
+            notifications_to_create.append(
+                Notification(
+                    recipient=approver,
+                    notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+                    title=f"Budget Alert: PR {requisition.pr_number} Exceeds Budget",
+                    message=f"Requisition {requisition.pr_number} (₹{requisition.total_amount:,.2f}) exceeds available budget for Cost Center {requisition.cost_center.code} and is queued for Finance AP budget exception review.",
+                    target_url=f"/requisitions/{requisition.id}/",
+                )
             )
     else:
         for approver in approver_list:
-            Notification.objects.create(
-                recipient=approver,
-                notification_type=Notification.TYPE_APPROVAL_REQUIRED,
-                title=f"New PR Approval Request: {requisition.pr_number}",
-                message=f"Requisition {requisition.pr_number} ({requisition.title}) amounting to ₹{requisition.total_amount:,.2f} requires your department approval review.",
-                target_url=f"/requisitions/{requisition.id}/",
+            notifications_to_create.append(
+                Notification(
+                    recipient=approver,
+                    notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+                    title=f"New PR Approval Request: {requisition.pr_number}",
+                    message=f"Requisition {requisition.pr_number} ({requisition.title}) amounting to ₹{requisition.total_amount:,.2f} requires your department approval review.",
+                    target_url=f"/requisitions/{requisition.id}/",
+                )
             )
+    if notifications_to_create:
+        Notification.objects.bulk_create(notifications_to_create)
 
     return requisition
 
@@ -342,7 +381,18 @@ def approve_purchase_requisition_service(
     ]
     requisition = (
         PurchaseRequisition.objects.select_for_update()
-        .select_related("department", "cost_center", "requester")
+        .select_related(
+            "requester",
+            "requester__organization",
+            "requester__department",
+            "requester__department__organization",
+            "requester__cost_center__department__organization",
+            "department",
+            "department__organization",
+            "cost_center",
+            "cost_center__department",
+            "cost_center__department__organization",
+        )
         .get(id=requisition.id)
     )
     if requisition.status not in allowed_statuses:
@@ -404,33 +454,34 @@ def approve_purchase_requisition_service(
             comments=comments or f"Budget overrun exception approved by {actor_label}.",
         )
 
+        notifications_to_create = []
         if requisition.requester:
-            try:
-                Notification.objects.create(
+            notifications_to_create.append(
+                Notification(
                     recipient=requisition.requester,
                     notification_type=Notification.TYPE_APPROVAL_REQUIRED,
                     title=f"Requisition Approved: {requisition.pr_number}",
                     message=f"Your requisition {requisition.pr_number} has been approved by {actor_label} (Budget Overrun Exception) and is progressing to sourcing/PO execution.",
                     target_url=f"/requisitions/{requisition.id}/",
                 )
-            except Exception:
-                logger.exception(
-                    "Failed to dispatch requester approval notification for PR %s",
-                    requisition.pr_number,
-                )
+            )
         try:
             proc_execs = User.objects.filter(role__code=Role.PROC_EXEC, is_active=True)
             for pe in proc_execs:
-                Notification.objects.create(
-                    recipient=pe,
-                    notification_type=Notification.TYPE_APPROVAL_REQUIRED,
-                    title="Approved PR Ready for Sourcing",
-                    message=f"Requisition {requisition.pr_number} has been approved by {approver.email} and is ready on your Sourcing Intake.",
-                    target_url=f"/requisitions/{requisition.id}/",
+                notifications_to_create.append(
+                    Notification(
+                        recipient=pe,
+                        notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+                        title="Approved PR Ready for Sourcing",
+                        message=f"Requisition {requisition.pr_number} has been approved by {approver.email} and is ready on your Sourcing Intake.",
+                        target_url=f"/requisitions/{requisition.id}/",
+                    )
                 )
+            if notifications_to_create:
+                Notification.objects.bulk_create(notifications_to_create)
         except Exception:
             logger.exception(
-                "Failed to dispatch proc_exec sourcing notification for PR %s",
+                "Failed to dispatch budget-exception approval notifications for PR %s",
                 requisition.pr_number,
             )
 
@@ -446,13 +497,20 @@ def approve_purchase_requisition_service(
             else getattr(requisition.requester, "effective_organization", None)
         )
     )
+    preloaded_pr_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
+    delegate_cache = {}
     chain = evaluate_approval_chain(
         module=ApprovalPolicy.MODULE_PR,
         amount=requisition.total_amount,
         department=requisition.department,
         cost_center=requisition.cost_center,
         organization=req_org,
+        preloaded_policies=preloaded_pr_policies,
+        delegate_cache=delegate_cache,
     )
+    requisition._preloaded_pr_policies = preloaded_pr_policies
+    requisition._delegate_cache = delegate_cache
+    requisition._evaluated_chain = chain
 
     # Determine completed approval steps
     existing_approvals = ApprovalAction.objects.filter(
@@ -606,20 +664,17 @@ def approve_purchase_requisition_service(
     )
 
     if requisition.status == PurchaseRequisition.STATUS_APPROVED:
+        notifications_to_create = []
         if requisition.requester:
-            try:
-                Notification.objects.create(
+            notifications_to_create.append(
+                Notification(
                     recipient=requisition.requester,
                     notification_type=Notification.TYPE_APPROVAL_REQUIRED,
                     title=f"Requisition Approved: {requisition.pr_number}",
                     message=f"Your requisition {requisition.pr_number} has been fully approved and is progressing to sourcing/PO execution.",
                     target_url=f"/requisitions/{requisition.id}/",
                 )
-            except Exception:
-                logger.exception(
-                    "Failed to dispatch requester approval notification for PR %s",
-                    requisition.pr_number,
-                )
+            )
         try:
             proc_execs = User.objects.filter(role__code=Role.PROC_EXEC, is_active=True)
             if target_org:
@@ -629,16 +684,20 @@ def approve_purchase_requisition_service(
                     | Q(cost_center__department__organization=target_org)
                 ).distinct()
             for pe in proc_execs:
-                Notification.objects.create(
-                    recipient=pe,
-                    notification_type=Notification.TYPE_APPROVAL_REQUIRED,
-                    title="Approved PR Ready for Sourcing",
-                    message=f"Requisition {requisition.pr_number} has been approved by {approver.email} and is ready on your Sourcing Intake.",
-                    target_url=f"/requisitions/{requisition.id}/",
+                notifications_to_create.append(
+                    Notification(
+                        recipient=pe,
+                        notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+                        title="Approved PR Ready for Sourcing",
+                        message=f"Requisition {requisition.pr_number} has been approved by {approver.email} and is ready on your Sourcing Intake.",
+                        target_url=f"/requisitions/{requisition.id}/",
+                    )
                 )
+            if notifications_to_create:
+                Notification.objects.bulk_create(notifications_to_create)
         except Exception:
             logger.exception(
-                "Failed to dispatch proc_exec sourcing notification for PR %s",
+                "Failed to dispatch approval notifications for PR %s",
                 requisition.pr_number,
             )
     elif chain and not is_final_step:
@@ -657,18 +716,24 @@ def approve_purchase_requisition_service(
                     ).distinct()
                 target_users = list(target_users_qs)
                 if next_role.code == Role.DEPT_APPROVER and requisition.department:
-                    dept_users = [u for u in target_users if u.department == requisition.department]
+                    dept_users = [
+                        u for u in target_users if u.department_id == requisition.department_id
+                    ]
                     if dept_users:
                         target_users = dept_users
 
-            for u in target_users:
-                Notification.objects.create(
-                    recipient=u,
-                    notification_type=Notification.TYPE_APPROVAL_REQUIRED,
-                    title=f"Approval Required: {requisition.pr_number} (Step {next_step['step_number']})",
-                    message=f"Requisition {requisition.pr_number} requires your approval for Step {next_step['step_number']} ({next_role.name}).",
-                    target_url=f"/requisitions/{requisition.id}/",
-                )
+            Notification.objects.bulk_create(
+                [
+                    Notification(
+                        recipient=u,
+                        notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+                        title=f"Approval Required: {requisition.pr_number} (Step {next_step['step_number']})",
+                        message=f"Requisition {requisition.pr_number} requires your approval for Step {next_step['step_number']} ({next_role.name}).",
+                        target_url=f"/requisitions/{requisition.id}/",
+                    )
+                    for u in target_users
+                ]
+            )
         except Exception:
             logger.exception(
                 "Failed to dispatch next-step approval notification for PR %s",

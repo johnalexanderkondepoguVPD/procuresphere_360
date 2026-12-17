@@ -253,7 +253,11 @@ class AuditLog(models.Model):
         return f"{self.get_action_display()} on {self.target_model}"
 
     def save(self, *args, **kwargs):
-        if self.pk and AuditLog.objects.filter(pk=self.pk).exists():
+        if not self._state.adding or (
+            not kwargs.get("force_insert")
+            and self.pk
+            and AuditLog.objects.filter(pk=self.pk).exists()
+        ):
             raise PermissionError(
                 "AuditLog records are append-only and immutable. Edits are strictly prohibited."
             )
@@ -301,7 +305,7 @@ def protect_audit_log_delete(sender, instance, **kwargs):
 
 @receiver(pre_save, sender=AuditLog)
 def protect_audit_log_update(sender, instance, **kwargs):
-    if instance.pk and AuditLog.objects.filter(pk=instance.pk).exists():
+    if not instance._state.adding:
         raise ValidationError(
             "AuditLog records are append-only and immutable. Edits are strictly prohibited."
         )
