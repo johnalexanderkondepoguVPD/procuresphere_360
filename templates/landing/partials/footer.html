@@ -4,18 +4,19 @@
   <video
     id="footer-bg-video"
     class="footer-video ps-footer-video"
-    src="{% static 'landing/videos/footer-video.mp4' %}"
+    data-lazy-src="{% static 'landing/videos/footer-video.mp4' %}"
+    data-lazy-video="scroll"
     poster="{% static 'landing/images/footer-video-poster.jpg' %}"
     autoplay
     loop
     muted
     playsinline
-    preload="auto"
+    preload="none"
     aria-hidden="true"
     tabindex="-1"
     style="position: absolute !important; left: 0 !important; bottom: 0 !important; width: 100% !important; height: 100% !important; min-height: 100% !important; object-fit: cover !important; object-position: bottom !important; z-index: 0 !important; pointer-events: none !important; display: block !important; opacity: 0.68 !important; filter: brightness(0.85) contrast(0.92) !important;"
   >
-    <source src="{% static 'landing/videos/footer-video.mp4' %}" type="video/mp4" />
+    <source data-lazy-src="{% static 'landing/videos/footer-video.mp4' %}" type="video/mp4" />
   </video>
 
   <!-- Video Overlay (precisely balanced tone so waves look elegant and not overpowering) -->

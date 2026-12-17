@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_date
 
@@ -1076,64 +1076,143 @@ def get_stores_dashboard_data(user=None):
             requisition__department__organization=scoped_org
         )
 
-    all_grns_qs = GoodsReceipt.objects.select_related(
-        "po__vendor", "received_by", "po__cost_center__department"
-    )
+    grn_base_qs = GoodsReceipt.objects.all()
     if org_po_q:
-        all_grns_qs = all_grns_qs.filter(org_po_q)
-    all_grns = list(
-        all_grns_qs.prefetch_related(
-            "lines__po_line",
-            "lines__inspection",
-            "lines__rejections",
-            "lines__stock_handoff",
-        ).order_by("-received_date")
-    )
-    total_grns = len(all_grns)
+        grn_base_qs = grn_base_qs.filter(org_po_q)
 
-    pending_inspections = sum(1 for g in all_grns if g.overall_inspection_status == "PENDING")
-    passed_receipts = sum(1 for g in all_grns if g.overall_inspection_status == "PASSED")
-    failed_receipts = sum(
-        1 for g in all_grns if g.overall_inspection_status in ["FAILED", "REJECTED"]
-    )
-    partially_inspected_receipts = sum(
-        1 for g in all_grns if g.overall_inspection_status == "PARTIALLY_INSPECTED"
-    )
+    ordered_grn_ids = list(grn_base_qs.order_by("-received_date").values_list("id", flat=True))
+    total_grns = len(ordered_grn_ids)
 
-    pending_deliveries_qs = PurchaseOrder.objects.filter(
-        status__in=[
-            PurchaseOrder.STATUS_ISSUED,
-            PurchaseOrder.STATUS_ACKNOWLEDGED,
-            PurchaseOrder.STATUS_PARTIAL_RECEIPT,
-        ]
-    )
-    partially_received_qs = PurchaseOrder.objects.filter(
-        status=PurchaseOrder.STATUS_PARTIAL_RECEIPT
-    )
-    completed_qs = PurchaseOrder.objects.filter(status=PurchaseOrder.STATUS_COMPLETED)
-    if scoped_org:
-        org_po_join = Q(cost_center__department__organization=scoped_org) | Q(
-            requisition__department__organization=scoped_org
+    lines_by_grn = {gid: [] for gid in ordered_grn_ids}
+    if ordered_grn_ids:
+        line_rows = (
+            ReceiptLine.objects.filter(receipt_id__in=ordered_grn_ids)
+            .annotate(
+                _has_rej=Exists(RejectionRecord.objects.filter(receipt_line_id=OuterRef("pk"))),
+                _has_handoff=Exists(
+                    StockHandoffRecord.objects.filter(receipt_line_id=OuterRef("pk"))
+                ),
+            )
+            .values_list(
+                "receipt_id",
+                "quantity_rejected",
+                "quantity_accepted",
+                "inspection__id",
+                "inspection__passed",
+                "_has_rej",
+                "_has_handoff",
+            )
         )
-        pending_deliveries_qs = pending_deliveries_qs.filter(org_po_join)
-        partially_received_qs = partially_received_qs.filter(org_po_join)
-        completed_qs = completed_qs.filter(org_po_join)
-    pending_deliveries = pending_deliveries_qs.count()
-    partially_received_pos = partially_received_qs.count()
-    completed_pos = completed_qs.count()
+        for row in line_rows:
+            lines_by_grn[row[0]].append(row)
 
-    all_rejections_qs = RejectionRecord.objects.select_related(
-        "receipt_line__receipt", "receipt_line__po_line"
+    pending_inspections = 0
+    passed_receipts = 0
+    failed_receipts = 0
+    partially_inspected_receipts = 0
+    pending_stock_handoff_grns = 0
+    completed_stock_handoff_grns = 0
+    pending_inspections_ids = []
+    pending_handoffs_ids = []
+
+    for gid in ordered_grn_ids:
+        rows = lines_by_grn.get(gid, [])
+        if not rows:
+            overall = "PENDING"
+            handoff_status = "NO_STOCK"
+            has_accepted = False
+        else:
+            line_statuses = []
+            accepted_cnt = 0
+            handed_off_cnt = 0
+            for _, qty_rej, qty_acc, insp_id, insp_passed, has_rej, has_handoff in rows:
+                if (qty_rej or Decimal("0.00")) > Decimal("0.00") or has_rej:
+                    line_statuses.append("REJECTED")
+                elif not insp_id:
+                    line_statuses.append("PENDING")
+                elif insp_passed:
+                    line_statuses.append("PASSED")
+                else:
+                    line_statuses.append("FAILED")
+                if (qty_acc or Decimal("0.00")) > Decimal("0.00"):
+                    accepted_cnt += 1
+                    if has_handoff:
+                        handed_off_cnt += 1
+
+            if all(s == "PASSED" for s in line_statuses):
+                overall = "PASSED"
+            elif any(s in ("FAILED", "REJECTED") for s in line_statuses):
+                overall = "FAILED"
+            elif any(s == "PASSED" for s in line_statuses):
+                overall = "PARTIALLY_INSPECTED"
+            else:
+                overall = "PENDING"
+
+            has_accepted = accepted_cnt > 0
+            if not has_accepted:
+                handoff_status = "ALL_REJECTED"
+            elif handed_off_cnt == accepted_cnt:
+                handoff_status = "HANDED_OFF"
+            elif handed_off_cnt > 0:
+                handoff_status = "PARTIALLY_HANDED_OFF"
+            else:
+                handoff_status = "PENDING_HANDOFF"
+
+        if overall == "PENDING":
+            pending_inspections += 1
+            if len(pending_inspections_ids) < 15:
+                pending_inspections_ids.append(gid)
+        elif overall == "PASSED":
+            passed_receipts += 1
+        elif overall in ("FAILED", "REJECTED"):
+            failed_receipts += 1
+        elif overall == "PARTIALLY_INSPECTED":
+            partially_inspected_receipts += 1
+
+        if has_accepted:
+            if handoff_status == "PENDING_HANDOFF":
+                pending_stock_handoff_grns += 1
+            elif handoff_status == "HANDED_OFF":
+                completed_stock_handoff_grns += 1
+            if handoff_status in ("PENDING_HANDOFF", "PARTIALLY_HANDED_OFF"):
+                if len(pending_handoffs_ids) < 15:
+                    pending_handoffs_ids.append(gid)
+
+    po_base_qs = PurchaseOrder.objects.all()
+    if org_po_join:
+        po_base_qs = po_base_qs.filter(org_po_join)
+    po_counts = po_base_qs.aggregate(
+        pending_deliveries=Count(
+            "id",
+            filter=Q(
+                status__in=[
+                    PurchaseOrder.STATUS_ISSUED,
+                    PurchaseOrder.STATUS_ACKNOWLEDGED,
+                    PurchaseOrder.STATUS_PARTIAL_RECEIPT,
+                ]
+            ),
+        ),
+        partially_received_pos=Count("id", filter=Q(status=PurchaseOrder.STATUS_PARTIAL_RECEIPT)),
+        completed_pos=Count("id", filter=Q(status=PurchaseOrder.STATUS_COMPLETED)),
     )
+    pending_deliveries = po_counts["pending_deliveries"] or 0
+    partially_received_pos = po_counts["partially_received_pos"] or 0
+    completed_pos = po_counts["completed_pos"] or 0
+
+    all_rejections_qs = RejectionRecord.objects.all()
     if scoped_org:
         all_rejections_qs = all_rejections_qs.filter(
             Q(receipt_line__receipt__po__cost_center__department__organization=scoped_org)
             | Q(receipt_line__receipt__po__requisition__department__organization=scoped_org)
         )
-    all_rejections = list(all_rejections_qs)
-    total_rejections = len(all_rejections)
-    returned_to_vendor_count = sum(1 for r in all_rejections if r.returned_to_vendor)
-    pending_vendor_returns_count = sum(1 for r in all_rejections if not r.returned_to_vendor)
+    rej_counts = all_rejections_qs.aggregate(
+        total=Count("id"),
+        returned=Count("id", filter=Q(returned_to_vendor=True)),
+        pending=Count("id", filter=Q(returned_to_vendor=False)),
+    )
+    total_rejections = rej_counts["total"] or 0
+    returned_to_vendor_count = rej_counts["returned"] or 0
+    pending_vendor_returns_count = rej_counts["pending"] or 0
 
     stock_handoffs_qs = StockHandoffRecord.objects.all()
     if scoped_org:
@@ -1142,17 +1221,6 @@ def get_stores_dashboard_data(user=None):
             | Q(receipt_line__receipt__po__requisition__department__organization=scoped_org)
         )
     stock_handoffs_count = stock_handoffs_qs.count()
-    eligible_handoff_grns = [
-        g
-        for g in all_grns
-        if any(line.quantity_accepted > Decimal("0.00") for line in g.lines.all())
-    ]
-    pending_stock_handoff_grns = sum(
-        1 for g in eligible_handoff_grns if g.stock_handoff_status == "PENDING_HANDOFF"
-    )
-    completed_stock_handoff_grns = sum(
-        1 for g in eligible_handoff_grns if g.stock_handoff_status == "HANDED_OFF"
-    )
 
     quantity_corrections_qs = AuditLog.objects.filter(
         target_model="ReceiptLine",
@@ -1192,7 +1260,22 @@ def get_stores_dashboard_data(user=None):
         "quantity_corrections_count": quantity_corrections_count,
     }
 
-    recent_grns = all_grns[:10]
+    recent_ids = ordered_grn_ids[:10]
+    needed_grn_ids = set(recent_ids) | set(pending_inspections_ids) | set(pending_handoffs_ids)
+    hydrated_grns = {}
+    if needed_grn_ids:
+        hydrated_grns = {
+            g.id: g
+            for g in GoodsReceipt.objects.filter(id__in=needed_grn_ids)
+            .select_related("po__vendor", "received_by", "po__cost_center__department")
+            .prefetch_related(
+                "lines__po_line",
+                "lines__inspection",
+                "lines__rejections",
+                "lines__stock_handoff",
+            )
+        }
+    recent_grns = [hydrated_grns[gid] for gid in recent_ids if gid in hydrated_grns]
 
     # 1. Pending Deliveries: POs issued or in partial receipt awaiting dock receiving
     pending_deliveries_qs = PurchaseOrder.objects.filter(
@@ -1211,16 +1294,14 @@ def get_stores_dashboard_data(user=None):
     )
 
     # 2. Pending Inspections: GRNs received at the dock awaiting quality inspection
-    pending_inspections_items = [g for g in all_grns if g.overall_inspection_status == "PENDING"][
-        :15
+    pending_inspections_items = [
+        hydrated_grns[gid] for gid in pending_inspections_ids if gid in hydrated_grns
     ]
 
     # 3. Pending Stock Handoffs: Inspected GRNs with accepted quantities awaiting transfer to warehouse stock
     pending_handoffs_items = [
-        g
-        for g in eligible_handoff_grns
-        if g.stock_handoff_status in ["PENDING_HANDOFF", "PARTIALLY_HANDED_OFF"]
-    ][:15]
+        hydrated_grns[gid] for gid in pending_handoffs_ids if gid in hydrated_grns
+    ]
 
     # 4. Rejections & Returns: Receipt lines rejected during quality inspection
     pending_rejections_qs = ReceiptLine.objects.filter(

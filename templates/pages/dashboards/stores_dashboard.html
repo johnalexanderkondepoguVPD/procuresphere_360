@@ -391,7 +391,7 @@
                                         <small class="text-muted">{{ po.vendor.contact_email|default:"" }}</small>
                                     </td>
                                     <td class="py-3">
-                                        <span class="badge bg-light text-dark border">{{ po.lines.count }} Line Item{{ po.lines.count|pluralize }}</span>
+                                        <span class="badge bg-light text-dark border">{{ po.lines.all|length }} Line Item{{ po.lines.all|length|pluralize }}</span>
                                     </td>
                                     <td class="py-3">
                                         <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25 px-2 py-1">

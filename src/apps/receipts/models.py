@@ -130,6 +130,10 @@ class ReceiptLine(TimeStampedModel):
 
     @property
     def latest_rejection(self):
+        prefetched = getattr(self, "_prefetched_objects_cache", {})
+        if "rejections" in prefetched:
+            records = prefetched["rejections"]
+            return max(records, key=lambda r: r.created_at) if records else None
         return self.rejections.order_by("-created_at").first()
 
     @property

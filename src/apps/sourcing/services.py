@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
@@ -211,13 +211,38 @@ def create_sourcing_event_service(
         enforce_future_start=enforce_future_start,
     )
 
+    locked_req = None
     if requisition:
         from apps.requisitions.models import PurchaseRequisition
 
-        if requisition.status != PurchaseRequisition.STATUS_APPROVED:
+        if connection.vendor == "postgresql":
+            locked_req = PurchaseRequisition.objects.select_for_update().get(pk=requisition.pk)
+            if locked_req.status != PurchaseRequisition.STATUS_APPROVED:
+                raise ValidationError(
+                    f"Cannot link Purchase Requisition '{locked_req.pr_number}' in status '{locked_req.status}'. "
+                    "Only APPROVED requisitions may be sourced."
+                )
+        else:
+            # Atomic compare-and-set BEFORE any read on SQLite avoids DEFERRED read->write
+            # lock upgrade failures while serializing concurrent sourcing creation.
+            updated = PurchaseRequisition.objects.filter(
+                pk=requisition.pk,
+                status=PurchaseRequisition.STATUS_APPROVED,
+            ).update(status=PurchaseRequisition.STATUS_SOURCING, updated_at=timezone.now())
+            locked_req = PurchaseRequisition.objects.get(pk=requisition.pk)
+            if updated == 0:
+                raise ValidationError(
+                    f"Cannot link Purchase Requisition '{locked_req.pr_number}' in status '{locked_req.status}'. "
+                    "Only APPROVED requisitions may be sourced."
+                )
+
+        if (
+            SourcingEvent.objects.filter(requisition_id=locked_req.pk)
+            .exclude(status=SourcingEvent.STATUS_CANCELLED)
+            .exists()
+        ):
             raise ValidationError(
-                f"Cannot link Purchase Requisition '{requisition.pr_number}' in status '{requisition.status}'. "
-                "Only APPROVED requisitions may be sourced."
+                f"Purchase Requisition '{locked_req.pr_number}' already has an active sourcing event."
             )
 
     prefix = "RFQ" if event_type == SourcingEvent.TYPE_RFQ else "RFP"
@@ -227,7 +252,7 @@ def create_sourcing_event_service(
         event_number=event_number,
         title=title.strip(),
         event_type=event_type,
-        requisition=requisition,
+        requisition=locked_req or requisition,
         status=SourcingEvent.STATUS_DRAFT,
         bid_start_date=bid_start_date,
         bid_end_date=bid_end_date,
@@ -241,9 +266,11 @@ def create_sourcing_event_service(
         created_by=created_by_user,
     )
 
-    if requisition and requisition.status == PurchaseRequisition.STATUS_APPROVED:
+    if locked_req is not None:
+        if locked_req.status == PurchaseRequisition.STATUS_APPROVED:
+            locked_req.status = PurchaseRequisition.STATUS_SOURCING
+            locked_req.save(update_fields=["status", "updated_at"])
         requisition.status = PurchaseRequisition.STATUS_SOURCING
-        requisition.save(update_fields=["status", "updated_at"])
 
     create_audit_log_service(
         actor=created_by_user,
@@ -312,14 +339,28 @@ def update_draft_sourcing_event_service(
     if event.requisition:
         from apps.requisitions.models import PurchaseRequisition
 
-        if event.requisition.status not in [
+        req_obj = PurchaseRequisition.objects.select_for_update().get(pk=event.requisition_id)
+        if req_obj.status not in [
             PurchaseRequisition.STATUS_APPROVED,
             PurchaseRequisition.STATUS_SOURCING,
         ]:
             raise ValidationError(
-                f"Cannot link Purchase Requisition '{event.requisition.pr_number}' in status '{event.requisition.status}'. "
+                f"Cannot link Purchase Requisition '{req_obj.pr_number}' in status '{req_obj.status}'. "
                 "Only APPROVED requisitions may be sourced."
             )
+        if (
+            SourcingEvent.objects.filter(requisition_id=req_obj.pk)
+            .exclude(pk=event.pk)
+            .exclude(status=SourcingEvent.STATUS_CANCELLED)
+            .exists()
+        ):
+            raise ValidationError(
+                f"Purchase Requisition '{req_obj.pr_number}' already has an active sourcing event."
+            )
+        if req_obj.status == PurchaseRequisition.STATUS_APPROVED:
+            req_obj.status = PurchaseRequisition.STATUS_SOURCING
+            req_obj.save(update_fields=["status", "updated_at"])
+        event.requisition = req_obj
     event.save()
 
     create_audit_log_service(

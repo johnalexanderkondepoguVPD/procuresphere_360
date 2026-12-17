@@ -367,7 +367,7 @@ class DepartmentApproverQueueAPIView(APIView):
         ]
         prs_qs = (
             PurchaseRequisition.objects.filter(status__in=pending_statuses)
-            .select_related("requester", "department", "cost_center")
+            .select_related("requester", "department", "department__organization", "cost_center")
             .order_by("-created_at")
         )
 
@@ -381,21 +381,24 @@ class DepartmentApproverQueueAPIView(APIView):
         elif user_org:
             prs_qs = prs_qs.filter(department__organization=user_org)
 
+        from apps.approvals.models import ApprovalPolicy
+
+        pr_policies = list(
+            ApprovalPolicy.objects.filter(
+                module=ApprovalPolicy.MODULE_PR,
+                is_active=True,
+            ).only("department_id", "all_departments", "currency")
+        )
+
+        def _resolve_pr_currency(dept_id):
+            for pol in pr_policies:
+                if pol.all_departments or (dept_id is not None and pol.department_id == dept_id):
+                    return pol.currency or "USD"
+            return "USD"
+
         results = []
         for pr in prs_qs:
-            currency = getattr(pr, "currency", None)
-            if not currency:
-                from apps.approvals.models import ApprovalPolicy
-
-                policy = (
-                    ApprovalPolicy.objects.filter(
-                        module=ApprovalPolicy.MODULE_PR,
-                        is_active=True,
-                    )
-                    .filter(Q(all_departments=True) | Q(department=pr.department))
-                    .first()
-                )
-                currency = policy.currency if policy and policy.currency else "USD"
+            currency = getattr(pr, "currency", None) or _resolve_pr_currency(pr.department_id)
 
             urgency = getattr(pr, "urgency", None)
             if not urgency:

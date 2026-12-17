@@ -119,10 +119,12 @@ class SessionLoginView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Resolve user case-insensitively for email matching (DEF-019)
+        # Resolve user case-insensitively for email matching (DEF-019) without hydrating extra joins
         from apps.accounts.models import User
 
-        matched_user = User.objects.filter(email__iexact=str(email).strip()).first()
+        matched_user = (
+            User.objects.filter(email__iexact=str(email).strip()).only("id", "email").first()
+        )
         auth_username = matched_user.email if matched_user else email
 
         raw_request = request._request if hasattr(request, "_request") else request
@@ -371,8 +373,12 @@ class SessionRefreshView(views.APIView):
         email = request.data.get("email") or request.data.get("username")
         password = request.data.get("password")
         if email and password:
-            matched_user = User.objects.filter(email__iexact=str(email).strip()).first()
-            auth_username = matched_user.email if matched_user else email
+            auth_username = (
+                User.objects.filter(email__iexact=str(email).strip())
+                .values_list("email", flat=True)
+                .first()
+                or email
+            )
             user = authenticate(request, username=auth_username, password=password)
             if user and user.is_active:
                 login(request, user)
