@@ -61,7 +61,7 @@ class CanManageContract(permissions.BasePermission):
             request.user.role.code if getattr(request.user, "role", None) else None
         )
         if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
-            return role_code in [Role.SUPER_ADMIN, Role.LEGAL_MGR]
+            return role_code == Role.SUPER_ADMIN
         return role_code in [
             Role.SUPER_ADMIN,
             Role.LEGAL_MGR,
