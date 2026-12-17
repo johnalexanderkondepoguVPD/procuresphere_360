@@ -112,9 +112,13 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
         amount = getattr(obj, "total_amount", None) or Decimal("0.00")
         dept = getattr(obj, "department", None)
         cc = getattr(obj, "cost_center", None)
+        from apps.requisitions.services import resolve_requisition_organization
+
+        req_org = resolve_requisition_organization(obj)
+        org_id = str(getattr(req_org, "id", None))
         dept_id = str(getattr(obj, "department_id", None))
         cc_id = str(getattr(obj, "cost_center_id", None))
-        cache_key = (dept_id, cc_id, str(amount))
+        cache_key = (org_id, dept_id, cc_id, str(amount))
 
         if cache is not None and cache_key in cache:
             return cache[cache_key]
@@ -153,6 +157,7 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
                     amount=amount,
                     department=dept,
                     cost_center=cc,
+                    organization=req_org,
                     preloaded_policies=preloaded_policies,
                     delegate_cache=delegate_cache,
                 )

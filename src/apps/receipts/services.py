@@ -653,13 +653,41 @@ def _apply_single_line_inspection(
         )
 
     passed = bool(item.get("passed", True))
-    inspection_notes = str(item.get("inspection_notes", "")).strip()
+    inspection_notes = str(item.get("inspection_notes") or item.get("notes") or "").strip()
 
     rejected_qty_raw = item.get("rejected_quantity")
-    if rejected_qty_raw is not None and str(rejected_qty_raw).strip() != "":
+    accepted_qty_raw = item.get("accepted_quantity")
+    has_rejected = rejected_qty_raw is not None and str(rejected_qty_raw).strip() != ""
+    has_accepted = accepted_qty_raw is not None and str(accepted_qty_raw).strip() != ""
+
+    if has_rejected:
         qty_rejected = Decimal(str(rejected_qty_raw))
+        if has_accepted:
+            qty_accepted_in = Decimal(str(accepted_qty_raw))
+            if qty_accepted_in < Decimal("0.00"):
+                raise ValidationError(
+                    f"Accepted quantity cannot be negative for '{receipt_line.po_line.item_description}'."
+                )
+            if qty_accepted_in + qty_rejected != receipt_line.quantity_received:
+                raise ValidationError(
+                    f"Accepted ({qty_accepted_in}) + Rejected ({qty_rejected}) must equal received ({receipt_line.quantity_received}) on '{receipt_line.po_line.item_description}'."
+                )
+    elif has_accepted:
+        qty_accepted_in = Decimal(str(accepted_qty_raw))
+        if qty_accepted_in < Decimal("0.00"):
+            raise ValidationError(
+                f"Accepted quantity cannot be negative for '{receipt_line.po_line.item_description}'."
+            )
+        if qty_accepted_in > receipt_line.quantity_received:
+            raise ValidationError(
+                f"Accepted quantity ({qty_accepted_in}) cannot exceed received quantity ({receipt_line.quantity_received}) on '{receipt_line.po_line.item_description}'."
+            )
+        qty_rejected = receipt_line.quantity_received - qty_accepted_in
+    elif passed:
+        # Preserve prior partial rejection recorded on GRN creation when no explicit qty override is supplied
+        qty_rejected = receipt_line.quantity_rejected or Decimal("0.00")
     else:
-        qty_rejected = Decimal("0.00") if passed else receipt_line.quantity_received
+        qty_rejected = receipt_line.quantity_received
 
     if qty_rejected < Decimal("0.00"):
         raise ValidationError(
@@ -671,9 +699,19 @@ def _apply_single_line_inspection(
         )
 
     qty_accepted = receipt_line.quantity_received - qty_rejected
+    existing_reason = ""
+    if qty_rejected > Decimal("0.00") and qty_rejected == receipt_line.quantity_rejected:
+        latest_rej = getattr(receipt_line, "latest_rejection", None)
+        if latest_rej and latest_rej.rejection_reason:
+            existing_reason = latest_rej.rejection_reason
+        elif receipt_line.notes:
+            existing_reason = receipt_line.notes
+
     if qty_rejected > Decimal("0.00"):
         passed = False
-        raw_rejection_reason = str(item.get("rejection_reason", "")).strip() or inspection_notes
+        raw_rejection_reason = (
+            str(item.get("rejection_reason", "")).strip() or inspection_notes or existing_reason
+        )
         rejection_reason = validate_audit_reason_text(
             raw_rejection_reason,
             field_name=f"Rejection reason for '{receipt_line.po_line.item_description}'",

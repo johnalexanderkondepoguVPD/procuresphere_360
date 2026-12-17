@@ -18,10 +18,13 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.filters import OrderingFilter
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
@@ -47,6 +50,9 @@ from apps.vendors.permissions import (
     GovernanceOperatePermission,
     VendorAccessPermission,
     VendorRiskRecordAccessPermission,
+    can_operate_governance,
+    can_review_kyc,
+    can_view_governance,
 )
 from apps.vendors.selectors import get_vendor_change_history, scope_vendors_queryset
 from apps.vendors.services import (
@@ -55,6 +61,9 @@ from apps.vendors.services import (
     delete_vendor_service,
     record_vendor_risk_assessment_service,
     set_vendor_status_governance_service,
+    submit_vendor_kyc_service,
+    upload_vendor_document_service,
+    verify_vendor_document_decision_service,
 )
 
 
@@ -131,6 +140,29 @@ class VendorDocumentSerializer(serializers.ModelSerializer):
             return False
         today = date.today()
         return today <= obj.expiry_date <= (today + timedelta(days=30))
+
+
+class VendorDocumentUploadSerializer(serializers.Serializer):
+    document_type = serializers.ChoiceField(choices=VendorDocument.DOC_TYPE_CHOICES, required=True)
+    file = serializers.FileField(required=True, allow_empty_file=True)
+    title = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    expiry_date = serializers.DateField(required=False, allow_null=True)
+    replaces_document = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate_title(self, value):
+        if value:
+            return _clean_safe_api_text(value, "Title")
+        return value
+
+
+class VendorDocumentVerifySerializer(serializers.Serializer):
+    document_id = serializers.UUIDField(required=True)
+    decision = serializers.ChoiceField(
+        choices=["VERIFY", "REJECT", "REQUEST_CORRECTION"],
+        default="VERIFY",
+        required=False,
+    )
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class VendorRiskRecordSerializer(serializers.ModelSerializer):
@@ -513,6 +545,39 @@ class VendorRiskAndHistoryPermission(BasePermission):
         return role in {Role.SUPER_ADMIN, Role.PROC_MGR, Role.PROC_EXEC}
 
 
+class VendorDocumentAndSubmitPermission(BasePermission):
+    """Allows KYC document upload & submission by governance operators or owning vendor user."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if request.method in SAFE_METHODS:
+            return bool(getattr(user, "is_vendor", False) or can_view_governance(user))
+        if user.is_superuser or can_operate_governance(user):
+            return True
+        if getattr(user, "is_vendor", False) and getattr(user, "vendor_id", None):
+            return True
+        return False
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if user.is_superuser:
+            return True
+        if getattr(user, "is_vendor", False):
+            return bool(getattr(user, "vendor_id", None) and obj.id == user.vendor_id)
+        if request.method in SAFE_METHODS:
+            return can_view_governance(user)
+        return can_operate_governance(user)
+
+
+class VendorKYCVerifyPermission(BasePermission):
+    """Restricts KYC document review decisions (verify/reject/correction) to KYC reviewers."""
+
+    def has_permission(self, request, view):
+        return can_review_kyc(request.user)
+
+
 class VendorViewSet(viewsets.ModelViewSet):
     pagination_class = StandardResultsSetPagination
     queryset = Vendor.objects.select_related("category").order_by("legal_name", "id")
@@ -827,6 +892,8 @@ class VendorViewSet(viewsets.ModelViewSet):
         vendor = self.get_object()
         new_status = str(request.data.get("status", "")).upper()
         notes = str(request.data.get("notes", request.data.get("reason", ""))).strip()
+        if new_status in (Vendor.STATUS_SUBMITTED, Vendor.STATUS_KYC_REVIEW) and not notes:
+            notes = "Submitted for KYC review."
         try:
             vendor = set_vendor_status_governance_service(
                 vendor=vendor,
@@ -872,11 +939,126 @@ class VendorViewSet(viewsets.ModelViewSet):
         ]
         return Response(data, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=["get"], url_path="documents")
+    @extend_schema(
+        methods=["GET"],
+        summary="List Vendor KYC Documents",
+        responses={200: VendorDocumentSerializer(many=True)},
+    )
+    @extend_schema(
+        methods=["POST"],
+        summary="Upload Vendor KYC Document",
+        description="Uploads and validates a KYC/compliance document for the vendor.",
+        request={"multipart/form-data": VendorDocumentUploadSerializer},
+        responses={
+            201: VendorDocumentSerializer,
+            400: OpenApiResponse(description="Invalid file type, size, or document metadata."),
+            403: OpenApiResponse(description="Permission denied."),
+        },
+    )
+    @action(
+        detail=True,
+        methods=["get", "post"],
+        url_path="documents",
+        permission_classes=[IsAuthenticated, VendorDocumentAndSubmitPermission],
+        parser_classes=[MultiPartParser, FormParser, JSONParser],
+    )
     def documents(self, request, pk=None):
         vendor = self.get_object()
-        docs = vendor.documents.all().order_by("-created_at")
-        return Response(VendorDocumentSerializer(docs, many=True).data, status=status.HTTP_200_OK)
+        if request.method == "GET":
+            docs = vendor.documents.all().order_by("-created_at")
+            return Response(
+                VendorDocumentSerializer(docs, many=True).data, status=status.HTTP_200_OK
+            )
+
+        upload_ser = VendorDocumentUploadSerializer(data=request.data)
+        upload_ser.is_valid(raise_exception=True)
+        validated = upload_ser.validated_data
+        try:
+            doc = upload_vendor_document_service(
+                vendor=vendor,
+                user=request.user,
+                file=validated["file"],
+                document_type=validated["document_type"],
+                title=validated.get("title", ""),
+                expiry_date=validated.get("expiry_date"),
+                replaces_document_id=validated.get("replaces_document"),
+            )
+            return Response(VendorDocumentSerializer(doc).data, status=status.HTTP_201_CREATED)
+        except DjangoValidationError as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") and exc.messages else str(exc)
+            return Response(
+                {"error": {"code": "VALIDATION_ERROR", "message": msg, "details": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    @extend_schema(
+        summary="Submit Vendor for KYC Review",
+        description="Transitions a DRAFT or CHANGES_REQUIRED vendor to SUBMITTED after KYC document upload.",
+        request=None,
+        responses={
+            200: VendorSerializer,
+            400: OpenApiResponse(description="Missing KYC document or invalid vendor status."),
+            403: OpenApiResponse(description="Permission denied."),
+        },
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="submit",
+        permission_classes=[IsAuthenticated, VendorDocumentAndSubmitPermission],
+    )
+    def submit(self, request, pk=None):
+        vendor = self.get_object()
+        try:
+            vendor = submit_vendor_kyc_service(vendor=vendor, user=request.user)
+            return Response(self.get_serializer(vendor).data, status=status.HTTP_200_OK)
+        except DjangoValidationError as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") and exc.messages else str(exc)
+            return Response(
+                {"error": {"code": "VALIDATION_ERROR", "message": msg, "details": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    @extend_schema(
+        summary="Verify or Reject Vendor KYC Document",
+        request=VendorDocumentVerifySerializer,
+        responses={
+            200: VendorDocumentSerializer,
+            400: OpenApiResponse(description="Invalid decision, missing notes, or vendor status."),
+            403: OpenApiResponse(description="Permission denied."),
+            404: OpenApiResponse(description="Document not found for this vendor."),
+        },
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="verify-document",
+        permission_classes=[IsAuthenticated, VendorKYCVerifyPermission],
+    )
+    def verify_document(self, request, pk=None):
+        from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+
+        vendor = self.get_object()
+        ser = VendorDocumentVerifySerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        vdata = ser.validated_data
+        doc = get_object_or_404(VendorDocument, pk=vdata["document_id"], vendor=vendor)
+        try:
+            updated_doc = verify_vendor_document_decision_service(
+                document=doc,
+                reviewer=request.user,
+                decision=vdata.get("decision", "VERIFY"),
+                notes=vdata.get("notes", ""),
+            )
+            return Response(VendorDocumentSerializer(updated_doc).data, status=status.HTTP_200_OK)
+        except DjangoPermissionDenied as exc:
+            raise DRFPermissionDenied(str(exc))
+        except DjangoValidationError as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") and exc.messages else str(exc)
+            return Response(
+                {"error": {"code": "VALIDATION_ERROR", "message": msg, "details": {}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     @action(detail=True, methods=["get"], url_path=r"documents/(?P<doc_id>[^/.]+)/download")
     def download_document(self, request, pk=None, doc_id=None):

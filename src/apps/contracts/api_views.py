@@ -5,6 +5,7 @@ import os
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.http import FileResponse
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -25,6 +26,7 @@ from .permissions import (
 from .selectors import get_contracts_qs
 from .serializers import (
     ContractAlertSerializer,
+    ContractAmendSerializer,
     ContractDocumentSerializer,
     ContractMilestoneSerializer,
     ContractObligationSerializer,
@@ -236,6 +238,18 @@ class ContractViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+    @extend_schema(
+        summary="Amend Contract",
+        description="Creates a new versioned contract amendment without overwriting prior contract terms.",
+        request=ContractAmendSerializer,
+        responses={
+            201: ContractVersionSerializer,
+            400: OpenApiResponse(
+                description="Missing required amendment fields or invalid contract status."
+            ),
+            403: OpenApiResponse(description="Permission denied."),
+        },
+    )
     @action(
         detail=True,
         methods=["post"],
@@ -263,7 +277,7 @@ class ContractViewSet(viewsets.ModelViewSet):
         start_date = request.data.get("start_date")
         end_date = request.data.get("end_date")
 
-        if not summary or not value or not start_date or not end_date:
+        if not summary or value in (None, "") or not start_date or not end_date:
             return Response(
                 {
                     "error": {
