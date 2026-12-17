@@ -542,6 +542,9 @@ def test_api_vnd_08_full_api_onboarding_kyc_upload_and_activation(integration_wo
     v2_client = APIClient()
     v2_client.force_authenticate(user=v2_user)
 
+    v2_trans = v2_client.get(f"/api/v1/vendors/{v2.id}/allowed-transitions/").json()["allowed"]
+    assert Vendor.STATUS_SUBMITTED in v2_trans
+
     # INT-BLK-04: invalid file type & 0-byte file rejected cleanly with 400
     bad_ext = SimpleUploadedFile(
         "malware.html", b"<script>alert(1)</script>", content_type="text/html"
@@ -638,3 +641,219 @@ def test_api_vnd_08_full_api_onboarding_kyc_upload_and_activation(integration_wo
     assert "post" in paths["/api/v1/vendors/{id}/documents/"]
     assert "post" in paths["/api/v1/vendors/{id}/submit/"]
     assert "post" in paths["/api/v1/vendors/{id}/verify-document/"]
+
+
+@pytest.mark.django_db
+def test_api_grn_09_partial_rejection_infers_accepted_when_omitted(integration_world):
+    """
+    API-GRN-09 edge case: Submitting quantity_received=6 and quantity_rejected=1
+    without quantity_accepted infers accepted=5 and updates PO received qty to 5.0 (50%).
+    """
+    po = PurchaseOrder.objects.create(
+        po_number="PO-INT-GRN-002",
+        vendor=integration_world["vendor"],
+        cost_center=integration_world["cc"],
+        status=PurchaseOrder.STATUS_ISSUED,
+        subtotal=Decimal("1000.00"),
+        total_amount=Decimal("1000.00"),
+        created_by=integration_world["proc_exec"],
+    )
+    po_line = POLine.objects.create(
+        po=po,
+        item_description="Modular UPS Unit",
+        quantity=Decimal("10.00"),
+        unit_price=Decimal("100.00"),
+        line_total=Decimal("1000.00"),
+    )
+
+    stores_client = APIClient()
+    stores_client.force_authenticate(user=integration_world["stores"])
+    res = stores_client.post(
+        "/api/v1/receipts/",
+        {
+            "po": str(po.id),
+            "delivery_note_number": "DN-INT-002",
+            "lines": [
+                {
+                    "po_line_id": str(po_line.id),
+                    "quantity_received": "6.00",
+                    "quantity_rejected": "1.00",
+                    "rejection_reason": "Packaging crushed on 1 unit",
+                }
+            ],
+        },
+        format="json",
+    )
+    assert res.status_code == status.HTTP_201_CREATED, res.data
+    assert Decimal(str(res.data["lines"][0]["quantity_accepted"])) == Decimal("5.00")
+    assert Decimal(str(res.data["lines"][0]["quantity_rejected"])) == Decimal("1.00")
+
+    po_line.refresh_from_db()
+    assert po_line.quantity_received == Decimal("5.00")
+
+    exec_client = APIClient()
+    exec_client.force_authenticate(user=integration_world["proc_exec"])
+    po_res = exec_client.get(f"/api/v1/orders/{po.id}/")
+    assert po_res.status_code == status.HTTP_200_OK
+    assert po_res.data["total_quantity_received"] == 5.0
+    assert po_res.data["fulfillment_percentage"] == 50.0
+
+
+@pytest.mark.django_db
+def test_pr_approval_reminders_resolve_cost_center_and_org_policy(integration_world):
+    """
+    Notification reminder routing must pass cost_center & organization to
+    evaluate_approval_chain so reminders target the same step-1 approver role as approve/.
+    """
+    from django.utils import timezone
+
+    from apps.notifications.models import Notification
+    from apps.notifications.services import scan_overdue_approvals_and_escalate_service
+
+    ApprovalPolicy.objects.filter(module=ApprovalPolicy.MODULE_PR).update(is_active=False)
+    global_policy = ApprovalPolicy.objects.create(
+        name="Global Fallback ProcMgr Policy",
+        organization=None,
+        module=ApprovalPolicy.MODULE_PR,
+        min_amount=Decimal("0.00"),
+        is_active=True,
+        status=ApprovalPolicy.STATUS_ACTIVE,
+    )
+    ApprovalStep.objects.create(
+        policy=global_policy,
+        step_number=1,
+        approver_role=integration_world["roles"][Role.PROC_MGR],
+        is_mandatory=True,
+    )
+    cc_policy = ApprovalPolicy.objects.create(
+        name="Org CC Dept-First Policy",
+        organization=integration_world["org"],
+        department=integration_world["dept"],
+        cost_center=integration_world["cc"],
+        module=ApprovalPolicy.MODULE_PR,
+        min_amount=Decimal("0.00"),
+        is_active=True,
+        status=ApprovalPolicy.STATUS_ACTIVE,
+    )
+    ApprovalStep.objects.create(
+        policy=cc_policy,
+        step_number=1,
+        approver_role=integration_world["roles"][Role.DEPT_APPROVER],
+        is_mandatory=True,
+    )
+    ApprovalStep.objects.create(
+        policy=cc_policy,
+        step_number=2,
+        approver_role=integration_world["roles"][Role.PROC_MGR],
+        is_mandatory=True,
+    )
+
+    pr, _ = _create_and_submit_pr(integration_world, "PR-INT-REM-01")
+    Notification.objects.filter(recipient=integration_world["dept_approver"]).delete()
+    Notification.objects.filter(recipient=integration_world["proc_mgr"]).delete()
+
+    PurchaseRequisition.objects.filter(id=pr.id).update(
+        updated_at=timezone.now() - datetime.timedelta(hours=30)
+    )
+    result = scan_overdue_approvals_and_escalate_service(reminder_hours=24, escalation_hours=72)
+    assert result["reminders_sent"] >= 1
+    assert Notification.objects.filter(
+        recipient=integration_world["dept_approver"],
+        target_url=f"/requisitions/{pr.id}/",
+    ).exists()
+    assert not Notification.objects.filter(
+        recipient=integration_world["proc_mgr"],
+        target_url=f"/requisitions/{pr.id}/",
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_api_po_amend_and_approve_reject_workflows(integration_world):
+    """
+    Verify /orders/{id}/amend/ & /purchase-orders/{id}/amend/ return 400 (not 403) on
+    COMPLETED POs for authorized roles, and approve-amendment / reject-amendment succeed
+    end-to-end on ISSUED POs.
+    """
+    exec_client = APIClient()
+    exec_client.force_authenticate(user=integration_world["proc_exec"])
+    mgr_client = APIClient()
+    mgr_client.force_authenticate(user=integration_world["proc_mgr"])
+
+    completed_po = PurchaseOrder.objects.create(
+        po_number="PO-INT-COMP-AMEND",
+        vendor=integration_world["vendor"],
+        cost_center=integration_world["cc"],
+        status=PurchaseOrder.STATUS_COMPLETED,
+        subtotal=Decimal("500.00"),
+        total_amount=Decimal("500.00"),
+        created_by=integration_world["proc_exec"],
+    )
+    comp_res = exec_client.post(
+        f"/api/v1/orders/{completed_po.id}/amend/",
+        {"reason": "Attempt amend completed PO"},
+        format="json",
+    )
+    assert comp_res.status_code == status.HTTP_400_BAD_REQUEST
+
+    issued_po = PurchaseOrder.objects.create(
+        po_number="PO-INT-ISS-AMEND",
+        vendor=integration_world["vendor"],
+        cost_center=integration_world["cc"],
+        status=PurchaseOrder.STATUS_ISSUED,
+        subtotal=Decimal("1000.00"),
+        total_amount=Decimal("1000.00"),
+        created_by=integration_world["proc_exec"],
+    )
+    po_line = POLine.objects.create(
+        po=issued_po,
+        item_description="Rack Mount UPS",
+        quantity=Decimal("10.00"),
+        unit_price=Decimal("100.00"),
+        line_total=Decimal("1000.00"),
+    )
+
+    amend1 = exec_client.post(
+        f"/api/v1/orders/{issued_po.id}/amend/",
+        {
+            "reason": "Increase quantity by 2 units",
+            "lines": [
+                {
+                    "id": str(po_line.id),
+                    "item_description": "Rack Mount UPS",
+                    "quantity": "12.00",
+                    "unit_price": "100.00",
+                }
+            ],
+        },
+        format="json",
+    )
+    assert amend1.status_code == status.HTTP_200_OK, amend1.data
+    app1 = mgr_client.post(
+        f"/api/v1/orders/{issued_po.id}/approve-amendment/",
+        {"comments": "Approved qty amendment"},
+        format="json",
+    )
+    assert app1.status_code == status.HTTP_200_OK, app1.data
+
+    amend2 = exec_client.post(
+        f"/api/v1/purchase-orders/{issued_po.id}/amend/",
+        {
+            "reason": "Price adjustment request",
+            "lines": [
+                {
+                    "id": str(po_line.id),
+                    "item_description": "Rack Mount UPS",
+                    "quantity": "12.00",
+                    "unit_price": "110.00",
+                }
+            ],
+        },
+        format="json",
+    )
+    assert amend2.status_code == status.HTTP_200_OK, amend2.data
+    rej2 = mgr_client.post(
+        f"/api/v1/purchase-orders/{issued_po.id}/reject-amendment/",
+        {"reason": "Unit price increase rejected per rate card"},
+        format="json",
+    )
+    assert rej2.status_code == status.HTTP_200_OK, rej2.data
