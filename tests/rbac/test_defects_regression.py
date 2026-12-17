@@ -314,10 +314,10 @@ def test_d03_contracts_crud_and_delete_rbac(rbac_world, role_code):
         assert resp_patch.status_code == 403
         assert resp_put.status_code == 403
 
-    # Delete on DRAFT contract: SUPER_ADMIN and LEGAL_MGR allowed (DEF-API-013)
+    # Delete on DRAFT contract: ONLY SUPER_ADMIN allowed per docs/rbac_matrix.md (LEGAL_MGR = CRUA, no D)
     draft_del, _, _ = _make_contract(rbac_world, Contract.STATUS_DRAFT)
     resp_del = client.delete(f"/api/v1/contracts/{draft_del.id}/")
-    if role_code in (Role.SUPER_ADMIN, Role.LEGAL_MGR):
+    if role_code == Role.SUPER_ADMIN:
         assert resp_del.status_code == 204
     else:
         assert (
@@ -1089,3 +1089,199 @@ def test_d16_unauthenticated_returns_401_and_forbidden_returns_403(rbac_world):
     # Authenticated-but-forbidden MUST still be 403
     req_client = make_client(rbac_world["users"][Role.REQUESTER])
     assert req_client.get("/api/v1/vendors/").status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# DEF-RBAC-D19 & D20: Invoice DELETE state guard + MatchException PATCH RBAC
+# ---------------------------------------------------------------------------
+def _make_received_invoice_with_exception(rbac_world, suffix):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.invoices.models import MatchException, SupplierInvoice
+
+    today = timezone.now().date()
+    po = make_po(rbac_world, target_status=PurchaseOrder.STATUS_ISSUED)
+    inv = SupplierInvoice.objects.create(
+        invoice_number=f"INV-RBAC-{suffix}",
+        vendor=rbac_world["vendor_a"],
+        po=po,
+        invoice_date=today,
+        due_date=today + timedelta(days=30),
+        status=SupplierInvoice.STATUS_RECEIVED,
+        subtotal="1000.00",
+        tax_amount="100.00",
+        total_amount="1100.00",
+    )
+    exc = MatchException.objects.create(
+        invoice=inv,
+        exception_type=MatchException.TYPE_PRICE_VARIANCE,
+        status=MatchException.STATUS_OPEN,
+        description="Initial variance note",
+        variance_amount="50.00",
+    )
+    return inv, exc
+
+
+@pytest.mark.parametrize("role_code", [None, *ALL_ROLE_CODES])
+def test_d19_invoice_destroy_rbac_vs_immutable_state_guard(rbac_world, role_code):
+    from apps.invoices.models import SupplierInvoice
+
+    inv, _ = _make_received_invoice_with_exception(rbac_world, f"D19-{role_code or 'ANON'}")
+    client = make_client(rbac_world["users"][role_code] if role_code else None)
+    resp = client.delete(f"/api/v1/invoices/{inv.id}/")
+
+    if role_code is None:
+        assert resp.status_code == 401
+    elif role_code in (Role.SUPER_ADMIN, Role.FINANCE_AP):
+        assert resp.status_code == 400, f"{role_code} got {resp.status_code}: {resp.data}"
+        assert resp.data["error"]["code"] == "INVALID_STATE"
+    else:
+        assert resp.status_code == 403, f"{role_code} got {resp.status_code}: {resp.data}"
+
+    assert SupplierInvoice.objects.filter(pk=inv.pk).exists()
+
+
+@pytest.mark.parametrize("role_code", [None, *ALL_ROLE_CODES])
+def test_d20_match_exception_patch_rbac_and_state_guards(rbac_world, role_code):
+    from apps.audit.models import AuditLog
+    from apps.invoices.models import MatchException
+
+    inv, exc = _make_received_invoice_with_exception(rbac_world, f"D20-{role_code or 'ANON'}")
+    client = make_client(rbac_world["users"][role_code] if role_code else None)
+    url = f"/api/v1/invoices/exceptions/{exc.id}/"
+
+    resp_patch = client.patch(
+        url,
+        {
+            "description": f"Updated by {role_code}",
+            "status": MatchException.STATUS_RESOLVED,
+            "resolution_notes": "Bypass attempt",
+        },
+        format="json",
+    )
+    exc.refresh_from_db()
+
+    if role_code is None:
+        assert resp_patch.status_code == 401
+        assert exc.description == "Initial variance note"
+    elif role_code in (Role.SUPER_ADMIN, Role.FINANCE_AP):
+        assert (
+            resp_patch.status_code == 200
+        ), f"{role_code} failed PATCH /exceptions/: {resp_patch.status_code} {resp_patch.data}"
+        assert exc.description == f"Updated by {role_code}"
+        assert exc.status == MatchException.STATUS_OPEN
+        assert exc.resolved_by is None
+        assert exc.resolution_notes == ""
+        assert AuditLog.objects.filter(
+            target_model="MatchException",
+            target_object_id=str(exc.id),
+            action=AuditLog.ACTION_UPDATE,
+        ).exists()
+    else:
+        assert (
+            resp_patch.status_code == 403
+        ), f"{role_code} unexpectedly allowed PATCH /exceptions/: {resp_patch.status_code}"
+        assert exc.description == "Initial variance note"
+
+    # PUT and DELETE remain disabled on MatchExceptionViewSet (405 for permitted roles, 403/401 otherwise)
+    resp_put = client.put(url, {"description": "Put attempt"}, format="json")
+    resp_del = client.delete(url)
+    if role_code is None:
+        assert resp_put.status_code == 401
+        assert resp_del.status_code == 401
+    elif role_code in (Role.SUPER_ADMIN, Role.FINANCE_AP):
+        assert resp_put.status_code == 405
+        assert resp_del.status_code == 405
+    else:
+        assert resp_put.status_code == 403
+        assert resp_del.status_code == 403
+
+
+def test_d20_resolved_match_exception_cannot_be_patched(rbac_world):
+    from apps.invoices.models import MatchException
+
+    _, exc = _make_received_invoice_with_exception(rbac_world, "D20-RESOLVED")
+    exc.status = MatchException.STATUS_RESOLVED
+    exc.resolved_by = rbac_world["users"][Role.FINANCE_AP]
+    exc.resolution_notes = "Verified credit memo"
+    exc.save(update_fields=["status", "resolved_by", "resolution_notes"])
+
+    fin_client = make_client(rbac_world["users"][Role.FINANCE_AP])
+    resp = fin_client.patch(
+        f"/api/v1/invoices/exceptions/{exc.id}/",
+        {"description": "Tamper after close"},
+        format="json",
+    )
+    assert resp.status_code == 400
+    exc.refresh_from_db()
+    assert exc.description == "Initial variance note"
+
+
+# ---------------------------------------------------------------------------
+# DEF-RBAC-D21: Auditor self-notification create and read-state toggles
+# ---------------------------------------------------------------------------
+def test_d21_auditor_notification_self_actions_and_cross_user_isolation(rbac_world):
+    from apps.notifications.models import Notification
+
+    auditor = rbac_world["users"][Role.AUDITOR]
+    requester = rbac_world["users"][Role.REQUESTER]
+
+    other_notif = Notification.objects.create(
+        recipient=requester,
+        notification_type=Notification.TYPE_APPROVAL_REQUIRED,
+        title="Requester Only",
+        message="Private inbox item",
+    )
+
+    aud_client = make_client(auditor)
+
+    # TC-RBAC-NTF-043-P: Auditor can create notification for self (or omitting recipient)
+    r_self = aud_client.post(
+        "/api/v1/notifications/",
+        {
+            "notification_type": Notification.TYPE_SYSTEM_ALERT,
+            "title": "Audit checkpoint reminder",
+            "message": "Export weekly evidence pack",
+        },
+        format="json",
+    )
+    assert (
+        r_self.status_code == 201
+    ), f"Auditor self-create failed: {r_self.status_code} {r_self.data}"
+    aud_notif_id = r_self.data["id"]
+
+    # Cross-user push still forbidden (ESC-906-N parity)
+    r_cross = aud_client.post(
+        "/api/v1/notifications/",
+        {
+            "recipient": str(requester.id),
+            "notification_type": Notification.TYPE_SYSTEM_ALERT,
+            "title": "Injected",
+            "message": "Should be denied",
+        },
+        format="json",
+    )
+    assert r_cross.status_code == 403
+
+    # Own read-state toggles & mark-all-read (TC-RBAC-NTF-032-P)
+    assert aud_client.post(f"/api/v1/notifications/{aud_notif_id}/mark-read/").status_code == 200
+    assert aud_client.post(f"/api/v1/notifications/{aud_notif_id}/mark-unread/").status_code == 200
+    assert aud_client.post("/api/v1/notifications/mark-all-read/").status_code == 200
+    assert Notification.objects.get(pk=aud_notif_id).is_read is True
+
+    # Cross-user notification access/mutations denied (404 from queryset isolation)
+    assert aud_client.get(f"/api/v1/notifications/{other_notif.id}/").status_code == 404
+    assert (
+        aud_client.patch(
+            f"/api/v1/notifications/{other_notif.id}/", {"read": True}, format="json"
+        ).status_code
+        == 404
+    )
+    assert aud_client.post(f"/api/v1/notifications/{other_notif.id}/mark-read/").status_code == 404
+    assert (
+        aud_client.post(f"/api/v1/notifications/{other_notif.id}/mark-unread/").status_code == 404
+    )
+    other_notif.refresh_from_db()
+    assert other_notif.is_read is False

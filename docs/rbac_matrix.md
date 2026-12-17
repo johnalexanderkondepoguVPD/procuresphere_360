@@ -43,6 +43,8 @@ Legend: **C** = Create, **R** = Read, **U** = Update, **D** = Delete, **A** = Ap
 | Vendor Master / Governance (read scorecards) | R (Master: C R U D) | - | - | R | R | R | R | - | R | R (Self Summary) |
 | Audit Logs & Exports | R | - | - | - | - | - | - | - | R | - |
 
+Note on `Invoices & 3-Way Match`: hard deletion (`DELETE /api/v1/invoices/{id}/`) is blocked across all captured invoice states (`400 INVALID_STATE`, use reject/correction workflow — see `ASSUMP-039`), while unauthorized roles still receive `403 Forbidden`. Note on `Contracts & Versioning`: `DELETE /api/v1/contracts/{id}/` is restricted strictly to `SUPER_ADMIN` on `DRAFT` contracts (`LEGAL_MGR` has `C R U A` only).
+
 ---
 
 ## 3. Object-Level Scoping Rules
