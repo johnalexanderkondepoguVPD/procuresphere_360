@@ -135,6 +135,10 @@ class NotificationViewSet(viewsets.ModelViewSet):
     ordering_fields = ["created_at", "is_read", "notification_type"]
 
     def perform_create(self, serializer):
+        if getattr(self.request.user, "role", None) == "COMPLIANCE_AUDITOR":
+            raise PermissionDenied(
+                "Permission Denied: Read-only Compliance Auditors cannot create notifications."
+            )
         recipient = serializer.validated_data.get("recipient")
         if recipient and recipient != self.request.user:
             raise PermissionDenied(
