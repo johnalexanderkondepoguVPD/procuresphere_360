@@ -146,6 +146,16 @@ class Vendor(TimeStampedModel):
                 condition=~models.Q(status="REJECTED") & ~models.Q(email=""),
                 name="vendor_non_rejected_email_ci_uniq",
             ),
+            models.UniqueConstraint(
+                fields=["pan_number"],
+                condition=~models.Q(pan_number=""),
+                name="vendor_non_empty_pan_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["gstin"],
+                condition=~models.Q(gstin=""),
+                name="vendor_non_empty_gstin_uniq",
+            ),
         ]
         indexes = [
             models.Index(fields=["status"], name="vendor_st_idx"),

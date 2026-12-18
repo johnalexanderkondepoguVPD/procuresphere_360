@@ -263,7 +263,7 @@ def test_data_migration_backfills_pan_and_gstin(db):
     v_gst = Vendor.objects.create(
         legal_name="GSTIN Holder Corp",
         vendor_number="VND-2026-G01",
-        tax_identification_number="29ABCDE1234F1Z5",
+        tax_identification_number="29FGHIJ5678K1Z5",
         category=cat,
         email="gst@holder.test",
         address="GST Road",
@@ -300,9 +300,9 @@ def test_data_migration_backfills_pan_and_gstin(db):
     assert v_pan.tax_identification_number == "ABCDE1234F"
 
     v_gst.refresh_from_db()
-    assert v_gst.gstin == "29ABCDE1234F1Z5"
-    assert v_gst.pan_number == "ABCDE1234F"  # Embedded PAN extracted
-    assert v_gst.tax_identification_number == "29ABCDE1234F1Z5"
+    assert v_gst.gstin == "29FGHIJ5678K1Z5"
+    assert v_gst.pan_number == "FGHIJ5678K"  # Embedded PAN extracted
+    assert v_gst.tax_identification_number == "29FGHIJ5678K1Z5"
 
     v_legacy.refresh_from_db()
     assert v_legacy.pan_number == ""
