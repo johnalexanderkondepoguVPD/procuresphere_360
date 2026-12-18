@@ -474,20 +474,25 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        message = (
-            f"Invoices in '{instance.status}' status cannot be deleted. "
-            "Use the reject or correction workflow instead."
-        )
-        return Response(
-            {
-                "error": {
-                    "code": "INVALID_STATE",
-                    "message": message,
-                    "details": {"status": [message]},
-                }
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        if instance.status in (
+            SupplierInvoice.STATUS_PAID,
+            SupplierInvoice.STATUS_READY_FOR_PAYMENT,
+        ):
+            message = (
+                f"Invoices in '{instance.status}' status cannot be deleted. "
+                "Use the reject or correction workflow instead."
+            )
+            return Response(
+                {
+                    "error": {
+                        "code": "INVALID_STATE",
+                        "message": message,
+                        "details": {"status": [message]},
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         raise serializers.ValidationError(
@@ -739,7 +744,7 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
     )
     serializer_class = MatchExceptionSerializer
     permission_classes = [IsAuthenticated, CanManageSupplierInvoice]
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
     search_fields = ["invoice__invoice_number", "exception_type", "status"]
 
     def perform_create(self, serializer):

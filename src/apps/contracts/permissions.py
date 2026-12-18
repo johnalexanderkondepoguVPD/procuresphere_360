@@ -61,7 +61,7 @@ class CanManageContract(permissions.BasePermission):
             request.user.role.code if getattr(request.user, "role", None) else None
         )
         if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
-            return role_code == Role.SUPER_ADMIN
+            return role_code in [Role.SUPER_ADMIN, Role.LEGAL_MGR]
         return role_code in [
             Role.SUPER_ADMIN,
             Role.LEGAL_MGR,
@@ -72,6 +72,13 @@ class CanManageContract(permissions.BasePermission):
             return False
         if request.user.is_superuser:
             return True
+        role_code = getattr(request.user, "role_code", None) or (
+            request.user.role.code if getattr(request.user, "role", None) else None
+        )
+        if getattr(view, "action", None) == "destroy" or request.method == "DELETE":
+            return role_code == Role.SUPER_ADMIN or (
+                role_code == Role.LEGAL_MGR and getattr(obj, "status", None) == "DRAFT"
+            )
         return self.has_permission(request, view)
 
 
