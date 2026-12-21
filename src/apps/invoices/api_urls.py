@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import filters, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
@@ -472,27 +472,41 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
             )
         serializer.save()
 
+    @extend_schema(
+        summary="Delete supplier invoice (blocked — immutable AP history)",
+        description=(
+            "Hard deletion of captured supplier invoices is disallowed across all lifecycle states "
+            "(including RECEIVED and EXCEPTION) to preserve financial audit trail (ASSUMP-039). "
+            "Permitted roles (FINANCE_AP, SUPER_ADMIN) receive HTTP 400 INVALID_STATE and must "
+            "use the reject or correction workflow instead; unauthorized roles receive HTTP 403."
+        ),
+        responses={
+            400: OpenApiResponse(
+                description=(
+                    "INVALID_STATE — captured invoices (including EXCEPTION, RECEIVED, READY_FOR_PAYMENT, "
+                    "and PAID) cannot be deleted; use the reject or correction workflow instead."
+                )
+            ),
+            403: OpenApiResponse(description="Permission denied."),
+            404: OpenApiResponse(description="Invoice not found."),
+        },
+    )
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.status in (
-            SupplierInvoice.STATUS_PAID,
-            SupplierInvoice.STATUS_READY_FOR_PAYMENT,
-        ):
-            message = (
-                f"Invoices in '{instance.status}' status cannot be deleted. "
-                "Use the reject or correction workflow instead."
-            )
-            return Response(
-                {
-                    "error": {
-                        "code": "INVALID_STATE",
-                        "message": message,
-                        "details": {"status": [message]},
-                    }
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return super().destroy(request, *args, **kwargs)
+        message = (
+            f"Invoices in '{instance.status}' status cannot be deleted. "
+            "Use the reject or correction workflow instead."
+        )
+        return Response(
+            {
+                "error": {
+                    "code": "INVALID_STATE",
+                    "message": message,
+                    "details": {"status": [message]},
+                }
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     def perform_destroy(self, instance):
         raise serializers.ValidationError(
@@ -749,6 +763,7 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(status=MatchException.STATUS_OPEN)
+
     def perform_update(self, serializer):
         instance = self.get_object()
         if instance.status != MatchException.STATUS_OPEN:

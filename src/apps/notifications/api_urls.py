@@ -4,10 +4,11 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
-
-from apps.audit.permissions import AuditorReadOnlyPermission
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
+
+from apps.accounts.models import Role
+from apps.audit.permissions import AuditorReadOnlyPermission
 
 from .models import Notification
 from .selectors import scope_notifications_for_user
@@ -132,11 +133,18 @@ class NotificationSerializer(serializers.ModelSerializer):
 class NotificationViewSet(viewsets.ModelViewSet):
     queryset = Notification.objects.select_related("recipient").all()
     serializer_class = NotificationSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AuditorReadOnlyPermission]
     search_fields = ["title", "message"]
     ordering_fields = ["created_at", "is_read", "notification_type"]
 
     def perform_create(self, serializer):
+        role_code = getattr(self.request.user, "role_code", None) or (
+            self.request.user.role.code if getattr(self.request.user, "role", None) else None
+        )
+        if role_code == Role.AUDITOR and not getattr(self.request.user, "is_superuser", False):
+            raise PermissionDenied(
+                "Permission Denied: Read-only Compliance Auditors cannot create notifications."
+            )
         recipient = serializer.validated_data.get("recipient")
         if recipient and recipient != self.request.user:
             raise PermissionDenied(
