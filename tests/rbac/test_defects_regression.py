@@ -314,11 +314,11 @@ def test_d03_contracts_crud_and_delete_rbac(rbac_world, role_code):
         assert resp_patch.status_code == 403
         assert resp_put.status_code == 403
 
-    # Delete on DRAFT contract: SUPER_ADMIN and LEGAL_MGR allowed on DRAFT only (TC-CON-024-P);
-    # non-DRAFT contracts remain forbidden (403) for LEGAL_MGR, and PROC_MGR gets 403 for all deletes.
+    # Delete on contract: strictly SUPER_ADMIN only per PR #105 / docs/rbac_matrix.md (LEGAL_MGR = C R U A);
+    # DRAFT succeeds (204) for SUPER_ADMIN while non-DRAFT returns 400; LEGAL_MGR & PROC_MGR receive 403.
     draft_del, _, _ = _make_contract(rbac_world, Contract.STATUS_DRAFT)
     resp_del = client.delete(f"/api/v1/contracts/{draft_del.id}/")
-    if role_code in (Role.SUPER_ADMIN, Role.LEGAL_MGR):
+    if role_code == Role.SUPER_ADMIN:
         assert (
             resp_del.status_code == 204
         ), f"{role_code} failed DRAFT DELETE /contracts/: {resp_del.status_code} {resp_del.data}"
