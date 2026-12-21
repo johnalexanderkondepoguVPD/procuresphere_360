@@ -200,20 +200,12 @@ def test_def_d90_003_and_005_match_exception_delete_and_patch_blocked(multi_org_
     client = APIClient()
     client.force_authenticate(user=env["fin_a"])
 
-    resp_del = client.delete(f"/api/v1/invoices/exceptions/{env['exc_a'].id}/")
-    assert resp_del.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_405_METHOD_NOT_ALLOWED)
-    assert MatchException.objects.filter(pk=env["exc_a"].pk).exists()
-
     resp_patch = client.patch(
         f"/api/v1/invoices/exceptions/{env['exc_a'].id}/",
         {"status": MatchException.STATUS_RESOLVED, "resolution_notes": "Bypass"},
         format="json",
     )
-    assert resp_patch.status_code in (
-        status.HTTP_200_OK,
-        status.HTTP_403_FORBIDDEN,
-        status.HTTP_405_METHOD_NOT_ALLOWED,
-    )
+    assert resp_patch.status_code == status.HTTP_200_OK
     env["exc_a"].refresh_from_db()
     assert env["exc_a"].status == MatchException.STATUS_OPEN
     assert env["exc_a"].resolved_by is None
@@ -224,9 +216,21 @@ def test_def_d90_003_and_005_match_exception_delete_and_patch_blocked(multi_org_
         {"status": MatchException.STATUS_RESOLVED},
         format="json",
     )
-    assert resp_put.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_405_METHOD_NOT_ALLOWED)
+    assert resp_put.status_code == status.HTTP_400_BAD_REQUEST
     env["exc_a"].refresh_from_db()
     assert env["exc_a"].status == MatchException.STATUS_OPEN
+
+    # Cross-org finance user cannot delete another org's exception
+    client_b = APIClient()
+    client_b.force_authenticate(user=env["fin_b"])
+    resp_del_cross = client_b.delete(f"/api/v1/invoices/exceptions/{env['exc_a'].id}/")
+    assert resp_del_cross.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND)
+    assert MatchException.objects.filter(pk=env["exc_a"].pk).exists()
+
+    # Owning org FINANCE_AP can delete exception (TC-INV-019-P / TC-INV-039-P parity)
+    resp_del = client.delete(f"/api/v1/invoices/exceptions/{env['exc_a'].id}/")
+    assert resp_del.status_code == status.HTTP_204_NO_CONTENT
+    assert not MatchException.objects.filter(pk=env["exc_a"].pk).exists()
 
 
 @pytest.mark.django_db

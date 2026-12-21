@@ -1067,6 +1067,7 @@ def get_stores_dashboard_data(user=None):
 
     scoped_org = resolve_user_scope_organization(user)
     import sys
+
     from django.core.cache import cache
 
     _use_cache = "pytest" not in sys.modules

@@ -38,12 +38,12 @@ Legend: **C** = Create, **R** = Read, **U** = Update, **D** = Delete, **A** = Ap
 | Purchase Orders | C R U D | R (Dept) | R (Dept) | C R U | C R U A | R | R | R | R | R A (Acknowledged) |
 | Goods Receipt & Inspection | C R U | - | - | R | R | R | C R U A | - | R | R (Self POs) |
 | Invoices & 3-Way Match | C R U | - | - | R | R | C R U A | R | - | R | C R (Self) |
-| Contracts & Versioning | C R U D | - | - | R | R | R | - | C R U A | R | R (Self) |
+| Contracts & Versioning | C R U D | - | - | R | R | R | - | C R U D (Draft Only) A | R | R (Self) |
 | Supplier Performance (calculate in app) | C R U | - | - | R U | C R U A | R | R | - | R | R (Self Summary) |
 | Vendor Master / Governance (read scorecards) | R (Master: C R U D) | - | - | R | R | R | R | - | R | R (Self Summary) |
 | Audit Logs & Exports | R | - | - | - | - | - | - | - | R | - |
 
-Note on `Invoices & 3-Way Match`: hard deletion (`DELETE /api/v1/invoices/{id}/`) is blocked across all captured invoice states (`400 INVALID_STATE`, use reject/correction workflow — see `ASSUMP-039`), while unauthorized roles still receive `403 Forbidden`. Note on `Contracts & Versioning`: `DELETE /api/v1/contracts/{id}/` is restricted strictly to `SUPER_ADMIN` on `DRAFT` contracts (`LEGAL_MGR` has `C R U A` only).
+Note on `Invoices & 3-Way Match`: hard deletion (`DELETE /api/v1/invoices/{id}/`) is blocked across all captured invoice states (`400 INVALID_STATE`, use reject/correction workflow — see `ASSUMP-039`), while unauthorized roles still receive `403 Forbidden`. Note on `Contracts & Versioning`: `DELETE /api/v1/contracts/{id}/` is allowed for `SUPER_ADMIN` and for `LEGAL_MGR` on `DRAFT` contracts only (non-`DRAFT` contract deletes return `403` for `LEGAL_MGR`).
 
 ---
 
