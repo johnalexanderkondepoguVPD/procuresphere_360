@@ -25,14 +25,39 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      - name: Verify SONAR_TOKEN secret is configured
+      - name: Verify SONAR_TOKEN and SonarCloud configuration
         shell: pwsh
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:SONAR_TOKEN)) {
-            Write-Error "SONAR_TOKEN secret is missing or empty. Add it under GitHub Repository Settings -> Secrets and variables -> Actions (and ensure Automatic Analysis is disabled in SonarQube Cloud)."
+          $token = $env:SONAR_TOKEN
+          if ([string]::IsNullOrWhiteSpace($token)) {
+            Write-Error "SONAR_TOKEN secret is missing or empty. Set Repository Secret SONAR_TOKEN under GitHub Settings -> Secrets and variables -> Actions."
             exit 1
+          }
+          if ($token -ne $token.Trim() -or $token.Contains('=') -or $token.Contains('"') -or $token.Contains("'")) {
+            Write-Error "SONAR_TOKEN secret appears malformed (contains whitespace, quotes, or '='). Paste ONLY the raw SonarCloud token string into GitHub Repository Secret SONAR_TOKEN."
+            exit 1
+          }
+          $headers = @{ Authorization = "Bearer $token" }
+          try {
+            $auth = Invoke-RestMethod -Uri "https://sonarcloud.io/api/authentication/validate" -Headers $headers -TimeoutSec 15
+          } catch {
+            Write-Error "Failed to validate SONAR_TOKEN against SonarQube Cloud. Verify the token in GitHub Repository Secret SONAR_TOKEN."
+            exit 1
+          }
+          if (-not $auth.valid) {
+            Write-Error "SONAR_TOKEN stored in GitHub Repository Secret SONAR_TOKEN is invalid or revoked (api/authentication/validate returned valid=false). Generate a fresh token in SonarCloud -> My Account -> Security and update SONAR_TOKEN."
+            exit 1
+          }
+          try {
+            $nav = Invoke-RestMethod -Uri "https://sonarcloud.io/api/navigation/component?component=johnalexanderkondepoguVPD_procuresphere_360" -Headers $headers -TimeoutSec 15
+            if ($nav.autoscanEnabled -eq $true) {
+              Write-Error "SonarQube Cloud Automatic Analysis is still enabled for johnalexanderkondepoguVPD_procuresphere_360. Disable Automatic Analysis (Off) under SonarCloud -> Administration -> Analysis Method so CI analysis can run."
+              exit 1
+            }
+          } catch {
+            Write-Warning "Could not query SonarCloud project navigation settings before scan; continuing."
           }
 
       - name: SonarQube Scan
