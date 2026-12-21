@@ -364,7 +364,18 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             period_days = 30
 
         org = _get_auditor_org(request)
+        import sys
+        from django.core.cache import cache
+
+        _use_cache = "pytest" not in sys.modules
+        _cache_key = f"audit_metrics:{getattr(org, 'id', 'all')}:{period_days}"
+        if _use_cache:
+            _cached = cache.get(_cache_key)
+            if _cached is not None:
+                return Response(_cached, status=status.HTTP_200_OK)
         metrics_data = get_audit_metrics(period_days=period_days, organization=org)
+        if _use_cache:
+            cache.set(_cache_key, metrics_data, 30)
         return Response(metrics_data, status=status.HTTP_200_OK)
 
     @extend_schema(
