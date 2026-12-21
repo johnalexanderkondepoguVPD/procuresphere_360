@@ -177,6 +177,17 @@ def load_active_policies_for_module(module: str) -> List[ApprovalPolicy]:
     )
 
 
+def _active_policy_steps(policy: ApprovalPolicy) -> List[ApprovalStep]:
+    """Return active, enforceable approval steps ordered by step_number."""
+    non_archived = [
+        s
+        for s in sorted(policy.steps.all(), key=lambda s: s.step_number)
+        if not str(getattr(s, "description", "") or "").startswith("[ARCHIVED]")
+    ]
+    mandatory = [s for s in non_archived if getattr(s, "is_mandatory", True)]
+    return mandatory or non_archived
+
+
 def evaluate_approval_chain(
     *,
     module: str,
@@ -241,6 +252,7 @@ def evaluate_approval_chain(
             .prefetch_related(
                 "departments", "cost_centers", "steps__approver_role", "steps__specific_approver"
             )
+            .order_by("created_at", "id")
         )
 
         if organization:
@@ -255,7 +267,7 @@ def evaluate_approval_chain(
             policies = list(base_qs)
 
     def _policy_rank(policy):
-        policy_steps = sorted(policy.steps.all(), key=lambda s: s.step_number)
+        policy_steps = _active_policy_steps(policy)
         has_steps = 1 if policy_steps else 0
         first_code = getattr(policy_steps[0].approver_role, "code", "") if policy_steps else ""
         first_specific = (
@@ -369,12 +381,12 @@ def evaluate_approval_chain(
     if not selected_policy:
         return []
 
-    steps = sorted(selected_policy.steps.all(), key=lambda s: s.step_number)
+    steps = _active_policy_steps(selected_policy)
     if not steps:
         return []
 
     chain = []
-    for step in steps:
+    for idx, step in enumerate(steps, start=1):
         effective_user = None
         if step.specific_approver:
             effective_user = resolve_active_delegate(
@@ -382,7 +394,7 @@ def evaluate_approval_chain(
             )
         chain.append(
             {
-                "step_number": step.step_number,
+                "step_number": idx,
                 "policy_step": step,
                 "approver_role": step.approver_role,
                 "specific_approver": step.specific_approver,

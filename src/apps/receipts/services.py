@@ -87,6 +87,59 @@ def validate_audit_reason_text(raw_text: str, field_name: str = "Reason") -> str
     return cleaned
 
 
+def resolve_receipt_line_quantities(
+    *, item: dict, qty_received: Decimal, item_label: str
+) -> tuple[Decimal, Decimal]:
+    """Resolve and validate (qty_accepted, qty_rejected) for a receipt line."""
+    qty_accepted_raw = item.get("quantity_accepted")
+    has_accepted = qty_accepted_raw is not None and str(qty_accepted_raw).strip() != ""
+    if has_accepted:
+        try:
+            qty_accepted = Decimal(str(qty_accepted_raw))
+        except Exception:
+            raise ValidationError(
+                f"Quantity accepted for {item_label} must be a valid numeric value."
+            )
+        if qty_accepted < Decimal("0.00"):
+            raise ValidationError(f"Quantity accepted for {item_label} cannot be negative.")
+        if qty_accepted > qty_received:
+            raise ValidationError(
+                f"Quantity accepted ({qty_accepted}) cannot exceed quantity received ({qty_received}) for {item_label}."
+            )
+
+    raw_rejected = item.get("quantity_rejected")
+    if raw_rejected is None:
+        raw_rejected = item.get("rejected")
+    has_rejected = raw_rejected is not None and str(raw_rejected).strip() != ""
+    if has_rejected:
+        try:
+            qty_rejected = Decimal(str(raw_rejected))
+        except Exception:
+            raise ValidationError(
+                f"Quantity rejected for {item_label} must be a valid numeric value."
+            )
+        if qty_rejected < Decimal("0.00"):
+            raise ValidationError(f"Quantity rejected for {item_label} cannot be negative.")
+        if qty_rejected > qty_received:
+            raise ValidationError(
+                f"Quantity rejected ({qty_rejected}) cannot exceed quantity received ({qty_received}) for {item_label}."
+            )
+        if has_accepted:
+            if qty_accepted + qty_rejected > qty_received:
+                raise ValidationError(
+                    f"Accepted quantity ({qty_accepted}) plus rejected quantity ({qty_rejected}) cannot exceed received quantity ({qty_received}) for {item_label}."
+                )
+        else:
+            qty_accepted = qty_received - qty_rejected
+    elif has_accepted:
+        qty_rejected = qty_received - qty_accepted
+    else:
+        qty_accepted = qty_received
+        qty_rejected = Decimal("0.00")
+
+    return qty_accepted, qty_rejected
+
+
 def _validate_and_create_receipt_line(
     *,
     receipt: GoodsReceipt,
@@ -128,44 +181,11 @@ def _validate_and_create_receipt_line(
             f"Quantity received ({qty_received}) cannot exceed remaining quantity ({remaining_qty}) for '{po_line.item_description}'."
         )
 
-    qty_accepted_raw = item.get("quantity_accepted")
-    if qty_accepted_raw is not None and str(qty_accepted_raw).strip() != "":
-        try:
-            qty_accepted = Decimal(str(qty_accepted_raw))
-        except Exception:
-            raise ValidationError(
-                f"Quantity accepted for '{po_line.item_description}' must be a valid numeric value."
-            )
-    else:
-        qty_accepted = qty_received
-
-    if qty_accepted < Decimal("0.00"):
-        raise ValidationError(
-            f"Quantity accepted for '{po_line.item_description}' cannot be negative."
-        )
-    if qty_accepted > qty_received:
-        raise ValidationError(
-            f"Quantity accepted ({qty_accepted}) cannot exceed quantity received ({qty_received}) for '{po_line.item_description}'."
-        )
-
-    raw_rejected = item.get("quantity_rejected") or item.get("rejected")
-    if raw_rejected is not None and str(raw_rejected).strip() != "":
-        try:
-            qty_rejected = Decimal(str(raw_rejected))
-        except Exception:
-            raise ValidationError(
-                f"Quantity rejected for '{po_line.item_description}' must be a valid numeric value."
-            )
-        if qty_rejected < Decimal("0.00"):
-            raise ValidationError(
-                f"Quantity rejected for '{po_line.item_description}' cannot be negative."
-            )
-        if qty_accepted + qty_rejected > qty_received:
-            raise ValidationError(
-                f"Accepted quantity ({qty_accepted}) plus rejected quantity ({qty_rejected}) cannot exceed received quantity ({qty_received}) for '{po_line.item_description}'."
-            )
-    else:
-        qty_rejected = qty_received - qty_accepted
+    qty_accepted, qty_rejected = resolve_receipt_line_quantities(
+        item=item,
+        qty_received=qty_received,
+        item_label=f"'{po_line.item_description}'",
+    )
 
     rej_reason = (
         item.get("rejection_reason") or item.get("reason") or item.get("notes") or ""
@@ -640,7 +660,7 @@ def _apply_single_line_inspection(
 
     try:
         receipt_line = (
-            ReceiptLine.objects.select_for_update()
+            ReceiptLine.objects.select_for_update(of=("self",))
             .select_related("po_line")
             .get(id=receipt_line_id)
         )
@@ -653,13 +673,41 @@ def _apply_single_line_inspection(
         )
 
     passed = bool(item.get("passed", True))
-    inspection_notes = str(item.get("inspection_notes", "")).strip()
+    inspection_notes = str(item.get("inspection_notes") or item.get("notes") or "").strip()
 
     rejected_qty_raw = item.get("rejected_quantity")
-    if rejected_qty_raw is not None and str(rejected_qty_raw).strip() != "":
+    accepted_qty_raw = item.get("accepted_quantity")
+    has_rejected = rejected_qty_raw is not None and str(rejected_qty_raw).strip() != ""
+    has_accepted = accepted_qty_raw is not None and str(accepted_qty_raw).strip() != ""
+
+    if has_rejected:
         qty_rejected = Decimal(str(rejected_qty_raw))
+        if has_accepted:
+            qty_accepted_in = Decimal(str(accepted_qty_raw))
+            if qty_accepted_in < Decimal("0.00"):
+                raise ValidationError(
+                    f"Accepted quantity cannot be negative for '{receipt_line.po_line.item_description}'."
+                )
+            if qty_accepted_in + qty_rejected != receipt_line.quantity_received:
+                raise ValidationError(
+                    f"Accepted ({qty_accepted_in}) + Rejected ({qty_rejected}) must equal received ({receipt_line.quantity_received}) on '{receipt_line.po_line.item_description}'."
+                )
+    elif has_accepted:
+        qty_accepted_in = Decimal(str(accepted_qty_raw))
+        if qty_accepted_in < Decimal("0.00"):
+            raise ValidationError(
+                f"Accepted quantity cannot be negative for '{receipt_line.po_line.item_description}'."
+            )
+        if qty_accepted_in > receipt_line.quantity_received:
+            raise ValidationError(
+                f"Accepted quantity ({qty_accepted_in}) cannot exceed received quantity ({receipt_line.quantity_received}) on '{receipt_line.po_line.item_description}'."
+            )
+        qty_rejected = receipt_line.quantity_received - qty_accepted_in
+    elif passed:
+        # Preserve prior partial rejection recorded on GRN creation when no explicit qty override is supplied
+        qty_rejected = receipt_line.quantity_rejected or Decimal("0.00")
     else:
-        qty_rejected = Decimal("0.00") if passed else receipt_line.quantity_received
+        qty_rejected = receipt_line.quantity_received
 
     if qty_rejected < Decimal("0.00"):
         raise ValidationError(
@@ -671,9 +719,19 @@ def _apply_single_line_inspection(
         )
 
     qty_accepted = receipt_line.quantity_received - qty_rejected
+    existing_reason = ""
+    if qty_rejected > Decimal("0.00") and qty_rejected == receipt_line.quantity_rejected:
+        latest_rej = getattr(receipt_line, "latest_rejection", None)
+        if latest_rej and latest_rej.rejection_reason:
+            existing_reason = latest_rej.rejection_reason
+        elif receipt_line.notes:
+            existing_reason = receipt_line.notes
+
     if qty_rejected > Decimal("0.00"):
         passed = False
-        raw_rejection_reason = str(item.get("rejection_reason", "")).strip() or inspection_notes
+        raw_rejection_reason = (
+            str(item.get("rejection_reason", "")).strip() or inspection_notes or existing_reason
+        )
         rejection_reason = validate_audit_reason_text(
             raw_rejection_reason,
             field_name=f"Rejection reason for '{receipt_line.po_line.item_description}'",
@@ -1013,7 +1071,9 @@ def handoff_goods_to_stock_service(
 
     receipt = GoodsReceipt.objects.select_for_update().get(id=receipt.id)
     lines = list(
-        ReceiptLine.objects.select_for_update().select_related("po_line").filter(receipt=receipt)
+        ReceiptLine.objects.select_for_update(of=("self",))
+        .select_related("po_line")
+        .filter(receipt=receipt)
     )
 
     if not lines:
@@ -1102,14 +1162,14 @@ def process_vendor_return_service(
 
     if rejection_record:
         rejection_record = (
-            RejectionRecord.objects.select_for_update()
+            RejectionRecord.objects.select_for_update(of=("self",))
             .select_related("receipt_line__receipt__po", "receipt_line__po_line")
             .get(id=rejection_record.id)
         )
         receipt_line = rejection_record.receipt_line
     else:
         receipt_line = (
-            ReceiptLine.objects.select_for_update()
+            ReceiptLine.objects.select_for_update(of=("self",))
             .select_related("receipt__po", "po_line")
             .get(id=receipt_line.id)
         )
@@ -1224,7 +1284,7 @@ def correct_receipt_line_quantity_service(
         raise ValidationError("Corrected quantity received must be greater than 0.")
 
     receipt_line = (
-        ReceiptLine.objects.select_for_update()
+        ReceiptLine.objects.select_for_update(of=("self",))
         .select_related("receipt__po", "po_line")
         .get(id=receipt_line.id)
     )

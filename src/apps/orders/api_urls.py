@@ -1,10 +1,24 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Q, Sum
+from django.db.models import (
+    CharField,
+    Count,
+    DateTimeField,
+    DecimalField,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+)
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
@@ -458,6 +472,8 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             return po
 
     def get_vendor_risk_level(self, obj):
+        if hasattr(obj, "_vendor_risk_level"):
+            return obj._vendor_risk_level or "LOW"
         if hasattr(obj, "vendor") and obj.vendor:
             cached_records = getattr(obj.vendor, "_prefetched_objects_cache", {}).get(
                 "risk_records"
@@ -473,15 +489,21 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         return bool(obj.acknowledged_at or obj.status == PurchaseOrder.STATUS_ACKNOWLEDGED)
 
     def get_lines_count(self, obj):
+        if hasattr(obj, "_lines_count"):
+            return int(obj._lines_count or 0)
         if hasattr(obj, "_prefetched_objects_cache") and "lines" in obj._prefetched_objects_cache:
             return len(obj._prefetched_objects_cache["lines"])
         return obj.lines.count()
 
     def get_total_quantity_ordered(self, obj):
+        if hasattr(obj, "_total_quantity_ordered"):
+            return float(obj._total_quantity_ordered or Decimal("0.00"))
         total = sum((line.quantity for line in obj.lines.all()), Decimal("0.00"))
         return float(total)
 
     def get_total_quantity_received(self, obj):
+        if hasattr(obj, "_total_quantity_received"):
+            return float(obj._total_quantity_received or Decimal("0.00"))
         total = sum(
             (line.quantity_received or Decimal("0.00") for line in obj.lines.all()),
             Decimal("0.00"),
@@ -489,6 +511,16 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         return float(total)
 
     def get_fulfillment_percentage(self, obj):
+        if hasattr(obj, "_lines_count"):
+            lines_cnt = int(obj._lines_count or 0)
+            if lines_cnt == 0:
+                return 100.0 if obj.status == PurchaseOrder.STATUS_COMPLETED else 0.0
+            total_ordered = obj._total_quantity_ordered or Decimal("0.00")
+            total_received = obj._total_quantity_received or Decimal("0.00")
+            if total_ordered <= Decimal("0.00"):
+                return 100.0 if obj.status == PurchaseOrder.STATUS_COMPLETED else 0.0
+            pct = (total_received / total_ordered) * Decimal("100.0")
+            return min(100.0, round(float(pct), 1))
         lines = list(obj.lines.all())
         if not lines:
             return 100.0 if obj.status == PurchaseOrder.STATUS_COMPLETED else 0.0
@@ -515,59 +547,74 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         return obj.amendments.order_by("-amendment_number").first()
 
     def get_delivery_schedules_count(self, obj):
+        if hasattr(obj, "_delivery_schedules_count"):
+            return int(obj._delivery_schedules_count or 0)
         schedules = self._get_prefetched_or_none(obj, "delivery_schedules")
         return len(schedules) if schedules is not None else obj.delivery_schedules.count()
 
     def get_invoices_count(self, obj):
+        if hasattr(obj, "_invoices_count"):
+            return int(obj._invoices_count or 0)
         invoices = self._get_prefetched_or_none(obj, "invoices")
         return len(invoices) if invoices is not None else obj.invoices.count()
 
     def get_amendments_count(self, obj):
+        if hasattr(obj, "_amendments_count"):
+            return int(obj._amendments_count or 0)
         amendments = self._get_prefetched_or_none(obj, "amendments")
         return len(amendments) if amendments is not None else obj.amendments.count()
 
     def get_latest_amendment_reason(self, obj):
+        if hasattr(obj, "_latest_amendment_reason"):
+            return obj._latest_amendment_reason or ""
         latest = self._get_latest_amendment(obj)
         return latest.reason if latest else ""
 
     def get_latest_amendment_date(self, obj):
+        if hasattr(obj, "_latest_amendment_date"):
+            dt = obj._latest_amendment_date
+            return dt.isoformat() if dt else None
         latest = self._get_latest_amendment(obj)
         return latest.created_at.isoformat() if latest else None
 
 
+class PurchaseOrderListSerializer(PurchaseOrderSerializer):
+    """Lightweight list serializer retaining prefetched lines while omitting heavier nested arrays (available via detail endpoint)."""
+
+    amendments = None
+    delivery_schedules = None
+    invoices = None
+
+    class Meta(PurchaseOrderSerializer.Meta):
+        fields = [
+            f
+            for f in PurchaseOrderSerializer.Meta.fields
+            if f not in ("amendments", "delivery_schedules", "invoices")
+        ]
+
+
 class PurchaseOrderViewSet(viewsets.ModelViewSet):
-    queryset = (
-        PurchaseOrder.objects.select_related(
-            "vendor",
-            "cost_center",
-            "cost_center__department",
-            "cost_center__department__organization",
-            "requisition",
-            "sourcing_event",
-            "acknowledged_by",
-        )
-        .prefetch_related(
-            "lines",
-            "amendments",
-            "amendments__requested_by",
-            "amendments__approved_by",
-            "delivery_schedules",
-            "delivery_schedules__po_line",
-            "invoices",
-            "vendor__risk_records",
-        )
-        .order_by("-created_at")
-    )
+    queryset = PurchaseOrder.objects.select_related(
+        "vendor",
+        "cost_center",
+        "cost_center__department",
+        "cost_center__department__organization",
+        "requisition",
+        "sourcing_event",
+        "acknowledged_by",
+    ).order_by("-created_at")
     serializer_class = PurchaseOrderSerializer
     permission_classes = [IsAuthenticated, CanManagePurchaseOrder]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_fields = ["status", "vendor", "cost_center"]
-    search_fields = [
-        "po_number",
-        "vendor__legal_name",
-        "terms_and_conditions",
-        "lines__item_description",
-    ]
     ordering_fields = ["created_at", "total_amount", "po_number", "version", "status"]
+
+    def get_serializer_class(self):
+        if getattr(self, "action", None) == "list":
+            include_details = self.request.query_params.get("include_details", "").lower()
+            if include_details not in ("true", "1", "yes"):
+                return PurchaseOrderListSerializer
+        return super().get_serializer_class()
 
     def perform_create(self, serializer):
         po = serializer.save()
@@ -663,7 +710,24 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
         user = self.request.user
         qs = scope_purchase_orders_queryset(self.queryset, user)
 
-        if getattr(self, "action", None) and self.action != "list":
+        action_name = getattr(self, "action", None)
+        include_details = self.request.query_params.get("include_details", "").lower() in (
+            "true",
+            "1",
+            "yes",
+        )
+        if action_name and action_name not in ("list", "summary"):
+            return qs.prefetch_related(
+                "lines",
+                "amendments",
+                "amendments__requested_by",
+                "amendments__approved_by",
+                "delivery_schedules",
+                "delivery_schedules__po_line",
+                "invoices",
+                "vendor__risk_records",
+            )
+        if action_name == "summary":
             return qs
 
         # Filter by search param
@@ -749,7 +813,87 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             if sort_by in allowed_sorts:
                 qs = qs.order_by(sort_by)
 
-        return qs
+        if include_details:
+            return qs.prefetch_related(
+                "lines",
+                "amendments",
+                "amendments__requested_by",
+                "amendments__approved_by",
+                "delivery_schedules",
+                "delivery_schedules__po_line",
+                "invoices",
+                "vendor__risk_records",
+            )
+
+        from apps.vendors.models import VendorRiskRecord
+
+        latest_risk_sq = Subquery(
+            VendorRiskRecord.objects.filter(vendor_id=OuterRef("vendor_id"))
+            .order_by("-created_at")
+            .values("risk_level")[:1],
+            output_field=CharField(),
+        )
+        lines_agg_sq = POLine.objects.filter(po_id=OuterRef("pk")).order_by().values("po_id")
+        lines_count_sq = Subquery(
+            lines_agg_sq.annotate(c=Count("id")).values("c")[:1],
+            output_field=IntegerField(),
+        )
+        qty_ord_sq = Subquery(
+            lines_agg_sq.annotate(s=Sum("quantity")).values("s")[:1],
+            output_field=DecimalField(max_digits=14, decimal_places=2),
+        )
+        qty_rec_sq = Subquery(
+            lines_agg_sq.annotate(s=Sum("quantity_received")).values("s")[:1],
+            output_field=DecimalField(max_digits=14, decimal_places=2),
+        )
+        sched_count_sq = Subquery(
+            DeliverySchedule.objects.filter(po_id=OuterRef("pk"))
+            .order_by()
+            .values("po_id")
+            .annotate(c=Count("id"))
+            .values("c")[:1],
+            output_field=IntegerField(),
+        )
+        inv_count_sq = Subquery(
+            SupplierInvoice.objects.filter(po_id=OuterRef("pk"))
+            .order_by()
+            .values("po_id")
+            .annotate(c=Count("id"))
+            .values("c")[:1],
+            output_field=IntegerField(),
+        )
+        amd_qs = POAmendment.objects.filter(po_id=OuterRef("pk"))
+        amd_count_sq = Subquery(
+            amd_qs.order_by().values("po_id").annotate(c=Count("id")).values("c")[:1],
+            output_field=IntegerField(),
+        )
+        amd_reason_sq = Subquery(
+            amd_qs.order_by("-amendment_number").values("reason")[:1],
+            output_field=CharField(),
+        )
+        amd_date_sq = Subquery(
+            amd_qs.order_by("-amendment_number").values("created_at")[:1],
+            output_field=DateTimeField(),
+        )
+        return qs.annotate(
+            _vendor_risk_level=latest_risk_sq,
+            _lines_count=Coalesce(lines_count_sq, Value(0)),
+            _total_quantity_ordered=Coalesce(
+                qty_ord_sq,
+                Value(Decimal("0.00")),
+                output_field=DecimalField(max_digits=14, decimal_places=2),
+            ),
+            _total_quantity_received=Coalesce(
+                qty_rec_sq,
+                Value(Decimal("0.00")),
+                output_field=DecimalField(max_digits=14, decimal_places=2),
+            ),
+            _delivery_schedules_count=Coalesce(sched_count_sq, Value(0)),
+            _invoices_count=Coalesce(inv_count_sq, Value(0)),
+            _amendments_count=Coalesce(amd_count_sq, Value(0)),
+            _latest_amendment_reason=amd_reason_sq,
+            _latest_amendment_date=amd_date_sq,
+        ).prefetch_related("lines")
 
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request):
@@ -1028,15 +1172,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             reject_purchase_order_service, po=po, approver=request.user, reason=reason
         )
 
-    @action(detail=True, methods=["post"], url_path="vendor-reject")
-    def vendor_reject(self, request, pk=None):
-        """Vendor rejects an ISSUED purchase order with a mandatory reason."""
-        po = PurchaseOrder.objects.filter(pk=pk).first()
-        if not po:
-            return Response(
-                {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{pk}' not found."}},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+    def _validate_vendor_issued_po_action(self, request, po, verb: str):
         is_vendor = (
             getattr(request.user, "is_vendor", False)
             or getattr(request.user, "role_code", None) == Role.VENDOR_USER
@@ -1046,7 +1182,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 {
                     "error": {
                         "code": "PERMISSION_DENIED",
-                        "message": "Only the assigned vendor user can reject this purchase order.",
+                        "message": f"Only the assigned vendor user can {verb} this purchase order.",
                     }
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -1060,21 +1196,49 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                     {
                         "error": {
                             "code": "PERMISSION_DENIED",
-                            "message": "You can only reject purchase orders issued to your vendor.",
+                            "message": f"You can only {verb} purchase orders issued to your vendor.",
                         }
                     },
                     status=status.HTTP_403_FORBIDDEN,
                 )
             if po.status != PurchaseOrder.STATUS_ISSUED and not request.user.is_superuser:
+                if po.status in (
+                    PurchaseOrder.STATUS_DRAFT,
+                    PurchaseOrder.STATUS_APPROVAL,
+                    PurchaseOrder.STATUS_APPROVED,
+                ):
+                    return Response(
+                        {
+                            "error": {
+                                "code": "PERMISSION_DENIED",
+                                "message": f"Cannot {verb} Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
+                            }
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
                 return Response(
                     {
                         "error": {
-                            "code": "PERMISSION_DENIED",
-                            "message": f"Cannot reject Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
+                            "code": "INVALID_STATE",
+                            "message": f"Cannot {verb} Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
                         }
                     },
-                    status=status.HTTP_403_FORBIDDEN,
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
+        return None
+
+    @action(detail=True, methods=["post"], url_path="vendor-reject")
+    def vendor_reject(self, request, pk=None):
+        """Vendor rejects an ISSUED purchase order with a mandatory reason."""
+        po = PurchaseOrder.objects.filter(pk=pk).first()
+        if not po:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{pk}' not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        err_resp = self._validate_vendor_issued_po_action(request, po, "reject")
+        if err_resp:
+            return err_resp
         reason = str(request.data.get("reason", "")).strip()
         if not reason:
             return Response(
@@ -1101,44 +1265,9 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
                 {"error": {"code": "NOT_FOUND", "message": f"Purchase Order '{pk}' not found."}},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        is_vendor = (
-            getattr(request.user, "is_vendor", False)
-            or getattr(request.user, "role_code", None) == Role.VENDOR_USER
-        )
-        if not is_vendor and not request.user.is_superuser:
-            return Response(
-                {
-                    "error": {
-                        "code": "PERMISSION_DENIED",
-                        "message": "Only the assigned vendor user can acknowledge this purchase order.",
-                    }
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        if is_vendor:
-            user_vendor_id = getattr(request.user, "vendor_id", None)
-            if (
-                not user_vendor_id or user_vendor_id != po.vendor_id
-            ) and not request.user.is_superuser:
-                return Response(
-                    {
-                        "error": {
-                            "code": "PERMISSION_DENIED",
-                            "message": "You can only acknowledge purchase orders issued to your vendor.",
-                        }
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            if po.status != PurchaseOrder.STATUS_ISSUED and not request.user.is_superuser:
-                return Response(
-                    {
-                        "error": {
-                            "code": "PERMISSION_DENIED",
-                            "message": f"Cannot acknowledge Purchase Order in status '{po.status}'. PO must be in ISSUED status.",
-                        }
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+        err_resp = self._validate_vendor_issued_po_action(request, po, "acknowledge")
+        if err_resp:
+            return err_resp
         notes = request.data.get("acknowledgement_notes", request.data.get("notes", ""))
         try:
             updated_po = acknowledge_purchase_order_service(

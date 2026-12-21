@@ -43,7 +43,18 @@ from apps.audit.services import export_auditor_data_service, get_transaction_lif
 
 class AuditLogPagination(LimitOffsetPagination):
     default_limit = 25
-    max_limit = 100
+    max_limit = 1000
+
+    def get_limit(self, request):
+        page_size_param = request.query_params.get("page_size") or request.query_params.get(
+            self.limit_query_param
+        )
+        if page_size_param is not None:
+            try:
+                return max(1, min(int(page_size_param), self.max_limit))
+            except (ValueError, TypeError):
+                return self.default_limit
+        return self.default_limit
 
     def paginate_queryset(self, queryset, request, view=None):
         self.request = request

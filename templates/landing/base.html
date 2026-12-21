@@ -113,12 +113,13 @@
     }
   </style>
 
-  <!-- Google Fonts -->
+  <!-- Google Fonts (non-render-blocking, optional prevents FOUT CLS) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=DM+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Playball&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,700;1,900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600&display=swap"
-    rel="stylesheet" />
+    href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=DM+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Playball&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,700;1,900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600&display=optional"
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=DM+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Playball&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,700;1,900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@300;400;500;600;700;800&family=Poppins:wght@300;400;500;600&display=optional" rel="stylesheet" /></noscript>
 
   <!-- HTMX (self-hosted to eliminate cross-domain JS inclusion) -->
   <script src="{% static 'vendor/htmx/htmx-2.0.3.min.js' %}" defer></script>
@@ -177,6 +178,49 @@
         window.location.reload();
       }
     });
+  </script>
+  <script>
+    (function() {
+      window.hydrateLandingVideo = function(video) {
+        if (!video || video.dataset.hydrated === '1') return;
+        video.dataset.hydrated = '1';
+        var sources = video.querySelectorAll('source[data-lazy-src]');
+        var changed = false;
+        sources.forEach(function(srcEl) {
+          if (!srcEl.getAttribute('src') && srcEl.dataset.lazySrc) {
+            srcEl.setAttribute('src', srcEl.dataset.lazySrc);
+            changed = true;
+          }
+        });
+        if (!video.getAttribute('src') && video.dataset.lazySrc) {
+          video.setAttribute('src', video.dataset.lazySrc);
+          changed = true;
+        }
+        if (changed) {
+          video.load();
+          video.play().catch(function() {});
+        }
+      };
+
+      var lazyScrollVideos = document.querySelectorAll('video[data-lazy-video="scroll"]');
+      if (lazyScrollVideos.length) {
+        if ('IntersectionObserver' in window) {
+          var obs = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+              if (entry.isIntersecting) {
+                window.hydrateLandingVideo(entry.target);
+                obs.unobserve(entry.target);
+              }
+            });
+          }, { rootMargin: '500px 0px' });
+          lazyScrollVideos.forEach(function(v) { obs.observe(v); });
+        } else {
+          window.addEventListener('load', function() {
+            lazyScrollVideos.forEach(window.hydrateLandingVideo);
+          });
+        }
+      }
+    })();
   </script>
   {% block extra_js %}{% endblock %}
 

@@ -468,7 +468,9 @@ def _lock_reviewable_document(document: VendorDocument, reviewer: User) -> Vendo
         raise PermissionDenied("Your role is not authorised to review KYC documents.")
 
     document = (
-        VendorDocument.objects.select_for_update().select_related("vendor").get(pk=document.pk)
+        VendorDocument.objects.select_for_update(of=("self",))
+        .select_related("vendor")
+        .get(pk=document.pk)
     )
 
     if document.review_status != VendorDocument.REVIEW_PENDING:
@@ -858,6 +860,10 @@ VENDOR_GOVERNANCE_TRANSITIONS = {
     # Suspended Transitions
     (Vendor.STATUS_SUSPENDED, Vendor.STATUS_ACTIVE): "suspend",
     (Vendor.STATUS_SUSPENDED, Vendor.STATUS_ON_HOLD): "suspend",
+    # Onboarding & KYC Review
+    (Vendor.STATUS_DRAFT, Vendor.STATUS_SUBMITTED): "operate",
+    (Vendor.STATUS_CHANGES_REQUIRED, Vendor.STATUS_SUBMITTED): "operate",
+    (Vendor.STATUS_SUBMITTED, Vendor.STATUS_KYC_REVIEW): "operate",
     # KYC Review & Changes Required
     (Vendor.STATUS_SUBMITTED, Vendor.STATUS_REJECTED): "operate",
     (Vendor.STATUS_KYC_REVIEW, Vendor.STATUS_REJECTED): "operate",
@@ -881,11 +887,18 @@ def allowed_governance_transitions(vendor: Vendor, user: User) -> list:
 
     checks = {"operate": can_operate_governance(user), "suspend": can_suspend_vendor(user)}
 
-    return [
+    transitions = [
         to_status
         for (from_status, to_status), capability in VENDOR_GOVERNANCE_TRANSITIONS.items()
         if from_status == vendor.status and checks[capability]
     ]
+    if (
+        vendor.status in (Vendor.STATUS_DRAFT, Vendor.STATUS_CHANGES_REQUIRED)
+        and getattr(user, "vendor_id", None) == vendor.id
+        and Vendor.STATUS_SUBMITTED not in transitions
+    ):
+        transitions.append(Vendor.STATUS_SUBMITTED)
+    return transitions
 
 
 @transaction.atomic
@@ -1945,7 +1958,7 @@ def legal_validate_vendor_credentials_service(
         )
 
     dispatch = (
-        VendorCredentialDispatch.objects.select_for_update()
+        VendorCredentialDispatch.objects.select_for_update(of=("self",))
         .select_related("vendor", "user")
         .filter(pk=dispatch_id)
         .first()
@@ -1953,7 +1966,7 @@ def legal_validate_vendor_credentials_service(
 
     if not dispatch:
         dispatch = (
-            VendorCredentialDispatch.objects.select_for_update()
+            VendorCredentialDispatch.objects.select_for_update(of=("self",))
             .select_related("vendor", "user")
             .filter(vendor_id=dispatch_id)
             .order_by("-created_at")
@@ -2237,7 +2250,7 @@ def legal_reject_vendor_credentials_service(
         raise ValidationError("Reviewer notes are mandatory when rejecting vendor credentials.")
 
     dispatch = (
-        VendorCredentialDispatch.objects.select_for_update()
+        VendorCredentialDispatch.objects.select_for_update(of=("self",))
         .select_related("vendor", "user")
         .filter(pk=dispatch_id)
         .first()
@@ -2245,7 +2258,7 @@ def legal_reject_vendor_credentials_service(
 
     if not dispatch:
         dispatch = (
-            VendorCredentialDispatch.objects.select_for_update()
+            VendorCredentialDispatch.objects.select_for_update(of=("self",))
             .select_related("vendor", "user")
             .filter(vendor_id=dispatch_id)
             .order_by("-created_at")

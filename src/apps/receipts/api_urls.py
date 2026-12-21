@@ -198,60 +198,17 @@ class GoodsReceiptSerializer(serializers.ModelSerializer):
                             }
                         )
 
-                raw_acc = item.get("quantity_accepted")
-                if raw_acc is not None and str(raw_acc).strip() != "":
-                    try:
-                        qty_acc = Decimal(str(raw_acc))
-                    except (TypeError, ValueError, ArithmeticError, Exception):
-                        raise serializers.ValidationError(
-                            {
-                                "lines": [
-                                    f"Quantity accepted must be a valid numeric value for line {idx + 1}."
-                                ]
-                            }
-                        )
-                    if qty_acc < Decimal("0.00"):
-                        raise serializers.ValidationError(
-                            {"lines": [f"Quantity accepted cannot be negative for line {idx + 1}."]}
-                        )
-                    if qty_acc > qty_recv:
-                        raise serializers.ValidationError(
-                            {
-                                "lines": [
-                                    f"Quantity accepted ({qty_acc}) cannot exceed quantity received ({qty_recv}) for line {idx + 1}."
-                                ]
-                            }
-                        )
-                else:
-                    qty_acc = qty_recv
+                from apps.receipts.services import resolve_receipt_line_quantities
 
-                raw_rej = item.get("quantity_rejected") or item.get("rejected")
-                if raw_rej is not None and str(raw_rej).strip() != "":
-                    try:
-                        qty_rej = Decimal(str(raw_rej))
-                    except (TypeError, ValueError, ArithmeticError, Exception):
-                        raise serializers.ValidationError(
-                            {
-                                "lines": [
-                                    f"Quantity rejected must be a valid numeric value for line {idx + 1}."
-                                ]
-                            }
-                        )
-                    if qty_rej < Decimal("0.00"):
-                        raise serializers.ValidationError(
-                            {"lines": [f"Quantity rejected cannot be negative for line {idx + 1}."]}
-                        )
-                else:
-                    qty_rej = qty_recv - qty_acc
-
-                if qty_acc + qty_rej > qty_recv:
-                    raise serializers.ValidationError(
-                        {
-                            "lines": [
-                                f"Accepted quantity ({qty_acc}) plus rejected quantity ({qty_rej}) cannot exceed received quantity ({qty_recv}) for line {idx + 1}."
-                            ]
-                        }
+                try:
+                    qty_acc, qty_rej = resolve_receipt_line_quantities(
+                        item=item,
+                        qty_received=qty_recv,
+                        item_label=f"line {idx + 1}",
                     )
+                except ValidationError as exc:
+                    msg = exc.messages if hasattr(exc, "messages") else [str(exc)]
+                    raise serializers.ValidationError({"lines": msg})
 
                 rej_reason = (
                     item.get("rejection_reason") or item.get("reason") or item.get("notes") or ""
@@ -439,6 +396,14 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
 
         return qs
 
+    def _has_completed_inspection(self, receipt) -> bool:
+        lines = list(receipt.lines.select_related("inspection").all())
+        if not lines:
+            return False
+        if receipt.overall_inspection_status == "PASSED":
+            return True
+        return all(getattr(line, "inspection", None) is not None for line in lines)
+
     @action(detail=True, methods=["post"], url_path="inspect")
     def inspect(self, request, pk=None):
         receipt = self.get_object()
@@ -447,17 +412,56 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
             or request.data.get("inspection_items")
             or request.data.get("lines")
         )
+        if (
+            not raw_items
+            and isinstance(request.data, dict)
+            and any(
+                k in request.data
+                for k in (
+                    "passed",
+                    "accepted_quantity",
+                    "rejected_quantity",
+                    "inspection_notes",
+                    "notes",
+                    "rejection_reason",
+                )
+            )
+        ):
+            raw_items = [request.data]
         lines = list(receipt.lines.all())
         if not raw_items:
-            raw_items = [
-                {
-                    "receipt_line_id": line.id,
-                    "passed": True,
-                    "rejected_quantity": Decimal("0.00"),
-                    "inspection_notes": "Inspection PASSED",
-                }
-                for line in lines
-            ]
+            raw_items = []
+            for line in lines:
+                existing_rejected = line.quantity_rejected or Decimal("0.00")
+                if existing_rejected > Decimal("0.00"):
+                    latest_rej = getattr(line, "latest_rejection", None)
+                    existing_reason = (
+                        latest_rej.rejection_reason
+                        if latest_rej and latest_rej.rejection_reason
+                        else (line.notes or "Partial quality rejection recorded on receipt")
+                    )
+                    raw_items.append(
+                        {
+                            "receipt_line_id": line.id,
+                            "passed": False,
+                            "rejected_quantity": existing_rejected,
+                            "accepted_quantity": line.quantity_accepted,
+                            "rejection_reason": existing_reason,
+                            "inspection_notes": (
+                                line.notes
+                                or f"Inspection recorded: {line.quantity_accepted} accepted, {existing_rejected} rejected"
+                            ),
+                        }
+                    )
+                else:
+                    raw_items.append(
+                        {
+                            "receipt_line_id": line.id,
+                            "passed": True,
+                            "rejected_quantity": Decimal("0.00"),
+                            "inspection_notes": "Inspection PASSED",
+                        }
+                    )
         else:
             allowed_keys = {
                 "receipt_line_id",
@@ -465,6 +469,7 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
                 "passed",
                 "rejected_quantity",
                 "accepted_quantity",
+                "rejection_reason",
                 "inspection_notes",
                 "notes",
             }
@@ -529,7 +534,7 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="handoff")
     def handoff(self, request, pk=None):
         receipt = self.get_object()
-        if receipt.overall_inspection_status != "PASSED":
+        if not self._has_completed_inspection(receipt):
             return Response(
                 {
                     "error": {
@@ -571,7 +576,7 @@ class GoodsReceiptViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="confirm")
     def confirm(self, request, pk=None):
         receipt = self.get_object()
-        if receipt.overall_inspection_status != "PASSED":
+        if not self._has_completed_inspection(receipt):
             return Response(
                 {
                     "error": {

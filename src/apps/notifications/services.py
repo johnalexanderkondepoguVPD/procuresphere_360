@@ -134,13 +134,26 @@ def scan_overdue_approvals_and_escalate_service(
     escalations_sent = 0
 
     # 1. Check Purchase Requisitions in review
+    from apps.requisitions.services import resolve_requisition_organization
+
     pending_prs = PurchaseRequisition.objects.filter(
         status__in=[
             PurchaseRequisition.STATUS_MANAGER_REVIEW,
             PurchaseRequisition.STATUS_BUDGET_REVIEW,
         ],
         updated_at__lte=reminder_cutoff,
-    ).select_related("department", "requester")
+    ).select_related(
+        "department",
+        "department__organization",
+        "cost_center",
+        "cost_center__department",
+        "cost_center__department__organization",
+        "requester",
+        "requester__organization",
+        "requester__department",
+        "requester__department__organization",
+        "requester__cost_center__department__organization",
+    )
 
     proc_managers = list(User.objects.filter(role__code=Role.PROC_MGR, is_active=True))
 
@@ -193,6 +206,8 @@ def scan_overdue_approvals_and_escalate_service(
                 module="PR",
                 amount=pr.total_amount,
                 department=pr.department,
+                cost_center=pr.cost_center,
+                organization=resolve_requisition_organization(pr),
             )
             approvers = []
             if chain:

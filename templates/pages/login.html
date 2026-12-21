@@ -17,12 +17,13 @@
     <link rel="manifest" href="{% static 'icons/site.webmanifest' %}">
     <meta name="theme-color" content="#ffffff">
 
-    <!-- Google Fonts -->
+    <!-- Google Fonts (non-render-blocking, optional prevents FOUT CLS) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
-        rel="stylesheet">
+        href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=optional"
+        rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=optional" rel="stylesheet"></noscript>
 
     <!-- Font Awesome (self-hosted) -->
     <link rel="preload" href="{% static 'vendor/fontawesome/webfonts/fa-solid-900.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -629,6 +630,7 @@
             <!-- Person image pinned to bottom of left panel -->
             <div class="lm-img-wrap">
                 <img id="login-char-img" src="{% static 'landing/login-states/normal.webp' %}"
+                    width="927" height="414"
                     alt="Enterprise procurement workspace" class="lm-img" />
             </div>
         </div>
@@ -640,8 +642,10 @@
                 <!-- Prominent High-Visibility Brand Logo -->
                 <div class="lm-logo-wrapper">
                     <img src="{% static 'landing/images/procuresphere_360_emblem.webp' %}" alt="ProcureSphere 360 Emblem"
+                        width="544" height="533"
                         class="lm-logo-emblem" />
                     <img src="{% static 'landing/images/procuresphere_360_wordmark.webp' %}" alt="ProcureSphere 360"
+                        width="677" height="128"
                         class="lm-logo-wordmark" />
                 </div>
                 <h1 class="lm-heading">Welcome Back</h1>

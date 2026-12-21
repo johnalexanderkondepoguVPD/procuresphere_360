@@ -20,14 +20,15 @@
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
     <!-- Bootstrap Icons (self-hosted) -->
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
-    <!-- Google Fonts: Inter & Outfit -->
+    <!-- Google Fonts: Inter & Outfit (non-render-blocking, optional prevents FOUT CLS) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=optional" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=optional" rel="stylesheet"></noscript>
     <!-- Custom Design System Styles -->
     <link href="/static/css/style.css?v=ps_checkbox_focus_v1" rel="stylesheet">
-    <!-- HTMX Library (self-hosted) -->
-    <script src="{% static 'vendor/htmx/htmx-1.9.10.min.js' %}"></script>
+    <!-- HTMX Library (self-hosted, deferred) -->
+    <script defer src="{% static 'vendor/htmx/htmx-1.9.10.min.js' %}"></script>
     <!-- Chart.js 4.4 JS (self-hosted, deferred to prevent render-blocking) -->
     <script defer src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
     <script>

@@ -474,20 +474,25 @@ class SupplierInvoiceViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        message = (
-            f"Invoices in '{instance.status}' status cannot be deleted. "
-            "Use the reject or correction workflow instead."
-        )
-        return Response(
-            {
-                "error": {
-                    "code": "INVALID_STATE",
-                    "message": message,
-                    "details": {"status": [message]},
-                }
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        if instance.status in (
+            SupplierInvoice.STATUS_PAID,
+            SupplierInvoice.STATUS_READY_FOR_PAYMENT,
+        ):
+            message = (
+                f"Invoices in '{instance.status}' status cannot be deleted. "
+                "Use the reject or correction workflow instead."
+            )
+            return Response(
+                {
+                    "error": {
+                        "code": "INVALID_STATE",
+                        "message": message,
+                        "details": {"status": [message]},
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         raise serializers.ValidationError(
@@ -739,11 +744,45 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
     )
     serializer_class = MatchExceptionSerializer
     permission_classes = [IsAuthenticated, CanManageSupplierInvoice]
-    http_method_names = ["get", "post", "head", "options"]
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
     search_fields = ["invoice__invoice_number", "exception_type", "status"]
 
     def perform_create(self, serializer):
         serializer.save(status=MatchException.STATUS_OPEN)
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        if instance.status != MatchException.STATUS_OPEN:
+            raise serializers.ValidationError(
+                {"status": [f"Match exceptions in '{instance.status}' status cannot be edited."]}
+            )
+        target_invoice = serializer.validated_data.get("invoice")
+        if target_invoice is not None and target_invoice.pk != instance.invoice_id:
+            raise serializers.ValidationError(
+                {"invoice": ["Invoice cannot be reassigned on an existing match exception."]}
+            )
+        previous_state = {
+            "exception_type": instance.exception_type,
+            "description": instance.description,
+            "variance_amount": str(instance.variance_amount),
+        }
+        updated = serializer.save()
+        new_state = {
+            "exception_type": updated.exception_type,
+            "description": updated.description,
+            "variance_amount": str(updated.variance_amount),
+        }
+        if new_state != previous_state:
+            from apps.audit.models import AuditLog
+
+            AuditLog.objects.create(
+                actor=self.request.user,
+                action=AuditLog.ACTION_UPDATE,
+                target_model="MatchException",
+                target_object_id=str(updated.id),
+                previous_state=previous_state,
+                new_state=new_state,
+            )
 
     def get_queryset(self):
         user = self.request.user

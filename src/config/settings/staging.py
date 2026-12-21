@@ -2,6 +2,7 @@ from .base import *  # noqa: F403
 from .base import env
 
 DEBUG = False
+WHITENOISE_USE_FINDERS = False
 WHITENOISE_MAX_AGE = env.int("WHITENOISE_MAX_AGE", default=86400)
 
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["staging.procuresphere360.local"])

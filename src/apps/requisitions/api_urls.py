@@ -1,5 +1,11 @@
+import logging
 from decimal import Decimal
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.db.models import Count, IntegerField, OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -9,8 +15,34 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts.models import Role, User
 from apps.audit.permissions import AuditorReadOnlyPermission
+from apps.budgets.services import BudgetOverrunException
 
 from .models import PRAttachment, PRLine, PurchaseRequisition
+
+logger = logging.getLogger(__name__)
+
+
+def _extract_validation_error_payload(exc):
+    if hasattr(exc, "messages") and exc.messages:
+        msg = str(exc.messages[0])
+        details = exc.messages
+    elif hasattr(exc, "message") and exc.message:
+        msg = str(exc.message)
+        details = msg
+    else:
+        msg = str(exc)
+        if (msg.startswith("['") and msg.endswith("']")) or (
+            msg.startswith('["') and msg.endswith('"]')
+        ):
+            msg = msg[2:-2]
+        details = msg
+    return {
+        "error": {
+            "code": "VALIDATION_ERROR",
+            "message": msg,
+            "details": details,
+        }
+    }
 
 
 class PRLineSerializer(serializers.ModelSerializer):
@@ -110,9 +142,13 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
         amount = getattr(obj, "total_amount", None) or Decimal("0.00")
         dept = getattr(obj, "department", None)
         cc = getattr(obj, "cost_center", None)
+        from apps.requisitions.services import resolve_requisition_organization
+
+        req_org = resolve_requisition_organization(obj)
+        org_id = str(getattr(req_org, "id", None))
         dept_id = str(getattr(obj, "department_id", None))
         cc_id = str(getattr(obj, "cost_center_id", None))
-        cache_key = (dept_id, cc_id, str(amount))
+        cache_key = (org_id, dept_id, cc_id, str(amount))
 
         if cache is not None and cache_key in cache:
             return cache[cache_key]
@@ -124,11 +160,16 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
         )
 
         request_obj = self.context.get("request")
-        preloaded_policies = self.context.get("_preloaded_pr_policies")
-        delegate_cache = self.context.get("_delegate_cache")
+        precomputed_chain = getattr(obj, "_evaluated_chain", None)
+        preloaded_policies = getattr(obj, "_preloaded_pr_policies", None) or self.context.get(
+            "_preloaded_pr_policies"
+        )
+        delegate_cache = getattr(obj, "_delegate_cache", None) or self.context.get(
+            "_delegate_cache"
+        )
         if preloaded_policies is None and request_obj is not None:
             preloaded_policies = getattr(request_obj, "_preloaded_pr_policies", None)
-            if preloaded_policies is None:
+            if preloaded_policies is None and precomputed_chain is None:
                 preloaded_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
                 setattr(request_obj, "_preloaded_pr_policies", preloaded_policies)
         if delegate_cache is None and request_obj is not None:
@@ -138,13 +179,18 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
                 setattr(request_obj, "_delegate_cache", delegate_cache)
 
         try:
-            chain = evaluate_approval_chain(
-                module=ApprovalPolicy.MODULE_PR,
-                amount=amount,
-                department=dept,
-                cost_center=cc,
-                preloaded_policies=preloaded_policies,
-                delegate_cache=delegate_cache,
+            chain = (
+                precomputed_chain
+                if precomputed_chain is not None
+                else evaluate_approval_chain(
+                    module=ApprovalPolicy.MODULE_PR,
+                    amount=amount,
+                    department=dept,
+                    cost_center=cc,
+                    organization=req_org,
+                    preloaded_policies=preloaded_policies,
+                    delegate_cache=delegate_cache,
+                )
             )
             steps = []
             for s in chain:
@@ -464,6 +510,57 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
         return instance
 
 
+class PurchaseRequisitionDropdownSerializer(serializers.ModelSerializer):
+    requester_email = serializers.CharField(source="requester.email", read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True)
+
+    class Meta:
+        model = PurchaseRequisition
+        fields = [
+            "id",
+            "pr_number",
+            "title",
+            "status",
+            "total_amount",
+            "department",
+            "department_name",
+            "cost_center",
+            "requester_email",
+            "requested_delivery_date",
+            "created_at",
+        ]
+
+
+class PurchaseRequisitionListSerializer(serializers.ModelSerializer):
+    requester_email = serializers.CharField(source="requester.email", read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True)
+    lines = PRLineSerializer(many=True, read_only=True)
+    lines_count = serializers.IntegerField(read_only=True, default=0)
+    attachments_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = PurchaseRequisition
+        fields = [
+            "id",
+            "pr_number",
+            "title",
+            "justification",
+            "requester",
+            "requester_email",
+            "department",
+            "department_name",
+            "cost_center",
+            "requested_delivery_date",
+            "total_amount",
+            "status",
+            "lines",
+            "lines_count",
+            "attachments_count",
+            "created_at",
+            "updated_at",
+        ]
+
+
 class CanCreateRequisitionPermission(permissions.BasePermission):
     """
     Requisition RBAC:
@@ -522,13 +619,15 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
         PurchaseRequisition.objects.select_related(
             "requester",
             "requester__organization",
+            "requester__department",
+            "requester__department__organization",
+            "requester__cost_center__department__organization",
             "department",
             "department__organization",
             "cost_center",
             "cost_center__department",
             "cost_center__department__organization",
         )
-        .prefetch_related("lines", "attachments")
         .all()
         .order_by("-created_at")
     )
@@ -538,6 +637,16 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
         AuditorReadOnlyPermission,
         CanCreateRequisitionPermission,
     ]
+
+    def get_serializer_class(self):
+        if getattr(self, "action", None) == "list":
+            dropdown_param = self.request.query_params.get("dropdown", "").lower()
+            if dropdown_param in ("true", "1", "yes"):
+                return PurchaseRequisitionDropdownSerializer
+            include_details = self.request.query_params.get("include_details", "").lower()
+            if include_details not in ("true", "1", "yes"):
+                return PurchaseRequisitionListSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         user = self.request.user
@@ -650,6 +759,38 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
                 )
             qs = qs.filter(status=status_param)
 
+        action_name = getattr(self, "action", None)
+        dropdown_param = self.request.query_params.get("dropdown", "").lower()
+        include_details = self.request.query_params.get("include_details", "").lower()
+        if action_name == "list":
+            if dropdown_param in ("true", "1", "yes"):
+                qs = qs.select_related(None).select_related("requester", "department")
+            elif include_details not in ("true", "1", "yes"):
+                lines_sq = Subquery(
+                    PRLine.objects.filter(requisition_id=OuterRef("pk"))
+                    .order_by()
+                    .values("requisition_id")
+                    .annotate(c=Count("id"))
+                    .values("c")[:1],
+                    output_field=IntegerField(),
+                )
+                att_sq = Subquery(
+                    PRAttachment.objects.filter(requisition_id=OuterRef("pk"))
+                    .order_by()
+                    .values("requisition_id")
+                    .annotate(c=Count("id"))
+                    .values("c")[:1],
+                    output_field=IntegerField(),
+                )
+                qs = qs.annotate(
+                    lines_count=Coalesce(lines_sq, Value(0)),
+                    attachments_count=Coalesce(att_sq, Value(0)),
+                ).prefetch_related("lines")
+            else:
+                qs = qs.prefetch_related("lines", "attachments")
+        else:
+            qs = qs.prefetch_related("lines", "attachments")
+
         return qs
 
     def get_object(self):
@@ -747,17 +888,33 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
 
         try:
             updated_pr = submit_purchase_requisition_service(requisition=pr, user=request.user)
-        except Exception as e:
+        except (permissions.exceptions.PermissionDenied, DjangoPermissionDenied):
+            raise
+        except (
+            DjangoValidationError,
+            serializers.ValidationError,
+            BudgetOverrunException,
+            ValueError,
+        ) as e:
+            return Response(
+                _extract_validation_error_payload(e),
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception:
+            logger.exception("Unexpected error submitting requisition %s", pr.id)
             return Response(
                 {
                     "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": str(e),
-                        "details": e.messages if hasattr(e, "messages") else str(e),
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred while submitting the requisition.",
                     }
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+        if hasattr(pr, "_prefetched_objects_cache") and not hasattr(
+            updated_pr, "_prefetched_objects_cache"
+        ):
+            updated_pr._prefetched_objects_cache = pr._prefetched_objects_cache
         return Response(self.get_serializer(updated_pr).data, status=status.HTTP_200_OK)
 
     @extend_schema(exclude=True)
@@ -824,17 +981,33 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
             updated_pr = approve_purchase_requisition_service(
                 requisition=pr, approver=user, comments=comments
             )
-        except Exception as e:
+        except (permissions.exceptions.PermissionDenied, DjangoPermissionDenied):
+            raise
+        except (
+            DjangoValidationError,
+            serializers.ValidationError,
+            BudgetOverrunException,
+            ValueError,
+        ) as e:
+            return Response(
+                _extract_validation_error_payload(e),
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception:
+            logger.exception("Unexpected error approving requisition %s", pr.id)
             return Response(
                 {
                     "error": {
-                        "code": "VALIDATION_ERROR",
-                        "message": str(e),
-                        "details": e.messages if hasattr(e, "messages") else str(e),
+                        "code": "INTERNAL_ERROR",
+                        "message": "An unexpected error occurred while approving the requisition.",
                     }
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+        if hasattr(pr, "_prefetched_objects_cache") and not hasattr(
+            updated_pr, "_prefetched_objects_cache"
+        ):
+            updated_pr._prefetched_objects_cache = pr._prefetched_objects_cache
         return Response(self.get_serializer(updated_pr).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"], url_path="reject")
@@ -913,21 +1086,35 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
             )
         from apps.requisitions.services import release_budget_reservation_service
 
-        previous_status = pr.status
-        pr.status = PurchaseRequisition.STATUS_CANCELLED
-        pr.save(update_fields=["status", "updated_at"])
-        release_budget_reservation_service(requisition=pr, user=user, reason="PR cancelled by user")
+        with transaction.atomic():
+            pr = PurchaseRequisition.objects.select_for_update(of=("self",)).get(id=pr.id)
+            if pr.status in [
+                PurchaseRequisition.STATUS_PO_ISSUED,
+                PurchaseRequisition.STATUS_CANCELLED,
+                PurchaseRequisition.STATUS_SOURCING,
+                PurchaseRequisition.STATUS_REJECTED,
+            ]:
+                raise serializers.ValidationError(
+                    {"status": f"Cannot cancel requisition in '{pr.status}' status."}
+                )
 
-        from apps.audit.models import AuditLog
+            previous_status = pr.status
+            pr.status = PurchaseRequisition.STATUS_CANCELLED
+            pr.save(update_fields=["status", "updated_at"])
+            release_budget_reservation_service(
+                requisition=pr, user=user, reason="PR cancelled by user"
+            )
 
-        AuditLog.objects.create(
-            actor=user if user and user.is_authenticated else None,
-            action=AuditLog.ACTION_UPDATE,
-            target_model="PurchaseRequisition",
-            target_object_id=str(pr.id),
-            previous_state={"status": previous_status},
-            new_state={"status": PurchaseRequisition.STATUS_CANCELLED},
-        )
+            from apps.audit.models import AuditLog
+
+            AuditLog.objects.create(
+                actor=user if user and user.is_authenticated else None,
+                action=AuditLog.ACTION_UPDATE,
+                target_model="PurchaseRequisition",
+                target_object_id=str(pr.id),
+                previous_state={"status": previous_status},
+                new_state={"status": PurchaseRequisition.STATUS_CANCELLED},
+            )
         return Response(self.get_serializer(pr).data, status=status.HTTP_200_OK)
 
     def destroy(self, request, *args, **kwargs):

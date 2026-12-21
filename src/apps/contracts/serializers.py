@@ -12,6 +12,21 @@ from .models import (
 )
 
 
+class ContractAmendSerializer(serializers.Serializer):
+    amendment_summary = serializers.CharField(
+        required=True,
+        help_text="Summary of contract amendment changes.",
+    )
+    contract_value = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        required=True,
+        help_text="Amended total contract value.",
+    )
+    start_date = serializers.DateField(required=True, help_text="Amended contract start date.")
+    end_date = serializers.DateField(required=True, help_text="Amended contract end date.")
+
+
 class ContractVersionSerializer(serializers.ModelSerializer):
     approved_by_email = serializers.CharField(source="approved_by.email", read_only=True)
 

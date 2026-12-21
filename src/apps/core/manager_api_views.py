@@ -1,11 +1,17 @@
 import hashlib
+import logging
 from collections import defaultdict
 from decimal import Decimal
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Count, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,6 +29,8 @@ from apps.requisitions.models import PurchaseRequisition
 from apps.scorecards.models import VendorScorecard
 from apps.sourcing.models import SourcingEvent
 from apps.vendors.models import Vendor, VendorRiskRecord
+
+logger = logging.getLogger(__name__)
 
 
 def get_user_org(user):
@@ -2086,7 +2094,7 @@ def check_pr_out_of_budget(pr, active_budgets=None):
         b = None
         if active_budgets is not None:
             b = active_budgets.get(pr.cost_center_id)
-        if b is None:
+        else:
             b = (
                 Budget.objects.filter(
                     cost_center_id=pr.cost_center_id, fiscal_period__is_closed=False
@@ -2139,8 +2147,18 @@ class ManagerApprovalsAPIView(APIView):
         ]
 
         prs_qs = PurchaseRequisition.objects.select_related(
-            "department", "requester"
-        ).prefetch_related("lines")
+            "department",
+            "department__organization",
+            "cost_center",
+            "cost_center__department",
+            "cost_center__department__organization",
+            "requester",
+            "requester__role",
+            "requester__organization",
+            "requester__department",
+            "requester__department__organization",
+            "requester__cost_center__department__organization",
+        )
         if org:
             prs_qs = prs_qs.filter(department__organization=org)
         elif not is_admin:
@@ -2168,13 +2186,9 @@ class ManagerApprovalsAPIView(APIView):
             amendments_filtered = amendments_qs.filter(status=POAmendment.STATUS_PENDING)
 
         # New Purchase Orders awaiting approval (DRAFT -> APPROVAL lifecycle)
-        po_approval_qs = (
-            PurchaseOrder.objects.select_related(
-                "vendor", "cost_center__department", "submitted_by"
-            )
-            .prefetch_related("lines")
-            .filter(status=PurchaseOrder.STATUS_APPROVAL)
-        )
+        po_approval_qs = PurchaseOrder.objects.select_related(
+            "vendor", "cost_center__department", "submitted_by"
+        ).filter(status=PurchaseOrder.STATUS_APPROVAL)
         if org:
             po_approval_qs = po_approval_qs.filter(
                 Q(cost_center__department__organization=org)
@@ -2192,15 +2206,11 @@ class ManagerApprovalsAPIView(APIView):
             PurchaseOrder.STATUS_CANCELLED,
         ]
         if tab == "history":
-            po_filtered = (
-                po_approval_qs.model.objects.select_related(
-                    "vendor", "cost_center__department", "submitted_by", "approved_by"
-                )
-                .prefetch_related("lines")
-                .filter(
-                    status__in=po_history_statuses,
-                    approved_by__isnull=False,
-                )
+            po_filtered = PurchaseOrder.objects.select_related(
+                "vendor", "cost_center__department", "submitted_by", "approved_by"
+            ).filter(
+                status__in=po_history_statuses,
+                approved_by__isnull=False,
             )
             if org:
                 po_filtered = po_filtered.filter(
@@ -2212,52 +2222,59 @@ class ManagerApprovalsAPIView(APIView):
         else:
             po_filtered = po_approval_qs
 
-        # 2. Summary KPIs (Database-backed)
-        total_pending_prs = prs_qs.filter(status__in=pr_pending_statuses).count()
-        total_pending_amendments = amendments_qs.filter(status=POAmendment.STATUS_PENDING).count()
-        total_pending_pos = PurchaseOrder.objects.filter(status=PurchaseOrder.STATUS_APPROVAL)
+        # 2. Summary KPIs (Database-backed, consolidated aggregates)
+        pr_kpis = prs_qs.aggregate(
+            pending_count=Count("id", filter=Q(status__in=pr_pending_statuses)),
+            pending_val=Coalesce(
+                Sum("total_amount", filter=Q(status__in=pr_pending_statuses)), Decimal("0.00")
+            ),
+            history_count=Count("id", filter=Q(status__in=pr_history_statuses)),
+        )
+        amend_kpis = amendments_qs.aggregate(
+            pending_count=Count("id", filter=Q(status=POAmendment.STATUS_PENDING)),
+            pending_val=Coalesce(
+                Sum("delta_amount", filter=Q(status=POAmendment.STATUS_PENDING)), Decimal("0.00")
+            ),
+            history_count=Count(
+                "id",
+                filter=Q(status__in=[POAmendment.STATUS_APPROVED, POAmendment.STATUS_REJECTED]),
+            ),
+        )
+        po_kpi_qs = PurchaseOrder.objects.filter(status=PurchaseOrder.STATUS_APPROVAL)
         if org:
-            total_pending_pos = total_pending_pos.filter(
+            po_kpi_qs = po_kpi_qs.filter(
                 Q(cost_center__department__organization=org)
                 | Q(requisition__department__organization=org)
             )
         elif not is_admin:
-            total_pending_pos = total_pending_pos.none()
-        total_pending_pos = total_pending_pos.count()
+            po_kpi_qs = po_kpi_qs.none()
+        po_kpis = po_kpi_qs.aggregate(
+            pending_count=Count("id"),
+            pending_val=Coalesce(Sum("total_amount"), Decimal("0.00")),
+        )
+
+        total_pending_prs = pr_kpis["pending_count"] or 0
+        total_pending_amendments = amend_kpis["pending_count"] or 0
+        total_pending_pos = po_kpis["pending_count"] or 0
         total_pending_count = total_pending_prs + total_pending_amendments + total_pending_pos
 
-        pr_pending_val = prs_qs.filter(status__in=pr_pending_statuses).aggregate(
-            tot=Sum("total_amount")
-        )["tot"] or Decimal("0.00")
-        amend_pending_val = amendments_qs.filter(status=POAmendment.STATUS_PENDING).aggregate(
-            tot=Sum("delta_amount")
-        )["tot"] or Decimal("0.00")
-        po_pending_val = PurchaseOrder.objects.filter(status=PurchaseOrder.STATUS_APPROVAL)
-        if org:
-            po_pending_val = po_pending_val.filter(
-                Q(cost_center__department__organization=org)
-                | Q(requisition__department__organization=org)
-            )
-        elif not is_admin:
-            po_pending_val = po_pending_val.none()
-        po_pending_val = po_pending_val.aggregate(tot=Sum("total_amount"))["tot"] or Decimal("0.00")
+        pr_pending_val = pr_kpis["pending_val"] or Decimal("0.00")
+        amend_pending_val = amend_kpis["pending_val"] or Decimal("0.00")
+        po_pending_val = po_kpis["pending_val"] or Decimal("0.00")
         total_pending_value = float(pr_pending_val + amend_pending_val + po_pending_val)
 
-        total_history_count = (
-            prs_qs.filter(status__in=pr_history_statuses).count()
-            + amendments_qs.filter(
-                status__in=[POAmendment.STATUS_APPROVED, POAmendment.STATUS_REJECTED]
-            ).count()
-        )
+        total_history_count = (pr_kpis["history_count"] or 0) + (amend_kpis["history_count"] or 0)
 
         items = []
 
         # Process PRs
         if type_filter in ["all", "pr", "requisition"]:
-            pr_list = list(prs_filtered.order_by("-updated_at")[:100])
+            pr_list = list(
+                prs_filtered.annotate(lines_count=Count("lines")).order_by("-updated_at")[:100]
+            )
 
             # Prefetch active budgets for PR cost centers
-            cc_ids = [p.cost_center_id for p in pr_list if p.cost_center_id]
+            cc_ids = {p.cost_center_id for p in pr_list if p.cost_center_id}
             active_budgets = {}
             if cc_ids:
                 from apps.budgets.models import Budget
@@ -2269,33 +2286,42 @@ class ManagerApprovalsAPIView(APIView):
                 for b in b_qs:
                     active_budgets.setdefault(b.cost_center_id, b)
 
-            from django.db.models import Count
-
             from apps.approvals.models import ApprovalAction, ApprovalPolicy
-            from apps.approvals.services import evaluate_approval_chain
+            from apps.approvals.services import (
+                evaluate_approval_chain,
+                load_active_policies_for_module,
+            )
 
-            pr_ids = [p.id for p in pr_list]
+            pr_ids = [
+                p.id
+                for p in pr_list
+                if p.status
+                in (PurchaseRequisition.STATUS_SUBMITTED, PurchaseRequisition.STATUS_MANAGER_REVIEW)
+            ]
             approve_counts = {}
             user_approved_ids = set()
-            if pr_ids:
-                approve_counts = dict(
+            preloaded_pr_policies = []
+            delegate_cache = {}
+            if pr_ids and not request.user.is_superuser:
+                user_cnt_expr = (
+                    Count("id", filter=Q(actor=request.user))
+                    if request.user.is_authenticated
+                    else Value(0)
+                )
+                for target_id, total_cnt, user_cnt in (
                     ApprovalAction.objects.filter(
                         target_model_name="PurchaseRequisition",
                         target_object_id__in=pr_ids,
                         action=ApprovalAction.ACTION_APPROVE,
                     )
-                    .values_list("target_object_id")
-                    .annotate(c=Count("id"))
-                )
-                if request.user.is_authenticated:
-                    user_approved_ids = set(
-                        ApprovalAction.objects.filter(
-                            target_model_name="PurchaseRequisition",
-                            target_object_id__in=pr_ids,
-                            action=ApprovalAction.ACTION_APPROVE,
-                            actor=request.user,
-                        ).values_list("target_object_id", flat=True)
-                    )
+                    .values("target_object_id")
+                    .annotate(total_cnt=Count("id"), user_cnt=user_cnt_expr)
+                    .values_list("target_object_id", "total_cnt", "user_cnt")
+                ):
+                    approve_counts[target_id] = total_cnt
+                    if user_cnt:
+                        user_approved_ids.add(target_id)
+                preloaded_pr_policies = load_active_policies_for_module(ApprovalPolicy.MODULE_PR)
 
             chain_cache = {}
             for pr in pr_list:
@@ -2344,6 +2370,8 @@ class ManagerApprovalsAPIView(APIView):
                                 department=pr.department,
                                 cost_center=pr.cost_center,
                                 organization=pr_org,
+                                preloaded_policies=preloaded_pr_policies,
+                                delegate_cache=delegate_cache,
                             )
                         chain = chain_cache[ckey]
                         step_idx = approve_counts.get(pr.id, 0)
@@ -2388,7 +2416,7 @@ class ManagerApprovalsAPIView(APIView):
                         ),
                         "urgency": urgency,
                         "justification": pr.justification or "",
-                        "lines_count": len(pr.lines.all()),
+                        "lines_count": getattr(pr, "lines_count", 0),
                         "created_at": (
                             pr.created_at.isoformat()
                             if pr.created_at
@@ -2484,7 +2512,9 @@ class ManagerApprovalsAPIView(APIView):
 
         # Process Purchase Orders awaiting approval
         if type_filter in ["all", "po", "po_approval"]:
-            for po in po_filtered.order_by("-updated_at")[:100]:
+            for po in po_filtered.annotate(lines_count=Count("lines")).order_by("-updated_at")[
+                :100
+            ]:
                 submitter = po.submitted_by
                 req_name = (
                     f"{submitter.first_name} {submitter.last_name}".strip()
@@ -2525,7 +2555,7 @@ class ManagerApprovalsAPIView(APIView):
                         ),
                         "urgency": "HIGH" if po_tot > Decimal("50000.00") else "NORMAL",
                         "justification": f"Purchase order submitted for approval by {req_name}.",
-                        "lines_count": po.lines.count() if hasattr(po, "lines") else 0,
+                        "lines_count": getattr(po, "lines_count", 0),
                         "created_at": (
                             po.created_at.isoformat()
                             if po.created_at
@@ -2646,8 +2676,6 @@ class ManagerApprovalActionAPIView(APIView):
 
         try:
             if item_type == "PR":
-                from django.core.exceptions import ValidationError as DjangoValidationError
-
                 from apps.requisitions.services import (
                     approve_purchase_requisition_service,
                     reject_purchase_requisition_service,
@@ -2874,16 +2902,51 @@ class ManagerApprovalActionAPIView(APIView):
             PurchaseRequisition.DoesNotExist,
             POAmendment.DoesNotExist,
             PurchaseOrder.DoesNotExist,
-            ValueError,
         ):
             return Response(
                 {"error": f"Target {item_type} record with ID {item_id} not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        except Exception as e:
+        except (DjangoPermissionDenied, DRFPermissionDenied) as pe:
             return Response(
-                {"error": str(e)},
-                status=status.HTTP_400_BAD_REQUEST,
+                {"error": str(pe)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        except (DjangoValidationError, DRFValidationError, ValueError) as ve:
+            if isinstance(ve, ValueError) and (
+                "badly formed hexadecimal UUID" in str(ve) or "is not a valid UUID" in str(ve)
+            ):
+                return Response(
+                    {"error": f"Target {item_type} record with ID {item_id} not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            err_msg = (
+                ve.messages[0]
+                if hasattr(ve, "messages") and ve.messages
+                else str(ve).strip("[]'\"")
+            )
+            is_perm = any(
+                k in err_msg
+                for k in [
+                    "Permission Denied",
+                    "Access Denied",
+                    "not authorized",
+                    "Segregation",
+                ]
+            )
+            return Response(
+                {"error": err_msg},
+                status=(status.HTTP_403_FORBIDDEN if is_perm else status.HTTP_400_BAD_REQUEST),
+            )
+        except Exception:
+            logger.exception(
+                "Unexpected error executing manager approval action (%s:%s)", item_type, item_id
+            )
+            return Response(
+                {
+                    "error": "An unexpected server error occurred while processing this approval action."
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
 
