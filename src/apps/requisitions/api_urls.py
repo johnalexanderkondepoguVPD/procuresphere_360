@@ -628,6 +628,7 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
             "cost_center__department",
             "cost_center__department__organization",
         )
+        .prefetch_related("lines")
         .all()
         .order_by("-created_at")
     )
