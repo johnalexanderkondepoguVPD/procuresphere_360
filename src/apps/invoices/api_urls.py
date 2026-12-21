@@ -749,7 +749,6 @@ class MatchExceptionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(status=MatchException.STATUS_OPEN)
-
     def perform_update(self, serializer):
         instance = self.get_object()
         if instance.status != MatchException.STATUS_OPEN:
