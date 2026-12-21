@@ -618,3 +618,78 @@ def test_rt_005_and_rt_009_vendor_risk_and_scorecard_actions(api_world):
     res_del_204 = client.delete(f"/api/v1/scorecards/{sc.id}/")
     assert res_del_204.status_code == status.HTTP_204_NO_CONTENT
     assert not VendorScorecard.objects.filter(id=sc.id).exists()
+
+
+@pytest.mark.django_db
+def test_def_api_008_auditor_cannot_create_notification(api_world):
+    """DEF-API-008 / TC-NTF-008-N: Read-only Compliance Auditor receives 403 on POST /notifications/."""
+    from apps.notifications.models import Notification
+
+    client = APIClient()
+    auditor = api_world["auditor"]
+    client.force_authenticate(user=auditor)
+
+    for payload in (
+        {
+            "recipient": str(auditor.id),
+            "notification_type": Notification.TYPE_APPROVAL_REQUIRED,
+            "title": "QA90-AUD-CREATE",
+            "message": "Should be denied for read-only auditor",
+        },
+        {
+            "notification_type": Notification.TYPE_SYSTEM_ALERT,
+            "title": "QA90-AUD-SELF",
+            "message": "Should also be denied when recipient omitted",
+        },
+    ):
+        resp = client.post("/api/v1/notifications/", payload, format="json")
+        assert resp.status_code == status.HTTP_403_FORBIDDEN, resp.data
+
+    assert not Notification.objects.filter(
+        recipient=auditor, title__startswith="QA90-AUD-"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_def_api_016_exception_invoice_delete_blocked_and_documented(api_world):
+    """DEF-API-016: DELETE on EXCEPTION-status invoice returns 400 INVALID_STATE and is documented in OpenAPI."""
+    from drf_spectacular.generators import SchemaGenerator
+
+    client = APIClient()
+    client.force_authenticate(user=api_world["admin"])
+
+    po = PurchaseOrder.objects.create(
+        po_number="PO-EXC-DEL-01",
+        vendor=api_world["vendor"],
+        cost_center=api_world["cc"],
+        status=PurchaseOrder.STATUS_ISSUED,
+        total_amount=Decimal("250.00"),
+    )
+    inv = SupplierInvoice.objects.create(
+        invoice_number="INV-EXC-DEL-01",
+        vendor=api_world["vendor"],
+        po=po,
+        invoice_date=timezone.now().date(),
+        due_date=timezone.now().date() + timezone.timedelta(days=30),
+        subtotal=Decimal("250.00"),
+        total_amount=Decimal("250.00"),
+        status=SupplierInvoice.STATUS_EXCEPTION,
+    )
+    exc = MatchException.objects.create(
+        invoice=inv,
+        exception_type=MatchException.TYPE_QUANTITY_VARIANCE,
+        description="Unreceived goods exception",
+        variance_amount=Decimal("250.00"),
+    )
+
+    resp = client.delete(f"/api/v1/invoices/{inv.id}/")
+    assert resp.status_code == status.HTTP_400_BAD_REQUEST
+    assert resp.data["error"]["code"] == "INVALID_STATE"
+    assert SupplierInvoice.objects.filter(pk=inv.pk).exists()
+    assert MatchException.objects.filter(pk=exc.pk).exists()
+
+    schema = SchemaGenerator().get_schema(public=True)
+    delete_op = schema["paths"]["/api/v1/invoices/{id}/"]["delete"]
+    assert "400" in delete_op["responses"]
+    assert "204" not in delete_op["responses"]
+    assert "INVALID_STATE" in delete_op["description"]

@@ -4,10 +4,11 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
-
-from apps.audit.permissions import AuditorReadOnlyPermission
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
+
+from apps.accounts.models import Role
+from apps.audit.permissions import AuditorReadOnlyPermission
 
 from .models import Notification
 from .selectors import scope_notifications_for_user
@@ -137,7 +138,10 @@ class NotificationViewSet(viewsets.ModelViewSet):
     ordering_fields = ["created_at", "is_read", "notification_type"]
 
     def perform_create(self, serializer):
-        if getattr(self.request.user, "role", None) == "COMPLIANCE_AUDITOR":
+        role_code = getattr(self.request.user, "role_code", None) or (
+            self.request.user.role.code if getattr(self.request.user, "role", None) else None
+        )
+        if role_code == Role.AUDITOR and not getattr(self.request.user, "is_superuser", False):
             raise PermissionDenied(
                 "Permission Denied: Read-only Compliance Auditors cannot create notifications."
             )
