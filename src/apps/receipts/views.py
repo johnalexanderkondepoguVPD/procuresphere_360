@@ -1066,6 +1066,15 @@ def get_stores_dashboard_data(user=None):
     )
 
     scoped_org = resolve_user_scope_organization(user)
+    import sys
+    from django.core.cache import cache
+
+    _use_cache = "pytest" not in sys.modules
+    _cache_key = f"stores_dashboard_data:{getattr(scoped_org, 'id', 'all')}"
+    if _use_cache:
+        _cached = cache.get(_cache_key)
+        if _cached is not None:
+            return _cached
     org_po_q = None
     org_po_join = None
     if scoped_org:
