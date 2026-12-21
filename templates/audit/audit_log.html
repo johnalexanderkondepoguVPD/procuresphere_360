@@ -121,7 +121,7 @@
                                     <span class="text-muted fst-italic">SYSTEM</span>
                                 {% endif %}
                             </div>
-                            <div class="text-muted small">Role: {% if log.actor %}{{ log.actor.role }}{% else %}SYSTEM{% endif %}</div>
+                            <div class="text-muted small">Role: {{ log.actor_role|default:"SYSTEM" }}</div>
                         </td>
                         <td>
                             {% if log.action == 'APPROVE' or log.action == 'CREATE' or log.action == 'VERIFY' %}

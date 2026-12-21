@@ -524,7 +524,7 @@
                                     <td class="fw-semibold text-dark">₹{{ bid.total_bid_amount|floatformat:2 }}</td>
                                     <td><span class="badge bg-secondary">V{{ bid.version }}</span></td>
                                     <td>
-                                        <span class="badge {% if bid.status == 'SUBMITTED' %}bg-success{% elif bid.status == 'AMENDED' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                        <span class="badge {% if bid.status == 'SUBMITTED' or bid.status == 'AWARDED' %}bg-success{% elif bid.status == 'AMENDED' %}bg-info text-dark{% elif bid.status == 'NOT_AWARDED' or bid.status == 'CLOSED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
                                             {{ bid.status }}
                                         </span>
                                     </td>

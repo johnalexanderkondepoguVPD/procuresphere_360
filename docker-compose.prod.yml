@@ -47,6 +47,7 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web,nginx
+      - ENABLE_WEB_SCHEDULER=false
     depends_on:
       db:
         condition: service_healthy

@@ -95,6 +95,7 @@ class AuditLog(models.Model):
     actor = models.ForeignKey(
         "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_logs"
     )
+    actor_role = models.CharField(max_length=50, blank=True, default="", db_index=True)
     action = models.CharField(max_length=50, choices=ACTION_CHOICES, db_index=True)
 
     target_model = models.CharField(max_length=100, db_index=True)
@@ -231,11 +232,20 @@ class AuditLog(models.Model):
     def actor_email(self):
         return self.actor.email if self.actor else "System / Automated"
 
-    @property
-    def actor_role(self):
-        if self.actor and hasattr(self.actor, "role_code") and self.actor.role_code:
-            return self.actor.role_code
-        return "SYSTEM"
+    @staticmethod
+    def resolve_actor_role(actor) -> str:
+        """Resolve an immutable role snapshot string for an audit actor."""
+        if actor is None:
+            return "SYSTEM"
+        role_code = getattr(actor, "role_code", None)
+        if role_code:
+            return str(role_code)
+        role = getattr(actor, "role", None)
+        if role is not None and getattr(role, "code", None):
+            return str(role.code)
+        if getattr(actor, "is_superuser", False):
+            return "SUPER_ADMIN"
+        return "USER"
 
     @property
     def summary(self):
@@ -261,6 +271,9 @@ class AuditLog(models.Model):
             raise PermissionError(
                 "AuditLog records are append-only and immutable. Edits are strictly prohibited."
             )
+        if not self.actor_role:
+            actor = self.actor if self.actor_id else None
+            self.actor_role = self.resolve_actor_role(actor)
         if not self.ip_address:
             try:
                 from apps.core.middleware import get_client_ip

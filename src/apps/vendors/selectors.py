@@ -160,7 +160,12 @@ def get_vendor_dashboard_metrics(
     )
     submitted_bids_qs = VendorBid.objects.filter(
         vendor_id=OuterRef("pk"),
-        status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED],
+        status__in=[
+            VendorBid.STATUS_SUBMITTED,
+            VendorBid.STATUS_AMENDED,
+            VendorBid.STATUS_AWARDED,
+            VendorBid.STATUS_NOT_AWARDED,
+        ],
     )
     clarif_qs = Clarification.objects.filter(
         vendor_id=OuterRef("pk"),
@@ -572,9 +577,13 @@ def get_vendor_kyc_summary(vendor) -> dict:
     approve_vendor_service. Derived from the database on every call (nothing is hardcoded).
     """
     from django.conf import settings
+    from django.utils import timezone
 
+    today = timezone.localdate()
     docs = get_current_kyc_documents(vendor)
     verified = [d for d in docs if d.review_status == VendorDocument.REVIEW_VERIFIED]
+    valid_verified = [d for d in verified if not (d.expiry_date and d.expiry_date < today)]
+    expired_docs = [d for d in docs if d.expiry_date and d.expiry_date < today]
     rejected = [d for d in docs if d.review_status == VendorDocument.REVIEW_REJECTED]
     pending = [d for d in docs if d.review_status == VendorDocument.REVIEW_PENDING]
     from .kyc_policy import ProvisionalKYCPolicy as KYCPolicy
@@ -583,14 +592,25 @@ def get_vendor_kyc_summary(vendor) -> dict:
     if not mandatory:
         mandatory = KYCPolicy.get_mandatory_doc_types(vendor)
     present_types = {d.document_type for d in docs}
-    present_verified_types = {d.document_type for d in verified}
+    present_valid_verified_types = {d.document_type for d in valid_verified}
+    expired_types = {d.document_type for d in expired_docs}
     missing_mandatory = []
+    expired_mandatory = []
     unverified_mandatory = []
     for req_type in mandatory:
         allowed_group = KYCPolicy.EQUIVALENCE_GROUPS.get(req_type, {req_type})
         if not (allowed_group & present_types):
             missing_mandatory.append(req_type)
-        elif not (allowed_group & present_verified_types):
+        elif (allowed_group & expired_types) and not (allowed_group & present_valid_verified_types):
+            has_unexpired_in_group = any(
+                d.document_type in allowed_group and not (d.expiry_date and d.expiry_date < today)
+                for d in docs
+            )
+            if not has_unexpired_in_group:
+                expired_mandatory.append(req_type)
+            else:
+                unverified_mandatory.append(req_type)
+        elif not (allowed_group & present_valid_verified_types):
             unverified_mandatory.append(req_type)
     labels = dict(VendorDocument.DOC_TYPE_CHOICES)
 
@@ -607,9 +627,9 @@ def get_vendor_kyc_summary(vendor) -> dict:
         legal = "Changes requested"
     elif rejected:
         legal = "Rejected"
-    elif docs and len(verified) == len(docs):
+    elif docs and len(valid_verified) == len(docs):
         legal = "Approved"
-    elif verified:
+    elif valid_verified:
         legal = "In progress"
     else:
         legal = "Pending"
@@ -632,11 +652,17 @@ def get_vendor_kyc_summary(vendor) -> dict:
         blockers.append(
             "Mandatory documents missing: " + ", ".join(labels.get(t, t) for t in missing_mandatory)
         )
+    if expired_mandatory:
+        blockers.append(
+            "Mandatory documents expired: " + ", ".join(labels.get(t, t) for t in expired_mandatory)
+        )
+    elif expired_docs:
+        blockers.append(f"{len(expired_docs)} KYC document(s) have expired and must be replaced.")
     if rejected:
         blockers.append(f"{len(rejected)} document(s) rejected - vendor must upload a replacement.")
     if pending:
         blockers.append(f"{len(pending)} document(s) awaiting verification.")
-    if unverified_mandatory and not (rejected or pending):
+    if unverified_mandatory and not (rejected or pending or expired_mandatory):
         blockers.append("Mandatory documents are not verified.")
 
     can_activate = not blockers

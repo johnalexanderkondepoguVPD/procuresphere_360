@@ -138,7 +138,15 @@
                             </td>
                             <td>
                                 {% if item.bid %}
-                                    {% if item.bid.status == 'SUBMITTED' or item.bid.status == 'AMENDED' %}
+                                    {% if item.bid.status == 'AWARDED' %}
+                                    <a href="{% url 'vendor_bid_detail' bid_id=item.bid.id %}" class="badge bg-success text-decoration-none">
+                                        <i class="fa-solid fa-trophy me-1"></i> Awarded (V{{ item.bid.version }})
+                                    </a>
+                                    {% elif item.bid.status == 'NOT_AWARDED' %}
+                                    <a href="{% url 'vendor_bid_detail' bid_id=item.bid.id %}" class="badge bg-secondary text-decoration-none">
+                                        Not Awarded (V{{ item.bid.version }})
+                                    </a>
+                                    {% elif item.bid.status == 'SUBMITTED' or item.bid.status == 'AMENDED' %}
                                     <a href="{% url 'vendor_bid_detail' bid_id=item.bid.id %}" class="badge bg-success text-decoration-none">
                                         <i class="fa-solid fa-lock me-1"></i> {{ item.bid.status }} (V{{ item.bid.version }})
                                     </a>

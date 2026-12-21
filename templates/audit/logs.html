@@ -86,7 +86,7 @@
                         </td>
                         <td>
                             <div class="fw-semibold text-dark">{{ log.actor.email|default:"System Engine" }}</div>
-                            <div class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.7rem;">{{ log.actor.role.name|default:"SYSTEM" }}</div>
+                            <div class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.7rem;">{{ log.actor_role|default:log.actor.role.name|default:"SYSTEM" }}</div>
                         </td>
                         <td>
                             {% if log.action == 'APPROVE' or log.action == 'CREATE' %}

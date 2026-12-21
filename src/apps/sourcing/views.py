@@ -334,7 +334,7 @@ def sourcing_detail_view(request, event_id):
     bid_portal_summary = None
     if caps["can_read_bids"] and event.status != SourcingEvent.STATUS_DRAFT:
         bid_portal_rows = get_bid_portal_rows(event)
-        responses = (VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED)
+        responses = tuple(services.POST_SUBMISSION_BID_STATUSES)
         bid_portal_summary = {
             "invited": len(bid_portal_rows),
             "responded": sum(1 for r in bid_portal_rows if r["invite"].is_responded),
@@ -363,7 +363,7 @@ def sourcing_detail_view(request, event_id):
         "inv_q": request.GET.get("inv_q", ""),
         "inv_cat": request.GET.get("inv_cat", ""),
         "submitted_count": event.bids.filter(
-            status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
+            status__in=services.POST_SUBMISSION_BID_STATUSES
         ).count(),
         "clarifications": event.clarifications.select_related("vendor", "answered_by").order_by(
             "-created_at"
@@ -617,7 +617,7 @@ def bid_portal_event_view(request, event_id):
     event = get_object_or_404(SourcingEvent, pk=event_id)
     services.sync_event_window_status(event=event)
     rows = get_bid_portal_rows(event)
-    responses = (VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED)
+    responses = tuple(services.POST_SUBMISSION_BID_STATUSES)
     return render(
         request,
         "sourcing/bid_portal_event.html",

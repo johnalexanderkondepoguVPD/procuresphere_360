@@ -557,7 +557,7 @@
                     <span class="text-muted small">${new Date(data.timestamp).toLocaleString()}</span>
                 </div>
                 <div class="p-3 bg-slate-100 rounded-3 mb-3 small">
-                    <div><strong>Actor:</strong> ${data.actor_email}</div>
+                    <div><strong>Actor:</strong> ${data.actor_email} <span class="badge bg-secondary-subtle text-secondary ms-1">${data.actor_role || 'SYSTEM'}</span></div>
                     <div><strong>IP:</strong> <code>${data.ip_address || '127.0.0.1'}</code> | <strong>Request ID:</strong> <code>${data.request_id || 'N/A'}</code></div>
                 </div>
                 <div class="row g-3">

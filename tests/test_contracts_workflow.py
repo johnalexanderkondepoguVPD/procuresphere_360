@@ -1621,17 +1621,19 @@ def test_day25_scheduled_contract_renewal_expiry_notifications_and_history(clien
     )
     c_renewal = _activate_contract(c_renewal)
 
-    # Contract 2: End date passed yesterday -> EXPIRED
+    # Contract 2: Activate with valid future end date, then simulate end date passing yesterday -> EXPIRED
     c_expired = create_contract_service(
         title="Day 25 Expired Contract",
         vendor=vendor,
         contract_value=Decimal("95000.00"),
         start_date=today - timezone.timedelta(days=365),
-        end_date=today - timezone.timedelta(days=1),
+        end_date=today + timezone.timedelta(days=15),
         renewal_notice_days=15,
         contract_owner=legal_user,
     )
     c_expired = _activate_contract(c_expired)
+    Contract.objects.filter(pk=c_expired.pk).update(end_date=today - timezone.timedelta(days=1))
+    c_expired.refresh_from_db()
 
     # Contract 3: Active with upcoming milestone and obligation
     c_active = contract_setup["contract"]
@@ -1915,10 +1917,12 @@ def test_day26_validate_renewal_expiry_and_termination_scenarios(client, contrac
         vendor=vendor,
         contract_value=Decimal("120000.00"),
         start_date=today - timezone.timedelta(days=360),
-        end_date=today - timezone.timedelta(days=2),
+        end_date=today + timezone.timedelta(days=15),
         contract_owner=legal_user,
     )
     c_expiry_test = _activate_contract(c_expiry_test)
+    Contract.objects.filter(pk=c_expiry_test.pk).update(end_date=today - timezone.timedelta(days=2))
+    c_expiry_test.refresh_from_db()
 
     # Run scheduled Celery Beat scan task
     scan_output_1 = scan_contract_expirations_and_milestones_task()

@@ -1135,7 +1135,14 @@ def get_sourcing_activity_audit(
         awarded=Count("id", filter=Q(status=SourcingEvent.STATUS_AWARDED)),
         active_bidding=Count("id", filter=Q(status=SourcingEvent.STATUS_BID_WINDOW)),
     )
-    total_bids_submitted = base_bids_qs.filter(status=VendorBid.STATUS_SUBMITTED).count()
+    total_bids_submitted = base_bids_qs.filter(
+        status__in=[
+            VendorBid.STATUS_SUBMITTED,
+            VendorBid.STATUS_AMENDED,
+            VendorBid.STATUS_AWARDED,
+            VendorBid.STATUS_NOT_AWARDED,
+        ]
+    ).count()
 
     return {
         "summary": {
@@ -1683,7 +1690,11 @@ def get_security_events_audit(
                 "timestamp": log.timestamp.isoformat(),
                 "actor_id": str(log.actor.id) if log.actor else None,
                 "actor_email": log.actor.email if log.actor else "System / Anonymous",
-                "actor_role": log.actor.role.name if log.actor and log.actor.role else "System",
+                "actor_role": (
+                    log.actor.role.name
+                    if log.actor and log.actor.role
+                    else (log.actor_role or "System")
+                ),
                 "action": log.action,
                 "action_display": log.get_action_display(),
                 "target_model": log.target_model,

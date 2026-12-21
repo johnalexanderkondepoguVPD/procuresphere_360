@@ -132,6 +132,8 @@ class VendorBid(TimeStampedModel):
     STATUS_DRAFT = "DRAFT"
     STATUS_SUBMITTED = "SUBMITTED"
     STATUS_AMENDED = "AMENDED"
+    STATUS_AWARDED = "AWARDED"
+    STATUS_NOT_AWARDED = "NOT_AWARDED"
     STATUS_WITHDRAWN = "WITHDRAWN"
     STATUS_CLOSED = "CLOSED"
 
@@ -139,6 +141,8 @@ class VendorBid(TimeStampedModel):
         (STATUS_DRAFT, "Draft"),
         (STATUS_SUBMITTED, "Submitted"),
         (STATUS_AMENDED, "Amended"),
+        (STATUS_AWARDED, "Awarded"),
+        (STATUS_NOT_AWARDED, "Not Awarded"),
         (STATUS_WITHDRAWN, "Withdrawn"),
         (STATUS_CLOSED, "Closed"),
     ]
