@@ -376,7 +376,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                 return Response(_cached, status=status.HTTP_200_OK)
         metrics_data = get_audit_metrics(period_days=period_days, organization=org)
         if _use_cache:
-            cache.set(_cache_key, metrics_data, 30)
+            cache.set(_cache_key, metrics_data, 120)
         return Response(metrics_data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -789,6 +789,16 @@ def auditor_dashboard_summary_api_view(request):
     except (ValueError, TypeError):
         period_days = 30
     org = _get_auditor_org(request)
+    import sys
+
+    from django.core.cache import cache
+
+    _use_cache = "pytest" not in sys.modules
+    _cache_key = f"auditor_dashboard_summary:{getattr(org, 'id', 'all')}:{period_days}"
+    if _use_cache:
+        _cached = cache.get(_cache_key)
+        if _cached is not None:
+            return Response(_cached, status=status.HTTP_200_OK)
     data = get_auditor_dashboard_data(period_days=period_days, user=request.user, organization=org)
     data["recent_logs"] = AuditLogListSerializer(data["recent_logs"], many=True).data
     data["recent_approvals"] = [
@@ -844,6 +854,8 @@ def auditor_dashboard_summary_api_view(request):
         }
         for a in data["active_contract_alerts"]
     ]
+    if _use_cache:
+        cache.set(_cache_key, data, 120)
     return Response(data, status=status.HTTP_200_OK)
 
 
