@@ -94,7 +94,13 @@ class PendingAwardsAPIView(APIView):
             submitted_bids = [
                 b
                 for b in event_bids
-                if b.status in [VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
+                if b.status
+                in [
+                    VendorBid.STATUS_SUBMITTED,
+                    VendorBid.STATUS_AMENDED,
+                    VendorBid.STATUS_AWARDED,
+                    VendorBid.STATUS_NOT_AWARDED,
+                ]
             ]
             has_bids = len(submitted_bids) > 0
             is_awarded = event.status == SourcingEvent.STATUS_AWARDED

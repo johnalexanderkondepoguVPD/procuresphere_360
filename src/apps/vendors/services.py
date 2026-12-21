@@ -536,6 +536,16 @@ def verify_vendor_document_decision_service(
             f"Invalid decision '{decision}'. Must be one of: {list(valid_decisions.keys())}"
         )
 
+    if (
+        decision == "VERIFY"
+        and document.expiry_date is not None
+        and document.expiry_date < timezone.localdate()
+    ):
+        raise ValidationError(
+            f"Cannot verify expired document '{document.get_document_type_display()}' "
+            f"(expired on {document.expiry_date.isoformat()})."
+        )
+
     if decision in ["REJECT", "REQUEST_CORRECTION"] and not resolved_notes:
 
         raise ValidationError(
@@ -1292,11 +1302,30 @@ def upload_vendor_document_service(
 
     check_upload_rate_limit(rate_limit_key, max_requests=10, window_seconds=60)
 
-    # 2. Document type validation
+    # 2. Document type & expiry validation
 
     if document_type not in dict(VendorDocument.DOC_TYPE_CHOICES):
 
         raise ValidationError(f"Invalid document type '{document_type}'.")
+
+    if expiry_date is not None and expiry_date != "":
+        from datetime import date, datetime
+
+        if isinstance(expiry_date, datetime):
+            parsed_expiry = expiry_date.date()
+        elif isinstance(expiry_date, date):
+            parsed_expiry = expiry_date
+        else:
+            try:
+                parsed_expiry = date.fromisoformat(str(expiry_date).strip())
+            except ValueError as exc:
+                raise ValidationError(
+                    f"Invalid expiry date format ({expiry_date}). Expected YYYY-MM-DD."
+                ) from exc
+        if parsed_expiry < timezone.localdate():
+            raise ValidationError(
+                f"Document expiry date ({parsed_expiry.isoformat()}) cannot be in the past."
+            )
 
     # 3. File content & format validation
 

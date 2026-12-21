@@ -106,7 +106,7 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <span class="badge {% if item.bid.status == 'SUBMITTED' %}bg-success{% elif item.bid.status == 'AMENDED' %}bg-info text-dark{% elif item.bid.status == 'DRAFT' %}bg-warning text-dark{% elif item.bid.status == 'WITHDRAWN' %}bg-danger text-white{% else %}bg-secondary{% endif %}">
+                                <span class="badge {% if item.bid.status == 'SUBMITTED' or item.bid.status == 'AWARDED' %}bg-success{% elif item.bid.status == 'AMENDED' %}bg-info text-dark{% elif item.bid.status == 'DRAFT' %}bg-warning text-dark{% elif item.bid.status == 'WITHDRAWN' %}bg-danger text-white{% else %}bg-secondary{% endif %}">
                                     {{ item.bid.get_status_display }}
                                 </span>
                             </td>

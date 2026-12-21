@@ -381,7 +381,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "scan-contract-expirations-and-milestones": {
         "task": "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
-        "schedule": 3600.0,  # every hour
+        "schedule": 60.0,  # every 60 seconds; idempotent alert & expiry scan
     },
     "scan-overdue-approvals-and-escalate": {
         "task": "apps.notifications.tasks.scan_overdue_approvals_and_escalate",

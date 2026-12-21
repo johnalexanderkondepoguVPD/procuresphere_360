@@ -931,6 +931,7 @@ class VendorViewSet(viewsets.ModelViewSet):
                 "object": entry.target_model,
                 "target_object_id": entry.target_object_id,
                 "actor_email": entry.actor.email if entry.actor else None,
+                "actor_role": entry.actor_role or "SYSTEM",
                 "timestamp": entry.timestamp.isoformat(),
                 "previous_state": entry.previous_state,
                 "new_state": entry.new_state,

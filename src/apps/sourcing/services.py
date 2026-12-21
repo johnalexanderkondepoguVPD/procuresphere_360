@@ -60,6 +60,12 @@ SOURCING_TRANSITIONS = {
 
 # Bids that count as a real response (drafts and withdrawals are excluded from evaluation).
 EVALUABLE_BID_STATUSES = [VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
+POST_SUBMISSION_BID_STATUSES = [
+    VendorBid.STATUS_SUBMITTED,
+    VendorBid.STATUS_AMENDED,
+    VendorBid.STATUS_AWARDED,
+    VendorBid.STATUS_NOT_AWARDED,
+]
 
 # Only ACTIVE vendors (approved through KYC and not on hold/suspended) may be invited.
 ELIGIBLE_VENDOR_STATUSES = [Vendor.STATUS_ACTIVE]
@@ -1647,11 +1653,18 @@ def approve_award_service(
         ),
         target_url=f"/vendor/sourcing/{event.id}/",
     )
+    winning_bid = decision.winning_bid
+    if winning_bid and winning_bid.status != VendorBid.STATUS_AWARDED:
+        winning_bid.status = VendorBid.STATUS_AWARDED
+        winning_bid.save(update_fields=["status", "updated_at"])
+
     for losing_bid in (
-        event.bids.filter(status=VendorBid.STATUS_SUBMITTED)
+        event.bids.filter(status__in=EVALUABLE_BID_STATUSES)
         .exclude(id=decision.winning_bid_id)
         .select_related("vendor")
     ):
+        losing_bid.status = VendorBid.STATUS_NOT_AWARDED
+        losing_bid.save(update_fields=["status", "updated_at"])
         notify_vendor_users(
             vendor=losing_bid.vendor,
             notification_type=Notification.TYPE_SYSTEM_ALERT,

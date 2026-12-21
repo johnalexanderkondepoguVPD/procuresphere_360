@@ -18,7 +18,7 @@
         <div class="w-100 w-md-auto">
             <div class="d-flex flex-wrap align-items-center gap-1 gap-sm-2 mb-2">
                 <span class="badge bg-dark">{{ event.event_type }}</span>
-                <span class="badge {% if bid.status == 'SUBMITTED' %}bg-success{% elif bid.status == 'AMENDED' %}bg-info text-dark{% elif bid.status == 'DRAFT' %}bg-warning text-dark{% elif bid.status == 'WITHDRAWN' %}bg-danger text-white{% else %}bg-secondary{% endif %}">
+                <span class="badge {% if bid.status == 'SUBMITTED' or bid.status == 'AWARDED' %}bg-success{% elif bid.status == 'AMENDED' %}bg-info text-dark{% elif bid.status == 'DRAFT' %}bg-warning text-dark{% elif bid.status == 'WITHDRAWN' %}bg-danger text-white{% else %}bg-secondary{% endif %}">
                     {{ bid.get_status_display }}
                 </span>
                 <span class="badge bg-secondary rounded-pill">Version {{ bid.version }}</span>

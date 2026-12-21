@@ -88,6 +88,7 @@ def create_audit_log_service(
 
     return AuditLog.objects.create(
         actor=actor,
+        actor_role=AuditLog.resolve_actor_role(actor),
         action=action,
         target_model=target_model,
         target_object_id=target_object_id,

@@ -1,0 +1,123 @@
+databases:
+  - name: procuresphere-db
+    databaseName: procuresphere_db
+    user: procure_user
+    plan: starter
+
+services:
+  - type: redis
+    name: procuresphere-redis
+    plan: starter
+    ipAllowList: []
+
+  - type: web
+    name: procuresphere-360
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: ENABLE_WEB_SCHEDULER
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: procuresphere-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: EMAIL_BACKEND
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: SITE_URL
+        sync: false
+
+  - type: worker
+    name: procuresphere-celery-worker
+    runtime: docker
+    plan: starter
+    dockerCommand: celery -A config worker -l info
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: procuresphere-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+
+  - type: worker
+    name: procuresphere-celery-beat
+    runtime: docker
+    plan: starter
+    dockerCommand: celery -A config beat -l info
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: procuresphere-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: redis
+          name: procuresphere-redis
+          property: connectionString

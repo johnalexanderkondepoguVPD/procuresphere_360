@@ -184,6 +184,25 @@ def create_contract_service(
     return contract
 
 
+def _assert_contract_not_expired(contract: Contract, action_label: str) -> None:
+    """Reject advancing or activating contracts whose end_date is already in the past."""
+    if not contract.end_date:
+        return
+    from datetime import date, datetime
+
+    end_date = contract.end_date
+    if isinstance(end_date, datetime):
+        end_date = end_date.date()
+    elif isinstance(end_date, str):
+        end_date = date.fromisoformat(end_date)
+    if end_date < timezone.localdate():
+        raise ValidationError(
+            f"Cannot {action_label} expired contract '{contract.contract_number}' "
+            f"(end date {end_date.isoformat()} is in the past). "
+            "Update or extend the contract end date before proceeding."
+        )
+
+
 @transaction.atomic
 def submit_for_legal_review_service(*, contract: Contract, user: User, notes: str = "") -> Contract:
     """
@@ -193,6 +212,7 @@ def submit_for_legal_review_service(*, contract: Contract, user: User, notes: st
         raise ValidationError(
             f"Cannot submit contract in status '{contract.status}' for legal review."
         )
+    _assert_contract_not_expired(contract, "submit")
 
     previous_status = contract.status
     contract.status = Contract.STATUS_LEGAL_REVIEW
@@ -235,6 +255,7 @@ def approve_legal_review_service(*, contract: Contract, user: User, notes: str =
         raise ValidationError(
             f"Cannot perform legal approval on contract in status '{contract.status}'."
         )
+    _assert_contract_not_expired(contract, "approve legal review for")
 
     previous_status = contract.status
     contract.status = Contract.STATUS_BUSINESS_APPROVAL
@@ -334,6 +355,7 @@ def approve_business_service(*, contract: Contract, user: User, notes: str = "")
         raise ValidationError(
             f"Cannot perform business approval on contract in status '{contract.status}'. Mandatory legal review must be completed first."
         )
+    _assert_contract_not_expired(contract, "activate")
 
     if contract.contract_owner_id and contract.contract_owner_id == user.id:
         raise ValidationError(

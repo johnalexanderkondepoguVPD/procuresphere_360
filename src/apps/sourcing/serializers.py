@@ -112,9 +112,9 @@ class SourcingEventSerializer(serializers.ModelSerializer):
         count = getattr(obj, "submitted_bid_count", None)
         if count is not None:
             return count
-        return obj.bids.filter(
-            status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
-        ).count()
+        from .services import POST_SUBMISSION_BID_STATUSES
+
+        return obj.bids.filter(status__in=POST_SUBMISSION_BID_STATUSES).count()
 
     def get_bid_count(self, obj) -> int:
         count = getattr(obj, "total_bid_count", None)

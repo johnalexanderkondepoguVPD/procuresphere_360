@@ -24,7 +24,14 @@ def get_all_sourcing_events():
             total_bid_count=Count("bids", distinct=True),
             submitted_bid_count=Count(
                 "bids",
-                filter=Q(bids__status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]),
+                filter=Q(
+                    bids__status__in=[
+                        VendorBid.STATUS_SUBMITTED,
+                        VendorBid.STATUS_AMENDED,
+                        VendorBid.STATUS_AWARDED,
+                        VendorBid.STATUS_NOT_AWARDED,
+                    ]
+                ),
                 distinct=True,
             ),
         )
@@ -177,9 +184,9 @@ def get_sealed_vendor_bids(event: SourcingEvent, requesting_user):
     if not can_read_bids(requesting_user) or not event.bids_visible_to_evaluators:
         return VendorBid.objects.none()
 
-    return queryset.filter(
-        status__in=[VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
-    ).order_by("total_bid_amount")
+    from .services import POST_SUBMISSION_BID_STATUSES
+
+    return queryset.filter(status__in=POST_SUBMISSION_BID_STATUSES).order_by("total_bid_amount")
 
 
 def get_bid_attachments_for_evaluator(event: SourcingEvent, user):

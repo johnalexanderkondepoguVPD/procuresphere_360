@@ -25,7 +25,12 @@ EVALUATION_STATUSES = [
     SourcingEvent.STATUS_AWARD_APPROVAL,
     SourcingEvent.STATUS_AWARDED,
 ]
-RESPONSE_STATUSES = [VendorBid.STATUS_SUBMITTED, VendorBid.STATUS_AMENDED]
+RESPONSE_STATUSES = [
+    VendorBid.STATUS_SUBMITTED,
+    VendorBid.STATUS_AMENDED,
+    VendorBid.STATUS_AWARDED,
+    VendorBid.STATUS_NOT_AWARDED,
+]
 
 
 # ------------------------------------------------------------------ vendor bid portal ------
