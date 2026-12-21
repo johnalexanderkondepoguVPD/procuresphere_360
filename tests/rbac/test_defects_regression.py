@@ -1220,7 +1220,7 @@ def test_d20_resolved_match_exception_cannot_be_patched(rbac_world):
 
 
 # ---------------------------------------------------------------------------
-# DEF-RBAC-D21: Auditor self-notification create and read-state toggles
+# DEF-RBAC-D21 / DEF-API-008: Auditor notification write block & read-state isolation
 # ---------------------------------------------------------------------------
 def test_d21_auditor_notification_self_actions_and_cross_user_isolation(rbac_world):
     from apps.notifications.models import Notification
@@ -1228,6 +1228,12 @@ def test_d21_auditor_notification_self_actions_and_cross_user_isolation(rbac_wor
     auditor = rbac_world["users"][Role.AUDITOR]
     requester = rbac_world["users"][Role.REQUESTER]
 
+    aud_notif = Notification.objects.create(
+        recipient=auditor,
+        notification_type=Notification.TYPE_SYSTEM_ALERT,
+        title="Audit checkpoint reminder",
+        message="Export weekly evidence pack",
+    )
     other_notif = Notification.objects.create(
         recipient=requester,
         notification_type=Notification.TYPE_APPROVAL_REQUIRED,
@@ -1237,10 +1243,11 @@ def test_d21_auditor_notification_self_actions_and_cross_user_isolation(rbac_wor
 
     aud_client = make_client(auditor)
 
-    # TC-RBAC-NTF-043-P: Auditor can create notification for self (or omitting recipient)
+    # TC-NTF-008-N (DEF-API-008): Read-only Compliance Auditor cannot create notifications (even for self)
     r_self = aud_client.post(
         "/api/v1/notifications/",
         {
+            "recipient": str(auditor.id),
             "notification_type": Notification.TYPE_SYSTEM_ALERT,
             "title": "Audit checkpoint reminder",
             "message": "Export weekly evidence pack",
@@ -1248,9 +1255,8 @@ def test_d21_auditor_notification_self_actions_and_cross_user_isolation(rbac_wor
         format="json",
     )
     assert (
-        r_self.status_code == 201
-    ), f"Auditor self-create failed: {r_self.status_code} {r_self.data}"
-    aud_notif_id = r_self.data["id"]
+        r_self.status_code == 403
+    ), f"Auditor create unexpectedly allowed: {r_self.status_code} {r_self.data}"
 
     # Cross-user push still forbidden (ESC-906-N parity)
     r_cross = aud_client.post(
@@ -1266,18 +1272,18 @@ def test_d21_auditor_notification_self_actions_and_cross_user_isolation(rbac_wor
     assert r_cross.status_code == 403
 
     # Own read-state toggles & mark-all-read (TC-RBAC-NTF-032-P)
-    assert aud_client.post(f"/api/v1/notifications/{aud_notif_id}/mark-read/").status_code == 200
-    assert aud_client.post(f"/api/v1/notifications/{aud_notif_id}/mark-unread/").status_code == 200
+    assert aud_client.post(f"/api/v1/notifications/{aud_notif.id}/mark-read/").status_code == 200
+    assert aud_client.post(f"/api/v1/notifications/{aud_notif.id}/mark-unread/").status_code == 200
     assert aud_client.post("/api/v1/notifications/mark-all-read/").status_code == 200
-    assert Notification.objects.get(pk=aud_notif_id).is_read is True
+    assert Notification.objects.get(pk=aud_notif.id).is_read is True
 
-    # Cross-user notification access/mutations denied (404 from queryset isolation)
+    # Cross-user notification access/mutations denied (403 from AuditorReadOnlyPermission or 404 from queryset isolation)
     assert aud_client.get(f"/api/v1/notifications/{other_notif.id}/").status_code == 404
     assert (
         aud_client.patch(
             f"/api/v1/notifications/{other_notif.id}/", {"read": True}, format="json"
         ).status_code
-        == 404
+        == 403
     )
     assert aud_client.post(f"/api/v1/notifications/{other_notif.id}/mark-read/").status_code == 404
     assert (
