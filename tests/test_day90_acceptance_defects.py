@@ -285,7 +285,8 @@ def test_def_d90d_003_audit_log_persists_and_exposes_actor_role(api_client, db_r
     assert logs_res.status_code == status.HTTP_200_OK
     results = logs_res.data.get("results", logs_res.data)
     matching = [row for row in results if str(row["id"]) == str(log_entry.id)]
-    assert matching and matching[0]["actor_role"] == Role.PROC_EXEC
+    assert matching
+    assert matching[0]["actor_role"] == Role.PROC_EXEC
 
     detail_res = api_client.get(f"/api/v1/audit/logs/{log_entry.id}/")
     assert detail_res.status_code == status.HTTP_200_OK
@@ -482,3 +483,160 @@ def test_def_d90d_005_expired_contract_cannot_be_submitted_or_activated(api_clie
 
     expired_contract.refresh_from_db()
     assert expired_contract.status != Contract.STATUS_ACTIVE
+
+
+@pytest.mark.django_db
+def test_run_scheduled_scans_loop_lock_and_error_resilience():
+    """Cover run_scheduled_scans error handling, cycle lock fallback, and --loop exit path."""
+    from unittest.mock import patch
+
+    from django.core.management import call_command
+
+    from apps.core.management.commands import run_scheduled_scans
+
+    with patch.object(
+        run_scheduled_scans.cache, "add", side_effect=[True, False, RuntimeError("redis down")]
+    ):
+        assert run_scheduled_scans._try_acquire_cycle_lock(30) is True
+        assert run_scheduled_scans._try_acquire_cycle_lock(30) is False
+        assert run_scheduled_scans._try_acquire_cycle_lock(30) is True
+
+    with (
+        patch(
+            "apps.sourcing.tasks.sync_sourcing_bid_windows_task", side_effect=RuntimeError("boom")
+        ),
+        patch(
+            "apps.contracts.tasks.scan_contract_expirations_and_milestones_task",
+            return_value="ok-contracts",
+        ),
+        patch(
+            "apps.notifications.tasks.scan_overdue_approvals_and_escalate",
+            return_value="ok-notif",
+        ),
+        patch(
+            "apps.vendors.tasks.scan_vendor_document_expirations_task",
+            return_value="ok-vendors",
+        ),
+    ):
+        outcomes = run_scheduled_scans.execute_all_scheduled_scans()
+        assert outcomes["sync_sourcing_bid_windows"].startswith("ERROR:")
+        assert outcomes["scan_contract_expirations_and_milestones"] == "ok-contracts"
+
+    class _OneShotEvent:
+        def __init__(self):
+            self.checks = 0
+
+        def is_set(self):
+            self.checks += 1
+            return self.checks > 1
+
+        def wait(self, timeout):
+            return None
+
+        def set(self):
+            self.checks = 99
+
+    captured_handlers = []
+
+    def _capture_signal(sig, fn):
+        captured_handlers.append(fn)
+
+    with (
+        patch.object(run_scheduled_scans.threading, "Event", _OneShotEvent),
+        patch.object(run_scheduled_scans.signal, "signal", side_effect=_capture_signal),
+        patch.object(run_scheduled_scans, "_try_acquire_cycle_lock", return_value=True),
+        patch.object(
+            run_scheduled_scans,
+            "execute_all_scheduled_scans",
+            return_value={"scan": "ok"},
+        ) as mock_exec,
+    ):
+        call_command("run_scheduled_scans", "--loop", "--interval", "5")
+        assert mock_exec.call_count == 1
+        assert captured_handlers
+        captured_handlers[0](15, None)
+
+
+@pytest.mark.django_db
+def test_audit_role_and_kyc_contract_date_edge_cases(db_roles):
+    """Cover AuditLog.resolve_actor_role fallback, contract expiry formats, and KYC summary branches."""
+    from types import SimpleNamespace
+
+    from apps.contracts.services import _assert_contract_not_expired
+
+    fake_actor = SimpleNamespace(role_code=None, role=SimpleNamespace(code=Role.FINANCE_AP))
+    assert AuditLog.resolve_actor_role(fake_actor) == Role.FINANCE_AP
+
+    today = timezone.localdate()
+    future_dt = timezone.now() + datetime.timedelta(days=30)
+    future_str = (today + datetime.timedelta(days=30)).isoformat()
+    _assert_contract_not_expired(SimpleNamespace(end_date=None), "submit")
+    _assert_contract_not_expired(SimpleNamespace(end_date=future_dt), "submit")
+    _assert_contract_not_expired(SimpleNamespace(end_date=future_str), "submit")
+
+    cat = VendorCategory.objects.create(name="D90D Edge", code="D90D-EDGE")
+    proc_user = User.objects.create_user(
+        email="d90d.edge.proc@test.local", password="Password123!", role=db_roles[Role.PROC_EXEC]
+    )
+    vendor = Vendor.objects.create(
+        legal_name="Day90 Edge Vendor",
+        tax_identification_number="TIN-D90D-EDGE",
+        email="edgevendor@test.local",
+        address="99 Edge Rd",
+        category=cat,
+        status=Vendor.STATUS_SUBMITTED,
+    )
+
+    doc_dt = upload_vendor_document_service(
+        vendor=vendor,
+        user=proc_user,
+        file=SimpleUploadedFile("cert.pdf", VALID_PDF, content_type="application/pdf"),
+        document_type=VendorDocument.DOC_TYPE_CERT,
+        title="Cert DT",
+        expiry_date=future_dt,
+    )
+    doc_dt.refresh_from_db()
+    assert doc_dt.expiry_date == future_dt.date()
+
+    with pytest.raises(ValidationError, match="Invalid expiry date format"):
+        upload_vendor_document_service(
+            vendor=vendor,
+            user=proc_user,
+            file=SimpleUploadedFile("bad.pdf", VALID_PDF, content_type="application/pdf"),
+            document_type=VendorDocument.DOC_TYPE_BANK,
+            title="Bad Expiry",
+            expiry_date="not-a-date",
+        )
+
+    past = today - datetime.timedelta(days=10)
+    VendorDocument.objects.create(
+        vendor=vendor,
+        document_type=VendorDocument.DOC_TYPE_TAX,
+        title="Expired Tax",
+        file=SimpleUploadedFile("tax.pdf", VALID_PDF, content_type="application/pdf"),
+        expiry_date=past,
+        review_status=VendorDocument.REVIEW_VERIFIED,
+        is_verified=True,
+    )
+    VendorDocument.objects.create(
+        vendor=vendor,
+        document_type=VendorDocument.DOC_TYPE_GST,
+        title="Pending GST",
+        file=SimpleUploadedFile("gst.pdf", VALID_PDF, content_type="application/pdf"),
+        expiry_date=today + datetime.timedelta(days=60),
+        review_status=VendorDocument.REVIEW_PENDING,
+        is_verified=False,
+    )
+    VendorDocument.objects.create(
+        vendor=vendor,
+        document_type=VendorDocument.DOC_TYPE_OTHER,
+        title="Expired Other",
+        file=SimpleUploadedFile("other.pdf", VALID_PDF, content_type="application/pdf"),
+        expiry_date=past,
+        review_status=VendorDocument.REVIEW_VERIFIED,
+        is_verified=True,
+    )
+    summary = get_vendor_kyc_summary(vendor)
+    assert summary["can_activate"] is False
+    assert not any("Mandatory documents expired" in b for b in summary["blockers"])
+    assert any("expired and must be replaced" in b for b in summary["blockers"])

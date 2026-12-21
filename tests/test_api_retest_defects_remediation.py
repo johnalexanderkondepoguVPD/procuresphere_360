@@ -649,6 +649,27 @@ def test_def_api_008_auditor_cannot_create_notification(api_world):
         recipient=auditor, title__startswith="QA90-AUD-"
     ).exists()
 
+    # Defense-in-depth perform_create guard directly rejects Role.AUDITOR
+    from rest_framework.exceptions import PermissionDenied
+    from rest_framework.test import APIRequestFactory
+
+    from apps.notifications.api_urls import NotificationSerializer, NotificationViewSet
+
+    req = APIRequestFactory().post("/api/v1/notifications/", {})
+    req.user = auditor
+    view = NotificationViewSet()
+    view.request = req
+    serializer = NotificationSerializer(
+        data={
+            "notification_type": Notification.TYPE_SYSTEM_ALERT,
+            "title": "Direct",
+            "message": "Guard check",
+        }
+    )
+    assert serializer.is_valid(), serializer.errors
+    with pytest.raises(PermissionDenied):
+        view.perform_create(serializer)
+
 
 @pytest.mark.django_db
 def test_def_api_016_exception_invoice_delete_blocked_and_documented(api_world):
