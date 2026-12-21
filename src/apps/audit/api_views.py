@@ -365,6 +365,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 
         org = _get_auditor_org(request)
         import sys
+
         from django.core.cache import cache
 
         _use_cache = "pytest" not in sys.modules

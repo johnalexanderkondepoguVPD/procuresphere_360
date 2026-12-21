@@ -155,12 +155,6 @@ class ContractViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     def perform_destroy(self, instance):
-        if getattr(self.request.user, "role", None) == "LEGAL_MANAGER":
-            from rest_framework.exceptions import PermissionDenied
-
-            raise PermissionDenied(
-                "Permission Denied: Legal Manager cannot delete contracts."
-            )
         if instance.status != Contract.STATUS_DRAFT:
             raise serializers.ValidationError(
                 {

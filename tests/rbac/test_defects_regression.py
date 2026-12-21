@@ -314,15 +314,27 @@ def test_d03_contracts_crud_and_delete_rbac(rbac_world, role_code):
         assert resp_patch.status_code == 403
         assert resp_put.status_code == 403
 
-    # Delete on DRAFT contract: ONLY SUPER_ADMIN allowed per docs/rbac_matrix.md (LEGAL_MGR = CRUA, no D)
+    # Delete on DRAFT contract: SUPER_ADMIN and LEGAL_MGR allowed on DRAFT only (TC-CON-024-P);
+    # non-DRAFT contracts remain forbidden (403) for LEGAL_MGR, and PROC_MGR gets 403 for all deletes.
     draft_del, _, _ = _make_contract(rbac_world, Contract.STATUS_DRAFT)
     resp_del = client.delete(f"/api/v1/contracts/{draft_del.id}/")
-    if role_code == Role.SUPER_ADMIN:
-        assert resp_del.status_code == 204
+    if role_code in (Role.SUPER_ADMIN, Role.LEGAL_MGR):
+        assert (
+            resp_del.status_code == 204
+        ), f"{role_code} failed DRAFT DELETE /contracts/: {resp_del.status_code} {resp_del.data}"
     else:
         assert (
             resp_del.status_code == 403
         ), f"{role_code} allowed DELETE /contracts/: {resp_del.status_code}"
+
+    active_del, _, _ = _make_contract(rbac_world, Contract.STATUS_ACTIVE)
+    resp_active_del = client.delete(f"/api/v1/contracts/{active_del.id}/")
+    if role_code == Role.SUPER_ADMIN:
+        assert resp_active_del.status_code == 400
+    else:
+        assert (
+            resp_active_del.status_code == 403
+        ), f"{role_code} unexpectedly allowed non-DRAFT DELETE /contracts/: {resp_active_del.status_code}"
 
 
 @pytest.mark.parametrize("role_code", [Role.SUPER_ADMIN, Role.LEGAL_MGR, Role.PROC_MGR])
@@ -1185,18 +1197,41 @@ def test_d20_match_exception_patch_rbac_and_state_guards(rbac_world, role_code):
         ), f"{role_code} unexpectedly allowed PATCH /exceptions/: {resp_patch.status_code}"
         assert exc.description == "Initial variance note"
 
-    # PUT and DELETE remain disabled on MatchExceptionViewSet (405 for permitted roles, 403/401 otherwise)
-    resp_put = client.put(url, {"description": "Put attempt"}, format="json")
-    resp_del = client.delete(url)
+    # Partial PUT fails validation (400) while full valid PUT updates safely (TC-INV-017-P/037-P)
+    # without bypassing read-only resolution fields; DELETE allowed for SUPER_ADMIN/FINANCE_AP (TC-INV-019-P/039-P).
+    resp_put_invalid = client.put(url, {"description": "Put attempt"}, format="json")
+    resp_put_valid = client.put(
+        url,
+        {
+            "invoice": str(inv.id),
+            "exception_type": exc.exception_type,
+            "description": f"Full PUT by {role_code}",
+            "variance_amount": "75.00",
+            "status": MatchException.STATUS_RESOLVED,
+            "resolution_notes": "Bypass via PUT",
+        },
+        format="json",
+    )
     if role_code is None:
-        assert resp_put.status_code == 401
-        assert resp_del.status_code == 401
+        assert resp_put_invalid.status_code == 401
+        assert resp_put_valid.status_code == 401
+        assert client.delete(url).status_code == 401
     elif role_code in (Role.SUPER_ADMIN, Role.FINANCE_AP):
-        assert resp_put.status_code == 405
-        assert resp_del.status_code == 405
+        assert resp_put_invalid.status_code == 400
+        assert (
+            resp_put_valid.status_code == 200
+        ), f"{role_code} failed valid PUT /exceptions/: {resp_put_valid.status_code} {resp_put_valid.data}"
+        exc.refresh_from_db()
+        assert exc.description == f"Full PUT by {role_code}"
+        assert exc.status == MatchException.STATUS_OPEN
+        assert exc.resolved_by is None
+        assert exc.resolution_notes == ""
+        assert client.delete(url).status_code == 204
+        assert not MatchException.objects.filter(pk=exc.pk).exists()
     else:
-        assert resp_put.status_code == 403
-        assert resp_del.status_code == 403
+        assert resp_put_invalid.status_code == 403
+        assert resp_put_valid.status_code == 403
+        assert client.delete(url).status_code == 403
 
 
 def test_d20_resolved_match_exception_cannot_be_patched(rbac_world):
