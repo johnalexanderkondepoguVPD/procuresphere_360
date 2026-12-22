@@ -20,7 +20,7 @@ ProcureSphere 360 is a fully traceable, database-backed enterprise ERP replacing
 - **Async & Scheduling:** Redis 7+, Celery 5+ (Worker + Celery Beat)
 - **Frontend:** Django Templates + HTMX, HTML5/CSS3/ES6+, Bootstrap 5
 - **API & Docs:** Versioned REST (`/api/v1/`), OpenAPI/Swagger via `drf-spectacular`
-- **Security:** `django-axes` login throttling, SimpleJWT API auth, append-only `AuditLog`, role-based access control (RBAC)
+- **Security:** `django-axes` login throttling, HTTP-Only session cookie auth (`sessionid`) with CSRF protection, append-only `AuditLog`, role-based access control (RBAC)
 - **Containerization:** Docker & Docker Compose
 
 ---
@@ -95,6 +95,5 @@ black --check .
 - [`docs/security_checklist.md`](docs/security_checklist.md): OWASP Top 10 Security Controls
 - [`docs/demo_scripts.md`](docs/demo_scripts.md): Day-90 Technical Acceptance Demonstrations
 - [`docs/architecture.md`](docs/architecture.md): Architecture & Data Model Topology
-- [`docs/PROGRESS.md`](docs/PROGRESS.md): Delivery Progress Tracker
-- [`ck75/01_Day75_Submission_Summary.md`](ck75/01_Day75_Submission_Summary.md): Day 75 Hardening Build Checkpoint Package
-- [`QA_REMEDIATION_RESULTS/Remediation_Execution_Summary.md`](QA_REMEDIATION_RESULTS/Remediation_Execution_Summary.md): QA Remediation & Regression Evidence
+- [`docs/deployment_nginx.md`](docs/deployment_nginx.md): Production Nginx & Gunicorn Deployment Guide
+- [`docs/modules/`](docs/modules/): Per-Module Technical Reference (all 16 Django apps)
