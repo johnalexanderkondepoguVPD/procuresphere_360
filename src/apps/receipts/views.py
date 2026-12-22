@@ -1334,7 +1334,7 @@ def get_stores_dashboard_data(user=None):
         .order_by("-receipt__received_date")[:15]
     )
 
-    return {
+    result = {
         "metrics": metrics,
         "recent_grns": recent_grns,
         "pending_deliveries": pending_deliveries_items,
@@ -1342,6 +1342,9 @@ def get_stores_dashboard_data(user=None):
         "pending_handoffs": pending_handoffs_items,
         "pending_rejections": pending_rejections_items,
     }
+    if _use_cache:
+        cache.set(_cache_key, result, 120)
+    return result
 
 
 @login_required(login_url="/login/")

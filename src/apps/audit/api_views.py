@@ -376,7 +376,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                 return Response(_cached, status=status.HTTP_200_OK)
         metrics_data = get_audit_metrics(period_days=period_days, organization=org)
         if _use_cache:
-            cache.set(_cache_key, metrics_data, 120)
+            cache.set(_cache_key, metrics_data, 300)
         return Response(metrics_data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -855,7 +855,7 @@ def auditor_dashboard_summary_api_view(request):
         for a in data["active_contract_alerts"]
     ]
     if _use_cache:
-        cache.set(_cache_key, data, 120)
+        cache.set(_cache_key, data, 300)
     return Response(data, status=status.HTTP_200_OK)
 
 
