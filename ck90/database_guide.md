@@ -2,7 +2,7 @@
 
 ## 1. ER Diagram & Schema
 
-- **ER Diagram:** Schema-derived ERD covering **67 procurement business entities across 11 functional domains** (Identity & Access, Organization & Structure, Vendor Management & Compliance, Approvals & Governance, Purchase Requisitions & Budget Control, Sourcing & Bid Management, Purchase Orders & Contracts, Invoices & Payment Tracking, Goods Receipts & Inventory, Vendor Performance & Reporting, Notifications/Audit/Enquiries) — see [ProcureSphere360_ERD_Client_Ready.pdf](engineering/ProcureSphere360_ERD_Client_Ready.pdf) or the updated PostgreSQL schema-derived ERD PDF.
+- **ER Diagram:** Schema-derived ERD covering **67 procurement business entities across 11 functional domains** (Identity & Access, Organization & Structure, Vendor Management & Compliance, Approvals & Governance, Purchase Requisitions & Budget Control, Sourcing & Bid Management, Purchase Orders & Contracts, Invoices & Payment Tracking, Goods Receipts & Inventory, Vendor Performance & Reporting, Notifications/Audit/Enquiries) 
 - **Database Engine:** PostgreSQL 15+
 - **Design Conventions:**
   - Normalized relational schema with explicit foreign keys (`on_delete=PROTECT` for transactional references).
