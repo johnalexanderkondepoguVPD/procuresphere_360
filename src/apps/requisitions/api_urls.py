@@ -669,6 +669,19 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
 
             raise PermissionDenied("Access to purchase requisitions is denied for your role.")
 
+        if self.action == "list":
+            include_details = self.request.query_params.get("include_details", "").lower()
+            if include_details not in ("true", "1", "yes"):
+                base_qs = (
+                    PurchaseRequisition.objects.select_related("requester", "department")
+                    .prefetch_related("lines")
+                    .order_by("-created_at")
+                )
+            else:
+                base_qs = self.queryset
+        else:
+            base_qs = self.queryset
+
         if user.is_superuser or role_code in [
             Role.SUPER_ADMIN,
             Role.PROC_EXEC,
@@ -676,7 +689,7 @@ class PurchaseRequisitionViewSet(viewsets.ModelViewSet):
             Role.AUDITOR,
             Role.FINANCE_AP,
         ]:
-            qs = self.queryset
+            qs = base_qs
         elif role_code == Role.DEPT_APPROVER:
             from django.db.models import Q
 

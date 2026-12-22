@@ -6,8 +6,9 @@ from pathlib import Path
 bind = os.environ.get("GUNICORN_BIND", "0.0.0.0:8000")
 
 # 2 * cores + 1 is standard recommendation for I/O bound web workloads
-workers = int(os.environ.get("GUNICORN_WORKERS", 3))
-threads = int(os.environ.get("GUNICORN_THREADS", 2))
+# Keep workers=2, threads=4 by default so Render free tier (512MB) avoids swap/OOM while handling 10+ VUs
+workers = int(os.environ.get("GUNICORN_WORKERS", 2))
+threads = int(os.environ.get("GUNICORN_THREADS", 4))
 worker_class = os.environ.get("GUNICORN_WORKER_CLASS", "gthread")
 
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", 120))
