@@ -62,6 +62,7 @@ def test_def_d90d_001_scheduled_scan_command_and_render_config(db_roles):
     assert "celery -A config worker" in render_yaml
     assert "celery -A config beat" in render_yaml
     assert "ENABLE_WEB_SCHEDULER" in render_yaml
+    assert 'value: "true"' in render_yaml
 
     entrypoint = (REPO_ROOT / "scripts" / "entrypoint.sh").read_text(encoding="utf-8")
     assert "run_scheduled_scans" in entrypoint
