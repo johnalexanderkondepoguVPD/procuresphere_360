@@ -17,5 +17,5 @@
 ## Source Code Deliverables
 
 - **Repository Structure:** Follows PRD Section 11.1 (`src/apps/`, `src/config/`, `templates/`, `static/`, `tests/`, `docs/`, `scripts/`, `Dockerfile`, `docker-compose.yml`, `gunicorn.conf.py`, `manage.py`, `requirements.txt`, `.env.example`).
-- **Branching Model:** `main` (production/UAT), `staging` (integration/HPE review), `feature/*`, `bugfix/*`.
+- **Branching Model:** `staging` (integration/HPE review)
 - **Secrets Policy:** Zero secrets in Git history; all runtime configuration via environment variables (`.env.example` committed).
