@@ -5,7 +5,7 @@
 | **Project** | ProcureSphere 360 (`HPE-PRD-2026-PROC01`) |
 | **Submission Day** | Day 90 (UAT & Acceptance Review) |
 | **GitHub URL** | https://github.com/VPDTechnologies/ProcureSphere_360 |
-| **Branch** | `staging` / `main` (release candidate) |
+| **Branch** | `staging` (release candidate) |
 | **Commit / Tag** | `v1.0.0-day90` (update with final release tag/hash upon merge) |
 | **PR Summary** | All Day-90 functional, RBAC, API, integration, DB, and performance remediation PRs merged via review |
 | **CI Status** | GitHub Actions lint (`ruff`, `black`) + `pytest` suite |
