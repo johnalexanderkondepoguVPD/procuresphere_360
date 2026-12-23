@@ -58,16 +58,19 @@ Per PRD Section 3 (*Mandatory Technology & Architecture Layer*), production HTTP
 
 ### 2.3 Docker Compose Production Stack (`docker-compose.prod.yml`)
 - Orchestrates:
-  1. `procuresphere_nginx` (Ports 80, 443)
-  2. `procuresphere_web` (Gunicorn WSGI)
-  3. `procuresphere_db` (PostgreSQL 15)
-  4. `procuresphere_redis` (Redis 7)
-  5. `procuresphere_worker` (Celery Worker)
-  6. `procuresphere_beat` (Celery Beat)
+  1. `procuresphere_nginx` — **Nginx `1.25-alpine`** (Ports 80, 443)
+  2. `procuresphere_web` — **Python `3.11-slim`**, **Django `4.2.30`**, **DRF `3.15.1`**, **Gunicorn `22.0.0`**
+  3. `procuresphere_db` — **PostgreSQL `15-alpine`** (`psycopg 3.3.6`)
+  4. `procuresphere_redis` — **Redis `7-alpine`** (`redis 5.2.1`)
+  5. `procuresphere_worker` — **Celery `5.4.0`** Worker
+  6. `procuresphere_beat` — **Celery `5.4.0`** Beat (`django-celery-beat 2.9.0`)
 - Shared Docker volumes:
   - `static_volume` (shared between `web` and `nginx`)
   - `media_volume` (shared between `web`, `worker`, and `nginx`)
   - `postgres_data` (persistent database storage)
+
+### 2.4 Render Free Tier Limitation
+> **Note:** When deployed on the **Render free tier**, only the web service runs — **Celery Worker and Celery Beat do not run** (background worker services require a paid plan). As a result, scheduled and background tasks (such as daily contract expiry checks, reminders/escalations, and async exports) will not execute automatically on Render free tier. Full Celery Worker and Celery Beat execution is supported when deployed with `docker-compose.prod.yml` or paid Render worker services.
 
 ---
 
