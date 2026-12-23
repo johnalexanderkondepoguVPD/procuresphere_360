@@ -15,13 +15,17 @@ ProcureSphere 360 is a fully traceable, database-backed enterprise ERP replacing
 
 ## 2. Tech Stack
 
-- **Backend:** Python 3.11+, Django 4.2+ LTS, Django REST Framework 3.14+
-- **Database:** PostgreSQL 15+ (normalized schema, check constraints, FKs, index optimization)
-- **Async & Scheduling:** Redis 7+, Celery 5+ (Worker + Celery Beat)
+Exact pinned versions (from `requirements.lock`, `Dockerfile`, and `docker-compose.prod.yml`):
+
+- **Backend:** Python `3.11` (`python:3.11-slim`), Django `4.2.30` (4.2 LTS), Django REST Framework `3.15.1`, Gunicorn `22.0.0`
+- **Database:** PostgreSQL `15` (`postgres:15-alpine`, driver `psycopg==3.3.6`, `psycopg-binary==3.3.6`) — normalized schema, check constraints, FKs, index optimization
+- **Async & Scheduling:** Redis `7` (`redis:7-alpine`, client `redis==5.2.1`), Celery `5.4.0`, `django-celery-beat` `2.9.0`
 - **Frontend:** Django Templates + HTMX, HTML5/CSS3/ES6+, Bootstrap 5
-- **API & Docs:** Versioned REST (`/api/v1/`), OpenAPI/Swagger via `drf-spectacular`
-- **Security:** `django-axes` login throttling, HTTP-Only session cookie auth (`sessionid`) with CSRF protection, append-only `AuditLog`, role-based access control (RBAC)
-- **Containerization:** Docker & Docker Compose
+- **API & Docs:** Versioned REST (`/api/v1/`), OpenAPI/Swagger via `drf-spectacular` `0.30.0`, `django-filter` `24.2`
+- **Security:** `django-axes` `8.3.1` login throttling, `django-cors-headers` `4.3.1`, HTTP-Only session cookie auth (`sessionid`) with CSRF protection, append-only `AuditLog`, role-based access control (RBAC)
+- **Email & Exports:** Brevo transactional email API (`requests` `2.34.2`), `openpyxl` `3.1.5` (XLSX), `reportlab` `4.2.5` (PDF), `whitenoise` `6.12.0`
+- **Testing & Quality:** `pytest` `9.1.1`, `pytest-django` `4.14.0`, `pytest-cov` `7.1.0`, `ruff` `0.16.10`, `black` `26.10.0`
+- **Containerization & Proxy:** Docker & Docker Compose, Nginx `1.25-alpine`
 
 ---
 
