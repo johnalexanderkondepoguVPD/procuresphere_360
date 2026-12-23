@@ -36,6 +36,6 @@ Detailed module documentation is maintained in `docs/modules/<module>.md`.
 - **Q: How are state transitions protected against invalid updates?**  
   A: All workflow state changes go through explicit transition tables in `services.py` (never raw `PATCH status`), writing an `ApprovalAction` and/or immutable `AuditLog` entry.
 - **Q: How is multi-tenant / organization isolation enforced?**  
-  A: Querysets in `selectors.py` and `api_views.py` scope records by `user.organization`, `department`, or `vendor` ownership on the backend.
+  A: Querysets in `selectors.py` and `api_views.py` scope records by `user.organization`, `department`, or `vendor` ownership on the backend. In addition, Row-Level Security (RLS) is enabled in Supabase to enforce isolation at the database level.
 - **Q: How are sealed bids protected?**  
   A: Competitor bids are filtered out in `selectors.py` and `serializers.py` until the sourcing event's configured close/review stage.
