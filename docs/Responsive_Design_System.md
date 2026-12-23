@@ -2,7 +2,6 @@
 
 **Document Reference:** DOC-RDS-PS360-D30  
 **PRD Reference:** HPE-PRD-2026-PROC01 (VER-1.0-DRAFT)  
-**Target Milestone:** Days 16–30 Checkpoint — UI Architecture & Responsive Design System  
 **Issuing Authority:** HPE Team  
 **Development Partner:** VPD Technologies Pvt. Ltd.  
 **Repository:** `https://github.com/VPDTechnologies/ProcureSphere_360`  
